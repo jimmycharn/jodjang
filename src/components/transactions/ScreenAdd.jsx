@@ -8,6 +8,7 @@ import { processWithGemini } from '../../services/geminiService';
 import { readSlipWithAI } from '../../lib/slipReader';
 
 const DRAFT_KEY = 'jodjang_add_draft';
+const LAST_PREFS_KEY = 'jodjang_last_tx_prefs';
 
 const readDraft = () => {
   try {
@@ -26,18 +27,51 @@ const clearDraft = () => {
   }
 };
 
+const readLastPrefs = () => {
+  try {
+    const raw = localStorage.getItem(LAST_PREFS_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+};
+
+const saveLastPrefs = (prefs) => {
+  try {
+    localStorage.setItem(LAST_PREFS_KEY, JSON.stringify(prefs));
+  } catch {
+    // ignore
+  }
+};
+
 const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, showNotification, requestConfirm, setActiveWalletId }) => {
   const { user } = useAuth();
   const { categories, wallets, transactions, setTransactions, saveTransaction, deleteTransaction } = useData();
   const { features: pkgFeatures } = usePackage();
   
   const savedDraft = !editTx && !prefillTx ? readDraft() : null;
+  const lastPrefs = !editTx && !prefillTx && !savedDraft ? readLastPrefs() : null;
+  const validLastWalletId = lastPrefs?.walletId && wallets.some(w => w.id === lastPrefs.walletId)
+    ? lastPrefs.walletId
+    : null;
   const initialTx = editTx || prefillTx || savedDraft;
-  const [type, setType] = useState(initialTx ? initialTx.type : 'expense');
+  const initialWalletId = initialTx?.walletId || validLastWalletId || wallets[0]?.id || '';
+  const initialType = initialTx?.type || lastPrefs?.type || 'expense';
+  const initialDate = initialTx?.date || (validLastWalletId && lastPrefs?.date ? lastPrefs.date : toLocalDateString(new Date()));
+  const initialCategoryId = (() => {
+    if (initialTx?.categoryId !== undefined) return initialTx.categoryId || '';
+    if (validLastWalletId && lastPrefs?.categoryId) {
+      const scoped = filterCategoriesForWallet(categories, initialWalletId, initialType);
+      if (scoped.some(c => c.id === lastPrefs.categoryId)) return lastPrefs.categoryId;
+    }
+    return '';
+  })();
+
+  const [type, setType] = useState(initialType);
   const [amount, setAmount] = useState(initialTx && initialTx.amount !== undefined ? String(initialTx.amount) : '');
-  const [date, setDate] = useState(initialTx?.date || toLocalDateString(new Date()));
-  const [categoryId, setCategoryId] = useState(initialTx?.categoryId || '');
-  const [walletId, setWalletId] = useState(initialTx?.walletId || wallets[0]?.id || '');
+  const [date, setDate] = useState(initialDate);
+  const [categoryId, setCategoryId] = useState(initialCategoryId);
+  const [walletId, setWalletId] = useState(initialWalletId);
   const [note, setNote] = useState(initialTx?.note || '');
   const [aiText, setAiText] = useState(savedDraft?.aiText || '');
   const [aiLoading, setAiLoading] = useState(false);
@@ -174,6 +208,14 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
     }
     
     clearDraft();
+    if (!editTx) {
+      saveLastPrefs({
+        walletId: newTx.walletId,
+        type: newTx.type,
+        date: newTx.date,
+        categoryId: newTx.categoryId
+      });
+    }
     showNotification('บันทึกรายการเรียบร้อย', 'success');
     setActiveWalletId(newTx.walletId);
     setActiveTab('history');
@@ -189,9 +231,26 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
     if (!categoryId) return;
     const stillValid = availableCategories.some(c => c.id === categoryId);
     if (!stillValid) {
-      setCategoryId(availableCategories[0]?.id || '');
+      setCategoryId('');
     }
   }, [walletId, type]);
+
+  const handleWalletSelect = (newWalletId) => {
+    if (newWalletId === walletId) return;
+    setWalletId(newWalletId);
+    if (!editTx) {
+      const prefs = readLastPrefs();
+      if (prefs && prefs.walletId === newWalletId) {
+        if (prefs.date) setDate(prefs.date);
+        const scoped = filterCategoriesForWallet(categories, newWalletId, type);
+        setCategoryId(scoped.some(c => c.id === prefs.categoryId) ? prefs.categoryId : '');
+      } else {
+        // Switched to a different wallet: reset date to today and let user pick category fresh
+        setDate(toLocalDateString(new Date()));
+        setCategoryId('');
+      }
+    }
+  };
 
   const handleAI = async () => {
     if (!aiText) return;
@@ -400,7 +459,7 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
           {wallets.map(w => (
             <button
               key={w.id}
-              onClick={() => setWalletId(w.id)}
+              onClick={() => handleWalletSelect(w.id)}
               className={`px-4 py-2 rounded-xl text-xs font-black transition-all border ${walletId === w.id ? 'gold-bg text-black border-gold-primary' : 'bg-white/5 text-gray-500 border-white/5'}`}
             >
               {w.name}
