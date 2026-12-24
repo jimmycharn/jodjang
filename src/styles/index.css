@@ -8,6 +8,15 @@
   box-sizing: border-box;
 }
 
+:root {
+  color-scheme: dark;
+}
+
+select option {
+  background-color: #1a1a1a;
+  color: #ffffff;
+}
+
 body {
   font-family: 'Sarabun', sans-serif;
   background-color: var(--bg-primary, #0a0a0a);
@@ -73,6 +82,7 @@ body {
 
 /* Light theme overrides */
 :root[data-theme="light"] {
+  color-scheme: light;
   --bg-primary: #F5F7FA;
   --bg-secondary: #FFFFFF;
   --text-primary: #1E293B;
@@ -81,6 +91,11 @@ body {
   --glass-bg: rgba(255, 255, 255, 0.8);
   --glass-border: rgba(0, 0, 0, 0.05);
   --card-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+}
+
+:root[data-theme="light"] select option {
+  background-color: #ffffff;
+  color: #1E293B;
 }
 
 /* Trend line animation */

@@ -13,7 +13,7 @@ import ScreenSettings from './components/settings/ScreenSettings';
 import ScreenMe from './components/profile/ScreenMe';
 import ScreenAdmin from './components/admin/ScreenAdmin';
 import { processWithGemini } from './services/geminiService';
-import { generateId } from './lib/utils';
+import { generateId, filterCategoriesForWallet } from './lib/utils';
 
 function App() {
   const { user, loading: authLoading, isAdmin } = useAuth();
@@ -127,13 +127,16 @@ function App() {
 
     showNotification(`กำลังวิเคราะห์: "${transcript}"...`);
 
-    const res = await processWithGemini(transcript, categories);
+    const targetWalletId = activeWalletId === 'all' ? (wallets[0]?.id || '') : activeWalletId;
+    const walletCategories = filterCategoriesForWallet(categories, targetWalletId);
+    const res = await processWithGemini(transcript, walletCategories);
     
     if (res.success) {
       const d = res.data;
-      const cat = categories.find(c => 
-        (c.name.toLowerCase() === d.categoryName.toLowerCase() || d.categoryName.includes(c.name)) && c.type === d.type
-      ) || categories.find(c => c.name === 'อื่นๆ' && c.type === d.type);
+      const scopedCats = filterCategoriesForWallet(categories, targetWalletId, d.type);
+      const cat = scopedCats.find(c => 
+        c.name.toLowerCase() === d.categoryName.toLowerCase() || d.categoryName.includes(c.name)
+      ) || scopedCats.find(c => c.name === 'อื่นๆ') || scopedCats[0];
       
       const newTx = {
         id: generateId(),
@@ -142,7 +145,7 @@ function App() {
         date: d.date,
         note: d.note,
         categoryId: cat?.id || '',
-        walletId: activeWalletId === 'all' ? (wallets[0]?.id || '') : activeWalletId
+        walletId: targetWalletId
       };
 
       if (newTx.categoryId && newTx.walletId) {

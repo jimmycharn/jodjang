@@ -40,6 +40,15 @@ export const calculateWalletBalances = (wallets = [], transactions = []) => {
   return { byId, total };
 };
 
+export const filterCategoriesForWallet = (categories = [], walletId, type) => {
+  return categories.filter(c => {
+    if (type && c.type !== type) return false;
+    if (!walletId || walletId === 'all') return true;
+    const catWalletId = c.walletId ?? c.wallet_id ?? null;
+    return !catWalletId || catWalletId === walletId;
+  });
+};
+
 export const hashPassword = async (password) => {
   const encoder = new TextEncoder();
   const data = encoder.encode(password);

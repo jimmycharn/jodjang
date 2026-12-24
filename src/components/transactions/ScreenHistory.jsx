@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useData } from '../../context/DataContext';
-import { formatCurrency, toLocalDateString } from '../../lib/utils';
+import { formatCurrency, toLocalDateString, filterCategoriesForWallet } from '../../lib/utils';
 import { Icons } from '../ui/Icons';
 import ConfirmModal from '../ui/ConfirmModal';
 
@@ -77,9 +77,11 @@ const ScreenHistory = ({ activeWalletId, setActiveWalletId, setEditTx, setActive
     exitSelectMode();
   };
 
-  const filteredCategories = filterType === 'all'
-    ? categories
-    : categories.filter(c => c.type === filterType);
+  const filteredCategories = filterCategoriesForWallet(
+    categories,
+    activeWalletId,
+    filterType === 'all' ? undefined : filterType
+  );
 
   const handleTypeChange = (newType) => {
     setFilterType(newType);

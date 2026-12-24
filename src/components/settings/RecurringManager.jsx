@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useData } from '../../context/DataContext';
 import { Icons } from '../ui/Icons';
-import { formatCurrency, generateId } from '../../lib/utils';
+import { formatCurrency, generateId, filterCategoriesForWallet } from '../../lib/utils';
 
 const RecurringManager = ({ onClose, showNotification, requestConfirm }) => {
   const {
@@ -35,21 +35,30 @@ const RecurringManager = ({ onClose, showNotification, requestConfirm }) => {
       setWalletId(item.walletId || wallets[0]?.id || '');
     } else {
       const defaultType = 'expense';
+      const defaultWalletId = wallets[0]?.id || '';
       setType(defaultType);
       setName('');
       setAmount('');
       setDayOfMonth('1');
-      const firstCat = categories.find(c => c.type === defaultType);
+      const firstCat = filterCategoriesForWallet(categories, defaultWalletId, defaultType)[0];
       setCategoryId(firstCat?.id || '');
-      setWalletId(wallets[0]?.id || '');
+      setWalletId(defaultWalletId);
     }
     setIsModalOpen(true);
   };
 
   const handleTypeChange = (nextType) => {
     setType(nextType);
-    const matchingCat = categories.find(c => c.type === nextType);
+    const matchingCat = filterCategoriesForWallet(categories, walletId, nextType)[0];
     setCategoryId(matchingCat?.id || '');
+  };
+
+  const handleWalletChange = (nextWalletId) => {
+    setWalletId(nextWalletId);
+    const scoped = filterCategoriesForWallet(categories, nextWalletId, type);
+    if (!scoped.some(c => c.id === categoryId)) {
+      setCategoryId(scoped[0]?.id || '');
+    }
   };
 
   const handleSave = async () => {
@@ -119,7 +128,7 @@ const RecurringManager = ({ onClose, showNotification, requestConfirm }) => {
     });
   };
 
-  const filteredCats = categories.filter(c => c.type === type);
+  const filteredCats = filterCategoriesForWallet(categories, walletId, type);
 
   return (
     <div className="fixed inset-0 bg-[#0a0a0a] z-50 flex flex-col max-w-md mx-auto w-full animate-slide-up">
@@ -304,7 +313,7 @@ const RecurringManager = ({ onClose, showNotification, requestConfirm }) => {
                 <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest ml-1">กระเป๋าเงิน</label>
                 <select
                   value={walletId}
-                  onChange={e => setWalletId(e.target.value)}
+                  onChange={e => handleWalletChange(e.target.value)}
                   className="w-full mt-1 p-3.5 bg-white/5 border border-white/10 rounded-xl text-white font-bold text-sm outline-none"
                 >
                   {wallets.map(w => (

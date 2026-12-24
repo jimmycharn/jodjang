@@ -4,12 +4,14 @@ import { generateId } from '../../lib/utils';
 import { Icons } from '../ui/Icons';
 
 const CategoryManager = ({ onClose, requestConfirm }) => {
-  const { categories, setCategories, updateCategories, deleteCategory } = useData();
+  const { categories, setCategories, wallets, updateCategories, deleteCategory } = useData();
   const [tab, setTab] = useState('expense');
+  const [selectedWalletFilter, setSelectedWalletFilter] = useState('all'); // 'all' | 'shared' | wallet.id
   const [editing, setEditing] = useState(null);
   const [tempName, setTempName] = useState('');
   const [tempColor, setTempColor] = useState('#D4AF37');
   const [tempBudget, setTempBudget] = useState('');
+  const [tempWalletId, setTempWalletId] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   const openEditor = (cat) => {
@@ -17,26 +19,56 @@ const CategoryManager = ({ onClose, requestConfirm }) => {
     setTempName(cat ? cat.name : '');
     setTempColor(cat ? cat.color : '#D4AF37');
     setTempBudget(cat?.budget ? String(cat.budget) : '');
+    if (cat) {
+      setTempWalletId(cat.walletId || '');
+    } else {
+      // Default to currently selected wallet filter (unless 'all' or 'shared')
+      setTempWalletId(
+        selectedWalletFilter !== 'all' && selectedWalletFilter !== 'shared'
+          ? selectedWalletFilter
+          : ''
+      );
+    }
     setIsModalOpen(true);
   };
 
   const handleSave = async () => {
-    if (!tempName) return;
+    if (!tempName.trim()) return;
     let newCats = [...categories];
     const budgetValue = parseFloat(tempBudget) || 0;
+    const normalizedWalletId = tempWalletId || null;
 
     if (editing) {
-      newCats = newCats.map(c => c.id === editing.id 
-        ? { ...c, name: tempName, color: tempColor, budget: budgetValue } 
+      newCats = newCats.map(c => c.id === editing.id
+        ? { ...c, name: tempName.trim(), color: tempColor, budget: budgetValue, walletId: normalizedWalletId }
         : c
       );
     } else {
-      newCats.push({ id: generateId(), name: tempName, type: tab, color: tempColor, budget: budgetValue });
+      newCats.push({
+        id: generateId(),
+        name: tempName.trim(),
+        type: tab,
+        color: tempColor,
+        budget: budgetValue,
+        walletId: normalizedWalletId
+      });
     }
     setCategories(newCats);
     await updateCategories(newCats);
     setIsModalOpen(false);
   };
+
+  const getWalletName = (wId) => {
+    if (!wId) return 'ใช้ร่วมกัน';
+    return wallets.find(w => w.id === wId)?.name || 'ใช้ร่วมกัน';
+  };
+
+  const visibleCategories = categories.filter(c => {
+    if (c.type !== tab) return false;
+    if (selectedWalletFilter === 'all') return true;
+    if (selectedWalletFilter === 'shared') return !c.walletId;
+    return c.walletId === selectedWalletFilter;
+  });
 
   return (
     <div className="fixed inset-0 bg-[#0a0a0a] z-50 flex flex-col max-w-md mx-auto w-full animate-slide-up">
@@ -49,6 +81,32 @@ const CategoryManager = ({ onClose, requestConfirm }) => {
       </div>
 
       <div className="p-6 flex-1 overflow-y-auto bg-[#0a0a0a] pb-24">
+        {/* Wallet Filter Pills */}
+        <div className="flex items-center gap-2 overflow-x-auto hide-scroll pb-2 mb-4">
+          <button
+            onClick={() => setSelectedWalletFilter('all')}
+            className={`px-4 py-2 rounded-xl font-black text-xs whitespace-nowrap transition-all border ${selectedWalletFilter === 'all' ? 'gold-bg text-black border-gold-primary' : 'bg-white/5 text-gray-400 border-white/5'}`}
+          >
+            ทั้งหมด
+          </button>
+          <button
+            onClick={() => setSelectedWalletFilter('shared')}
+            className={`px-4 py-2 rounded-xl font-black text-xs whitespace-nowrap transition-all border ${selectedWalletFilter === 'shared' ? 'gold-bg text-black border-gold-primary' : 'bg-white/5 text-gray-400 border-white/5'}`}
+          >
+            ใช้ร่วมกัน
+          </button>
+          {wallets.map(w => (
+            <button
+              key={w.id}
+              onClick={() => setSelectedWalletFilter(w.id)}
+              className={`px-4 py-2 rounded-xl font-black text-xs whitespace-nowrap transition-all border ${selectedWalletFilter === w.id ? 'gold-bg text-black border-gold-primary' : 'bg-white/5 text-gray-400 border-white/5'}`}
+            >
+              {w.name}
+            </button>
+          ))}
+        </div>
+
+        {/* Expense / Income Tab */}
         <div className="flex gap-2 mb-6 bg-white/5 p-1.5 rounded-2xl border border-white/10">
           <button
             onClick={() => setTab('expense')}
@@ -70,39 +128,54 @@ const CategoryManager = ({ onClose, requestConfirm }) => {
           className="w-full mb-6 py-4 rounded-xl font-black text-black gold-bg shadow-xl shadow-gold-900/30 active:scale-[0.98] transition-all"
         >
           + เพิ่มหมวดหมู่ใหม่
+          {selectedWalletFilter !== 'all' && selectedWalletFilter !== 'shared' && (
+            <span className="ml-1 opacity-75">({getWalletName(selectedWalletFilter)})</span>
+          )}
         </button>
 
         <div className="space-y-3">
-          {categories.filter(c => c.type === tab).map(c => (
-            <div
-              key={c.id}
-              onClick={() => openEditor(c)}
-              className="glass-dark p-5 rounded-xl flex items-center justify-between border border-white/10 hover:border-gold-primary/30 transition-all cursor-pointer group"
-            >
-              <div className="flex items-center gap-5">
-                <div
-                  className="w-10 h-10 rounded-xl shadow-lg group-hover:scale-110 transition-transform"
-                  style={{ backgroundColor: c.color, boxShadow: `0 4px 12px -3px ${c.color}66` }}
-                ></div>
-                <span className="font-black text-white text-sm">{c.name}</span>
-              </div>
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  requestConfirm('ลบหมวดหมู่?', `ยืนยันลบหมวดหมู่ "${c.name}"?`, async () => {
-                    const next = categories.filter(x => x.id !== c.id);
-                    setCategories(next);
-                    await deleteCategory(c.id);
-                  });
-                }}
-                className="p-2 text-gray-600 hover:text-red-500 transition-colors"
-              >
-                <Icons.Trash2 size={18} />
-              </button>
+          {visibleCategories.length === 0 ? (
+            <div className="text-center py-10 text-gray-500 text-xs font-bold glass-dark rounded-xl border border-white/5">
+              ยังไม่มีหมวดหมู่ในกระเป๋านี้ กด "+ เพิ่มหมวดหมู่ใหม่" หรือแตะหมวดหมู่เดิมเพื่อย้ายมากระเป๋านี้
             </div>
-          ))}
+          ) : (
+            visibleCategories.map(c => (
+              <div
+                key={c.id}
+                onClick={() => openEditor(c)}
+                className="glass-dark p-5 rounded-xl flex items-center justify-between border border-white/10 hover:border-gold-primary/30 transition-all cursor-pointer group"
+              >
+                <div className="flex items-center gap-4 min-w-0">
+                  <div
+                    className="w-10 h-10 rounded-xl shadow-lg group-hover:scale-110 transition-transform shrink-0"
+                    style={{ backgroundColor: c.color, boxShadow: `0 4px 12px -3px ${c.color}66` }}
+                  ></div>
+                  <div className="min-w-0">
+                    <div className="font-black text-white text-sm truncate">{c.name}</div>
+                    <div className="text-[10px] font-bold text-gray-400 mt-0.5 flex items-center gap-1.5">
+                      <span className={`px-2 py-0.5 rounded-md ${c.walletId ? 'bg-gold-primary/15 text-gold-primary' : 'bg-white/5 text-gray-400'}`}>
+                        {getWalletName(c.walletId)}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    requestConfirm('ลบหมวดหมู่?', `ยืนยันลบหมวดหมู่ "${c.name}"?`, async () => {
+                      const next = categories.filter(x => x.id !== c.id);
+                      setCategories(next);
+                      await deleteCategory(c.id);
+                    });
+                  }}
+                  className="p-2 text-gray-600 hover:text-red-500 transition-colors shrink-0"
+                >
+                  <Icons.Trash2 size={18} />
+                </button>
+              </div>
+            ))
+          )}
         </div>
-
       </div>
 
       {isModalOpen && (
@@ -117,9 +190,24 @@ const CategoryManager = ({ onClose, requestConfirm }) => {
                   value={tempName}
                   onChange={e => setTempName(e.target.value)}
                   className="w-full p-5 bg-white/5 border border-white/10 rounded-2xl outline-none font-black text-white focus:border-gold-primary/30 transition-all"
-                  placeholder="เช่น อาหาร, เดินทาง..."
+                  placeholder="เช่น อาหาร, ค่าแชร์..."
                 />
               </div>
+
+              <div>
+                <label className="text-xs font-black text-gray-500 uppercase tracking-widest mb-2 block">ผูกกับกระเป๋าเงิน</label>
+                <select
+                  value={tempWalletId}
+                  onChange={e => setTempWalletId(e.target.value)}
+                  className="w-full p-5 bg-white/5 border border-white/10 rounded-2xl outline-none font-black text-white focus:border-gold-primary/30 transition-all"
+                >
+                  <option value="" className="bg-[#1a1a1a]">ใช้ร่วมกัน (ทุกกระเป๋า)</option>
+                  {wallets.map(w => (
+                    <option key={w.id} value={w.id} className="bg-[#1a1a1a]">{w.name}</option>
+                  ))}
+                </select>
+              </div>
+
               {tab === 'expense' && (
                 <div>
                   <label className="text-xs font-black text-gray-500 uppercase tracking-widest mb-2 block">งบประจำเดือน (ไม่บังคับ)</label>
@@ -132,6 +220,7 @@ const CategoryManager = ({ onClose, requestConfirm }) => {
                   />
                 </div>
               )}
+
               <div>
                 <label className="text-xs font-black text-gray-500 uppercase tracking-widest mb-2 block">สีประจำหมวด</label>
                 <div className="flex gap-4 items-center">
@@ -144,6 +233,7 @@ const CategoryManager = ({ onClose, requestConfirm }) => {
                   <div className="flex-1 text-xs font-bold text-gray-400">เลือกสีที่ช่วยให้คุณจดจำหมวดหมู่ได้ง่ายขึ้น</div>
                 </div>
               </div>
+
               <div className="pt-4 space-y-3">
                 <button
                   onClick={handleSave}

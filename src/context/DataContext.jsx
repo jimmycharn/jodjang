@@ -127,7 +127,10 @@ export const DataProvider = ({ children }) => {
       }
 
       if (txRes.data) setTransactions(loadedTx);
-      if (catRes.data) setCategories(catRes.data);
+      if (catRes.data) setCategories(catRes.data.map(c => ({
+        ...c,
+        walletId: c.wallet_id || null
+      })));
       if (walRes.data) {
         const savedOrder = JSON.parse(localStorage.getItem('wallet_order') || '[]');
         if (savedOrder.length > 0) {
@@ -234,6 +237,7 @@ export const DataProvider = ({ children }) => {
         type: c.type,
         budget: c.budget || 0,
         color: c.color,
+        wallet_id: c.walletId || null,
         user_id: user.id
       }));
       if (catsData.length === 0) return { success: true };
@@ -285,6 +289,7 @@ export const DataProvider = ({ children }) => {
     try {
       await supabase.from('wallets').delete().eq('id', id).eq('user_id', user.id);
       await supabase.from('transactions').update({ wallet_id: null }).eq('wallet_id', id).eq('user_id', user.id);
+      await supabase.from('categories').update({ wallet_id: null }).eq('wallet_id', id).eq('user_id', user.id);
       return { success: true };
     } catch (error) {
       return { success: false, error: error.message };

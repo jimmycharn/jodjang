@@ -3,7 +3,7 @@ import { useData } from '../../context/DataContext';
 import { useAuth } from '../../context/AuthContext';
 import { usePackage } from '../../context/PackageContext';
 import { Icons } from '../ui/Icons';
-import { toLocalDateString, generateId } from '../../lib/utils';
+import { toLocalDateString, generateId, filterCategoriesForWallet } from '../../lib/utils';
 import { processWithGemini } from '../../services/geminiService';
 import { readSlipWithAI } from '../../lib/slipReader';
 
@@ -145,18 +145,31 @@ const ScreenAdd = ({ editTx, setEditTx, setActiveTab, showNotification, requestC
     return true;
   };
 
+  const availableCategories = filterCategoriesForWallet(categories, walletId, type);
+
+  // Reset categoryId if switching wallet/type makes the current category invalid for that wallet
+  useEffect(() => {
+    if (!categoryId) return;
+    const stillValid = availableCategories.some(c => c.id === categoryId);
+    if (!stillValid) {
+      setCategoryId(availableCategories[0]?.id || '');
+    }
+  }, [walletId, type]);
+
   const handleAI = async () => {
     if (!aiText) return;
     setAiLoading(true);
-    
-    const res = await processWithGemini(aiText, categories);
+
+    const walletCategories = filterCategoriesForWallet(categories, walletId);
+    const res = await processWithGemini(aiText, walletCategories);
     setAiLoading(false);
-    
+
     if (res.success) {
       const d = res.data;
-      const cat = categories.find(c => 
-        (c.name.toLowerCase() === d.categoryName.toLowerCase() || d.categoryName.includes(c.name)) && c.type === d.type
-      ) || categories.find(c => c.name === 'อื่นๆ' && c.type === d.type);
+      const scopedCats = filterCategoriesForWallet(categories, walletId, d.type);
+      const cat = scopedCats.find(c =>
+        c.name.toLowerCase() === d.categoryName.toLowerCase() || d.categoryName.includes(c.name)
+      ) || scopedCats.find(c => c.name === 'อื่นๆ') || scopedCats[0];
       
       const txData = {
         amount: d.amount,
@@ -477,7 +490,7 @@ const ScreenAdd = ({ editTx, setEditTx, setActiveTab, showNotification, requestC
               {/* Horizontal scrollable category pills */}
               <div className="overflow-x-auto hide-scroll -mx-2 px-2">
                 <div className="flex gap-3 pb-2" style={{ width: 'max-content' }}>
-                  {categories.filter(c => c.type === type).map(cat => (
+                  {availableCategories.map(cat => (
                     <button
                       key={cat.id}
                       type="button"
