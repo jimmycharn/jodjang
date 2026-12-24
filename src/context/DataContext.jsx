@@ -10,6 +10,7 @@ export const DataProvider = ({ children }) => {
   const [categories, setCategories] = useState([]);
   const [wallets, setWallets] = useState([]);
   const [savingsGoals, setSavingsGoals] = useState([]);
+  const [recurringTransactions, setRecurringTransactions] = useState([]);
   const [settings, setSettings] = useState({ cutoffDay: 1 });
   const [loading, setLoading] = useState(false);
 
@@ -21,6 +22,7 @@ export const DataProvider = ({ children }) => {
       setCategories([]);
       setWallets([]);
       setSavingsGoals([]);
+      setRecurringTransactions([]);
       setSettings({ cutoffDay: 1 });
     }
   }, [user]);
@@ -29,7 +31,7 @@ export const DataProvider = ({ children }) => {
     if (!user) return;
     setLoading(true);
     try {
-      const [txRes, catRes, walRes, savRes, setRes] = await Promise.all([
+      const [txRes, catRes, walRes, savRes, setRes, recRes] = await Promise.all([
         fetchAllRows(() =>
           supabase
             .from('transactions')
@@ -41,14 +43,90 @@ export const DataProvider = ({ children }) => {
         supabase.from('categories').select('*').eq('user_id', user.id),
         supabase.from('wallets').select('*').eq('user_id', user.id),
         supabase.from('savings_goals').select('*').eq('user_id', user.id),
-        supabase.from('settings').select('*').eq('user_id', user.id)
+        supabase.from('settings').select('*').eq('user_id', user.id),
+        supabase.from('recurring_transactions').select('*').eq('user_id', user.id).order('day_of_month', { ascending: true })
       ]);
 
-      if (txRes.data) setTransactions(txRes.data.map(t => ({
+      let loadedTx = (txRes.data || []).map(t => ({
         ...t,
         categoryId: t.category_id,
         walletId: t.wallet_id
-      })));
+      }));
+
+      // Auto-generate any due recurring transactions for the current month
+      if (recRes.data && !recRes.error) {
+        const mappedRec = recRes.data.map(r => ({
+          ...r,
+          categoryId: r.category_id,
+          walletId: r.wallet_id,
+          dayOfMonth: r.day_of_month,
+          isActive: r.is_active !== false,
+          lastGeneratedMonth: r.last_generated_month
+        }));
+
+        const now = new Date();
+        const year = now.getFullYear();
+        const month = now.getMonth() + 1;
+        const currentMonthStr = `${year}-${String(month).padStart(2, '0')}`;
+        const daysInCurrentMonth = new Date(year, month, 0).getDate();
+        const todayDay = now.getDate();
+
+        const dueItems = mappedRec.filter(item => {
+          if (!item.isActive) return false;
+          if (item.lastGeneratedMonth === currentMonthStr) return false;
+          const effectiveDay = Math.min(item.dayOfMonth, daysInCurrentMonth);
+          return todayDay >= effectiveDay;
+        });
+
+        if (dueItems.length > 0) {
+          const newTxRows = dueItems.map(item => {
+            const effectiveDay = Math.min(item.dayOfMonth, daysInCurrentMonth);
+            const txDate = `${currentMonthStr}-${String(effectiveDay).padStart(2, '0')}`;
+            return {
+              id: `rec_${item.id}_${currentMonthStr}`,
+              date: txDate,
+              type: item.type,
+              category_id: item.categoryId || null,
+              amount: Number(item.amount),
+              note: item.name,
+              wallet_id: item.walletId || null,
+              user_id: user.id
+            };
+          });
+
+          const { error: genErr } = await supabase
+            .from('transactions')
+            .upsert(newTxRows, { onConflict: 'id', ignoreDuplicates: true });
+
+          if (!genErr) {
+            await supabase
+              .from('recurring_transactions')
+              .update({ last_generated_month: currentMonthStr })
+              .in('id', dueItems.map(d => d.id))
+              .eq('user_id', user.id);
+
+            const existingIds = new Set(loadedTx.map(t => t.id));
+            const addedMapped = newTxRows
+              .filter(r => !existingIds.has(r.id))
+              .map(r => ({ ...r, categoryId: r.category_id, walletId: r.wallet_id }));
+
+            if (addedMapped.length > 0) {
+              loadedTx = [...addedMapped, ...loadedTx].sort((a, b) => b.date.localeCompare(a.date));
+            }
+
+            const dueIdSet = new Set(dueItems.map(d => d.id));
+            setRecurringTransactions(mappedRec.map(r =>
+              dueIdSet.has(r.id) ? { ...r, lastGeneratedMonth: currentMonthStr, last_generated_month: currentMonthStr } : r
+            ));
+          } else {
+            setRecurringTransactions(mappedRec);
+          }
+        } else {
+          setRecurringTransactions(mappedRec);
+        }
+      }
+
+      if (txRes.data) setTransactions(loadedTx);
       if (catRes.data) setCategories(catRes.data);
       if (walRes.data) {
         const savedOrder = JSON.parse(localStorage.getItem('wallet_order') || '[]');
@@ -278,12 +356,55 @@ export const DataProvider = ({ children }) => {
     }
   };
 
+  const saveRecurringTransaction = async (item, isEdit = false) => {
+    if (!user) return { success: false };
+    try {
+      const row = {
+        id: item.id,
+        user_id: user.id,
+        name: item.name,
+        type: item.type,
+        amount: Number(item.amount),
+        category_id: item.categoryId || null,
+        wallet_id: item.walletId || null,
+        day_of_month: Number(item.dayOfMonth),
+        is_active: item.isActive !== false,
+        last_generated_month: item.lastGeneratedMonth || null
+      };
+
+      const { error } = isEdit
+        ? await supabase.from('recurring_transactions').update(row).eq('id', item.id).eq('user_id', user.id)
+        : await supabase.from('recurring_transactions').insert(row);
+
+      if (error) return { success: false, error: error.message };
+      return { success: true };
+    } catch (error) {
+      return { success: false, error: error.message };
+    }
+  };
+
+  const deleteRecurringTransaction = async (id) => {
+    if (!user) return { success: false };
+    try {
+      const { error } = await supabase
+        .from('recurring_transactions')
+        .delete()
+        .eq('id', id)
+        .eq('user_id', user.id);
+      if (error) return { success: false, error: error.message };
+      return { success: true };
+    } catch (error) {
+      return { success: false, error: error.message };
+    }
+  };
+
   return (
     <DataContext.Provider value={{
       transactions, setTransactions,
       categories, setCategories,
       wallets, setWallets,
       savingsGoals, setSavingsGoals,
+      recurringTransactions, setRecurringTransactions,
       settings, setSettings,
       loading,
       fetchAllData,
@@ -296,6 +417,8 @@ export const DataProvider = ({ children }) => {
       deleteWallet,
       updateSavingsGoals,
       deleteSavingsGoal,
+      saveRecurringTransaction,
+      deleteRecurringTransaction,
       transferBetweenWallets
     }}>
       {children}

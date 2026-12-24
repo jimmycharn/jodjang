@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react';
 import { useData } from '../../context/DataContext';
-import { formatCurrency, toLocalDateString } from '../../lib/utils';
+import { formatCurrency, toLocalDateString, isTransferTx, calculateWalletBalances } from '../../lib/utils';
 import DonutChart from '../ui/DonutChart';
 import TrendChart from '../ui/TrendChart';
 
@@ -26,11 +26,20 @@ const ScreenDashboard = ({ activeWalletId, setActiveWalletId }) => {
   const [selMonth, setSelMonth] = useState(monthOptions[0]);
   const [showCumulative, setShowCumulative] = useState(false); // Toggle for monthly vs cumulative savings
 
+  const walletBalances = useMemo(
+    () => calculateWalletBalances(wallets, transactions),
+    [wallets, transactions]
+  );
+
+  // Exclude internal wallet-to-wallet transfers when viewing "ทั้งหมด" so income/expense totals aren't inflated
+  const matchesWalletScope = (t) =>
+    activeWalletId === 'all' ? !isTransferTx(t) : t.walletId === activeWalletId;
+
   const filtered = transactions.filter(t =>
     t.date >= selMonth.startDate &&
     t.date <= selMonth.endDate &&
     t.type === dashboardTab &&
-    (activeWalletId === 'all' || t.walletId === activeWalletId)
+    matchesWalletScope(t)
   );
 
   const totalDisplay = filtered.reduce((s, t) => s + Number(t.amount), 0);
@@ -39,14 +48,14 @@ const ScreenDashboard = ({ activeWalletId, setActiveWalletId }) => {
     t.date >= selMonth.startDate &&
     t.date <= selMonth.endDate &&
     t.type === 'expense' &&
-    (activeWalletId === 'all' || t.walletId === activeWalletId)
+    matchesWalletScope(t)
   ).reduce((s, t) => s + Number(t.amount), 0);
 
   const totalIncAll = transactions.filter(t =>
     t.date >= selMonth.startDate &&
     t.date <= selMonth.endDate &&
     t.type === 'income' &&
-    (activeWalletId === 'all' || t.walletId === activeWalletId)
+    matchesWalletScope(t)
   ).reduce((s, t) => s + Number(t.amount), 0);
 
   const daysInMonth = new Date(selMonth.endDate).getDate();
@@ -56,12 +65,12 @@ const ScreenDashboard = ({ activeWalletId, setActiveWalletId }) => {
   // Cumulative savings (all-time)
   const cumulativeExpense = transactions.filter(t =>
     t.type === 'expense' &&
-    (activeWalletId === 'all' || t.walletId === activeWalletId)
+    matchesWalletScope(t)
   ).reduce((s, t) => s + Number(t.amount), 0);
 
   const cumulativeIncome = transactions.filter(t =>
     t.type === 'income' &&
-    (activeWalletId === 'all' || t.walletId === activeWalletId)
+    matchesWalletScope(t)
   ).reduce((s, t) => s + Number(t.amount), 0);
 
   const cumulativeSavings = cumulativeIncome - cumulativeExpense;
@@ -76,7 +85,7 @@ const ScreenDashboard = ({ activeWalletId, setActiveWalletId }) => {
       const val = transactions.filter(t =>
         t.date === dateStr &&
         t.type === 'expense' &&
-        (activeWalletId === 'all' || t.walletId === activeWalletId)
+        (activeWalletId === 'all' ? !isTransferTx(t) : t.walletId === activeWalletId)
       ).reduce((s, t) => s + Number(t.amount), 0);
       data.push({ date: dateStr, value: val });
     }
@@ -99,17 +108,23 @@ const ScreenDashboard = ({ activeWalletId, setActiveWalletId }) => {
       <div className="flex items-center mb-8 overflow-x-auto gap-3 hide-scroll pb-2">
         <button
           onClick={() => setActiveWalletId('all')}
-          className={`px-6 py-3 rounded-2xl font-black text-xs whitespace-nowrap transition-all border ${activeWalletId === 'all' ? 'gold-bg text-black border-gold-primary shadow-lg shadow-gold-900/20' : 'bg-white/5 text-gray-500 border-white/5'}`}
+          className={`px-5 py-2.5 rounded-2xl text-left whitespace-nowrap transition-all border ${activeWalletId === 'all' ? 'gold-bg text-black border-gold-primary shadow-lg shadow-gold-900/20' : 'bg-white/5 text-gray-400 border-white/5'}`}
         >
-          ทั้งหมด
+          <div className="font-black text-xs">ทั้งหมด</div>
+          <div className={`text-[10px] font-bold mt-0.5 ${activeWalletId === 'all' ? 'text-black/75' : 'text-gray-500'}`}>
+            {formatCurrency(walletBalances.total)}
+          </div>
         </button>
         {wallets.map(w => (
           <button
             key={w.id}
             onClick={() => setActiveWalletId(w.id)}
-            className={`px-6 py-3 rounded-2xl font-black text-xs whitespace-nowrap transition-all border ${activeWalletId === w.id ? 'gold-bg text-black border-gold-primary shadow-lg shadow-gold-900/20' : 'bg-white/5 text-gray-500 border-white/5'}`}
+            className={`px-5 py-2.5 rounded-2xl text-left whitespace-nowrap transition-all border ${activeWalletId === w.id ? 'gold-bg text-black border-gold-primary shadow-lg shadow-gold-900/20' : 'bg-white/5 text-gray-400 border-white/5'}`}
           >
-            {w.name}
+            <div className="font-black text-xs">{w.name}</div>
+            <div className={`text-[10px] font-bold mt-0.5 ${activeWalletId === w.id ? 'text-black/75' : 'text-gray-500'}`}>
+              {formatCurrency(walletBalances.byId[w.id] ?? 0)}
+            </div>
           </button>
         ))}
       </div>

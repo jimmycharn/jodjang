@@ -38,7 +38,8 @@ import {
   Ban,
   Edit,
   Image as ImageIcon,
-  Upload
+  Upload,
+  Repeat
 } from 'lucide-react';
 
 export const Icons = {
@@ -81,7 +82,8 @@ export const Icons = {
   Ban,
   Edit,
   ImageIcon,
-  Upload
+  Upload,
+  Repeat
 };
 
 export default Icons;

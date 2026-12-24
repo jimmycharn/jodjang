@@ -14,6 +14,32 @@ export const formatCurrency = (amount) => {
 
 export const generateId = () => Math.random().toString(36).substr(2, 9);
 
+export const isTransferTx = (tx) =>
+  Boolean(
+    tx?.id?.startsWith('trf_out_') ||
+    tx?.id?.startsWith('trf_in_') ||
+    tx?.note?.startsWith('[โอนออก]') ||
+    tx?.note?.startsWith('[โอนเข้า]')
+  );
+
+export const calculateWalletBalances = (wallets = [], transactions = []) => {
+  const byId = {};
+  wallets.forEach(w => {
+    byId[w.id] = Number(w.initialbalance ?? w.initial_balance ?? 0);
+  });
+
+  transactions.forEach(t => {
+    const wId = t.walletId ?? t.wallet_id;
+    if (wId && byId[wId] !== undefined) {
+      const amt = Number(t.amount) || 0;
+      byId[wId] += t.type === 'income' ? amt : -amt;
+    }
+  });
+
+  const total = Object.values(byId).reduce((sum, val) => sum + val, 0);
+  return { byId, total };
+};
+
 export const hashPassword = async (password) => {
   const encoder = new TextEncoder();
   const data = encoder.encode(password);

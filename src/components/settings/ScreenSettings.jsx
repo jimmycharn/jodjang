@@ -6,6 +6,7 @@ import CategoryManager from './CategoryManager';
 import WalletManager from './WalletManager';
 import TransferModal from './TransferModal';
 import ExportModal from './ExportModal';
+import RecurringManager from './RecurringManager';
 
 const ScreenSettings = ({ showNotification, requestConfirm }) => {
   const { theme, toggleTheme } = useTheme();
@@ -14,6 +15,7 @@ const ScreenSettings = ({ showNotification, requestConfirm }) => {
   const [showWalletManager, setShowWalletManager] = useState(false);
   const [showTransferModal, setShowTransferModal] = useState(false);
   const [showExportModal, setShowExportModal] = useState(false);
+  const [showRecurringManager, setShowRecurringManager] = useState(false);
 
   return (
     <div className="p-8 pt-12 pb-40 bg-[#0a0a0a] min-h-screen max-w-md mx-auto w-full">
@@ -37,6 +39,23 @@ const ScreenSettings = ({ showNotification, requestConfirm }) => {
           <div className={`w-12 h-6 rounded-full p-1 transition-colors ${theme === 'dark' ? 'bg-gray-700' : 'bg-blue-500'}`}>
             <div className={`w-4 h-4 rounded-full bg-white shadow-sm transition-transform ${theme === 'dark' ? 'translate-x-0' : 'translate-x-6'}`}></div>
           </div>
+        </div>
+
+        {/* Recurring Transactions */}
+        <div
+          onClick={() => setShowRecurringManager(true)}
+          className="flex items-center justify-between p-6 glass-dark rounded-xl cursor-pointer border border-white/5 hover:border-gold-primary/30 transition-all group"
+        >
+          <div className="flex items-center gap-4">
+            <div className="w-12 h-12 rounded-2xl bg-gold-primary/10 flex items-center justify-center text-gold-primary group-hover:scale-110 transition-transform">
+              <Icons.Repeat size={24} />
+            </div>
+            <div>
+              <div className="font-black text-sm text-white">รายการประจำ (รายเดือน)</div>
+              <div className="text-xs text-gray-500 font-bold">เงินเดือน ค่าเช่า ค่าเน็ต บันทึกอัตโนมัติ</div>
+            </div>
+          </div>
+          <Icons.ChevronRight className="text-gray-600" />
         </div>
 
         {/* Category Manager */}
@@ -127,6 +146,7 @@ const ScreenSettings = ({ showNotification, requestConfirm }) => {
       {showWalletManager && <WalletManager onClose={() => setShowWalletManager(false)} requestConfirm={requestConfirm} />}
       {showTransferModal && <TransferModal onClose={() => setShowTransferModal(false)} showNotification={showNotification} />}
       {showExportModal && <ExportModal isOpen={showExportModal} onClose={() => setShowExportModal(false)} />}
+      {showRecurringManager && <RecurringManager onClose={() => setShowRecurringManager(false)} showNotification={showNotification} requestConfirm={requestConfirm} />}
     </div>
   );
 };
