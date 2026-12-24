@@ -11,10 +11,17 @@ const localApiPlugin = (env) => ({
     if (env.GROQ_API_KEY && !process.env.GROQ_API_KEY) {
       process.env.GROQ_API_KEY = env.GROQ_API_KEY;
     }
+    if (env.SUPABASE_URL && !process.env.SUPABASE_URL) {
+      process.env.SUPABASE_URL = env.SUPABASE_URL;
+    }
+    if (env.SUPABASE_SERVICE_ROLE_KEY && !process.env.SUPABASE_SERVICE_ROLE_KEY) {
+      process.env.SUPABASE_SERVICE_ROLE_KEY = env.SUPABASE_SERVICE_ROLE_KEY;
+    }
 
     const routes = {
       '/api/ai-parse': () => import('./api/ai-parse.js'),
       '/api/read-slip': () => import('./api/read-slip.js'),
+      '/api/auth-migrate': () => import('./api/auth-migrate.js'),
     };
 
     server.middlewares.use(async (req, res, next) => {

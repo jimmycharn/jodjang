@@ -16,6 +16,12 @@ export const DataProvider = ({ children }) => {
   useEffect(() => {
     if (user) {
       fetchAllData();
+    } else {
+      setTransactions([]);
+      setCategories([]);
+      setWallets([]);
+      setSavingsGoals([]);
+      setSettings({ cutoffDay: 1 });
     }
   }, [user]);
 

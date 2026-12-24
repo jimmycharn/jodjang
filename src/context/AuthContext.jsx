@@ -1,67 +1,160 @@
-import { createContext, useContext, useState, useEffect } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { supabase } from '../lib/supabase';
 
 const AuthContext = createContext();
+
+const USER_PROFILE_COLUMNS = 'id, username, name, email, role, created_at';
+
+const seedDefaultUserData = async (userId) => {
+  const now = Date.now();
+  const defaultCategories = [
+    { id: `c1_${now}`, name: 'อาหาร', type: 'expense', budget: 6000, color: '#FF6B6B', user_id: userId },
+    { id: `c2_${now}`, name: 'เดินทาง', type: 'expense', budget: 3000, color: '#4ECDC4', user_id: userId },
+    { id: `c3_${now}`, name: 'ช้อปปิ้ง', type: 'expense', budget: 2000, color: '#FFE66D', user_id: userId },
+    { id: `c4_${now}`, name: 'อื่นๆ', type: 'expense', budget: 1000, color: '#A0AEC0', user_id: userId },
+    { id: `c5_${now}`, name: 'เงินเดือน', type: 'income', budget: 0, color: '#95D5B2', user_id: userId }
+  ];
+
+  const defaultWallets = [
+    { id: `w1_${now}`, name: 'เงินสด', type: 'cash', initial_balance: 0, color: '#4A5568', user_id: userId }
+  ];
+
+  await Promise.all([
+    supabase.from('categories').insert(defaultCategories),
+    supabase.from('wallets').insert(defaultWallets)
+  ]);
+};
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    checkUser();
+  const loadOrCreateProfile = useCallback(async (authUser) => {
+    if (!authUser) {
+      setUser(null);
+      return null;
+    }
+
+    const { data: profile, error } = await supabase
+      .from('users')
+      .select(USER_PROFILE_COLUMNS)
+      .eq('id', authUser.id)
+      .maybeSingle();
+
+    if (profile && !error) {
+      setUser(profile);
+      return profile;
+    }
+
+    // First login after email confirmation (or missing profile row): create profile + defaults
+    const email = (authUser.email || '').trim().toLowerCase();
+    const name = authUser.user_metadata?.name || email.split('@')[0] || 'ผู้ใช้';
+
+    const { data: created, error: insertError } = await supabase
+      .from('users')
+      .insert({
+        id: authUser.id,
+        username: email,
+        email,
+        name,
+        role: 'user'
+      })
+      .select(USER_PROFILE_COLUMNS)
+      .single();
+
+    if (created && !insertError) {
+      await seedDefaultUserData(authUser.id);
+      setUser(created);
+      return created;
+    }
+
+    // Fallback to authUser metadata if profile fetch failed
+    const fallback = { id: authUser.id, username: email, email, name, role: 'user' };
+    setUser(fallback);
+    return fallback;
   }, []);
 
-  const checkUser = async () => {
-    try {
-      const stored = localStorage.getItem('money_tracker_user');
-      if (stored) {
-        const userData = JSON.parse(stored);
-        const { data, error } = await supabase
-          .from('users')
-          .select('*')
-          .eq('id', userData.id)
-          .single();
-        
-        if (data && !error) {
-          setUser(data);
-        } else {
-          localStorage.removeItem('money_tracker_user');
+  useEffect(() => {
+    let mounted = true;
+    // Remove legacy insecure localStorage auth cache if present
+    localStorage.removeItem('money_tracker_user');
+
+    const initSession = async () => {
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (mounted) {
+          if (session?.user) {
+            await loadOrCreateProfile(session.user);
+          } else {
+            setUser(null);
+          }
         }
+      } catch (error) {
+        console.error('Init auth session error:', error);
+      } finally {
+        if (mounted) setLoading(false);
       }
-    } catch (error) {
-      console.error('Check user error:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
+    };
+
+    initSession();
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!mounted) return;
+      if (session?.user) {
+        loadOrCreateProfile(session.user);
+      } else {
+        setUser(null);
+      }
+    });
+
+    return () => {
+      mounted = false;
+      subscription.unsubscribe();
+    };
+  }, [loadOrCreateProfile]);
 
   const login = async (email, password) => {
     try {
-      const { hashPassword } = await import('../lib/utils');
-      const passwordHash = await hashPassword(password);
-      
-      const { data, error } = await supabase
-        .from('users')
-        .select('*')
-        .eq('username', email)
-        .single();
+      const normalizedEmail = email.trim().toLowerCase();
 
-      if (error || !data) {
-        return { success: false, message: 'อีเมลหรือรหัสผ่านไม่ถูกต้อง' };
+      // 1. Try Supabase Auth directly
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: normalizedEmail,
+        password
+      });
+
+      if (!error && data?.user) {
+        const profile = await loadOrCreateProfile(data.user);
+        return { success: true, user: profile };
       }
 
-      if (data.password_hash === passwordHash || data.password_hash === password) {
-        if (data.password_hash === password) {
-          await supabase
-            .from('users')
-            .update({ password_hash: passwordHash })
-            .eq('id', data.id);
+      // 2. If user hasn't been migrated from legacy public.users yet, attempt seamless auto-migration
+      if (error && (error.message?.toLowerCase().includes('invalid login credentials') || error.status === 400)) {
+        try {
+          const migrateResp = await fetch('/api/auth-migrate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: normalizedEmail, password })
+          });
+          const migrateData = await migrateResp.json().catch(() => ({}));
+
+          if (migrateResp.ok && migrateData.success) {
+            const retry = await supabase.auth.signInWithPassword({
+              email: normalizedEmail,
+              password
+            });
+            if (!retry.error && retry.data?.user) {
+              const profile = await loadOrCreateProfile(retry.data.user);
+              return { success: true, user: profile };
+            }
+          }
+        } catch (migrateErr) {
+          console.warn('Auto-migration attempt failed:', migrateErr.message);
         }
-        
-        const userData = { id: data.id, username: data.username, name: data.name };
-        localStorage.setItem('money_tracker_user', JSON.stringify(userData));
-        setUser(data);
-        return { success: true, user: userData };
+      }
+
+      if (error?.message?.toLowerCase().includes('email not confirmed')) {
+        return { success: false, message: 'กรุณายืนยันอีเมลในกล่องจดหมายก่อนเข้าสู่ระบบ' };
       }
 
       return { success: false, message: 'อีเมลหรือรหัสผ่านไม่ถูกต้อง' };
@@ -72,61 +165,46 @@ export const AuthProvider = ({ children }) => {
 
   const signup = async (email, password, name) => {
     try {
-      const { data: existing } = await supabase
-        .from('users')
-        .select('id')
-        .eq('username', email)
-        .single();
-
-      if (existing) {
-        return { success: false, message: 'อีเมลนี้ถูกใช้ไปแล้ว' };
+      const normalizedEmail = email.trim().toLowerCase();
+      if (password.length < 6) {
+        return { success: false, message: 'รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร' };
       }
 
-      const { hashPassword } = await import('../lib/utils');
-      const passwordHash = await hashPassword(password);
-
-      const { data, error } = await supabase
-        .from('users')
-        .insert({
-          username: email,
-          password_hash: passwordHash,
-          name,
-          email
-        })
-        .select()
-        .single();
+      const { data, error } = await supabase.auth.signUp({
+        email: normalizedEmail,
+        password,
+        options: {
+          data: { name: name.trim() }
+        }
+      });
 
       if (error) {
+        if (error.message?.toLowerCase().includes('already registered')) {
+          return { success: false, message: 'อีเมลนี้ถูกใช้ไปแล้ว' };
+        }
         return { success: false, message: error.message };
       }
 
-      const defaultCategories = [
-        { id: 'c1_' + Date.now(), name: 'อาหาร', type: 'expense', budget: 6000, color: '#FF6B6B', user_id: data.id },
-        { id: 'c2_' + Date.now(), name: 'เดินทาง', type: 'expense', budget: 3000, color: '#4ECDC4', user_id: data.id },
-        { id: 'c3_' + Date.now(), name: 'ช้อปปิ้ง', type: 'expense', budget: 2000, color: '#FFE66D', user_id: data.id },
-        { id: 'c4_' + Date.now(), name: 'อื่นๆ', type: 'expense', budget: 1000, color: '#A0AEC0', user_id: data.id },
-        { id: 'c5_' + Date.now(), name: 'เงินเดือน', type: 'income', budget: 0, color: '#95D5B2', user_id: data.id }
-      ];
+      // If email confirmation is disabled, session is immediately active
+      if (data?.session && data?.user) {
+        const profile = await loadOrCreateProfile(data.user);
+        return { success: true, user: profile };
+      }
 
-      const defaultWallets = [
-        { id: 'w1_' + Date.now(), name: 'เงินสด', type: 'cash', initial_balance: 0, color: '#4A5568', user_id: data.id }
-      ];
-
-      await supabase.from('categories').insert(defaultCategories);
-      await supabase.from('wallets').insert(defaultWallets);
-
-      const userData = { id: data.id, username: data.username, name: data.name };
-      localStorage.setItem('money_tracker_user', JSON.stringify(userData));
-      setUser(data);
-      
-      return { success: true, user: userData };
+      // If email confirmation is enabled in Supabase Auth settings
+      return {
+        success: true,
+        needsEmailConfirmation: true,
+        message: 'สมัครสมาชิกสำเร็จ กรุณาตรวจสอบอีเมลเพื่อยืนยันบัญชีก่อนเข้าสู่ระบบ'
+      };
     } catch (error) {
       return { success: false, message: error.message };
     }
   };
 
-  const logout = () => {
+  const logout = async () => {
     localStorage.removeItem('money_tracker_user');
+    await supabase.auth.signOut();
     setUser(null);
   };
 

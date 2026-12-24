@@ -10,12 +10,14 @@ const ScreenAuth = () => {
   const [name, setName] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [info, setInfo] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
     setError('');
+    setInfo('');
 
     let result;
     if (mode === 'login') {
@@ -27,6 +29,9 @@ const ScreenAuth = () => {
     setLoading(false);
     if (!result.success) {
       setError(result.message);
+    } else if (result.needsEmailConfirmation) {
+      setInfo(result.message);
+      setMode('login');
     }
   };
 
@@ -44,6 +49,12 @@ const ScreenAuth = () => {
         {error && (
           <div className="mb-6 p-4 bg-red-500/10 text-red-500 text-xs rounded-2xl text-center border border-red-500/20 font-bold">
             {error}
+          </div>
+        )}
+
+        {info && (
+          <div className="mb-6 p-4 bg-green-500/10 text-green-400 text-xs rounded-2xl text-center border border-green-500/20 font-bold">
+            {info}
           </div>
         )}
 
@@ -87,7 +98,8 @@ const ScreenAuth = () => {
               value={password}
               onChange={e => setPassword(e.target.value)}
               className="w-full pl-12 pr-12 py-4 bg-white/5 border border-white/10 rounded-2xl text-white outline-none focus:border-gold-primary/50 transition-all font-bold"
-              placeholder="Password"
+              placeholder={mode === 'signup' ? 'รหัสผ่าน (อย่างน้อย 6 ตัวอักษร)' : 'Password'}
+              minLength={mode === 'signup' ? 6 : undefined}
               required
             />
             <button
