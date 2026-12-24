@@ -14,9 +14,11 @@ export const DataProvider = ({ children }) => {
   const [settings, setSettings] = useState({ cutoffDay: 1 });
   const [loading, setLoading] = useState(false);
 
+  const userId = user?.id || null;
+
   useEffect(() => {
-    if (user) {
-      fetchAllData();
+    if (userId) {
+      fetchAllData({ showLoader: true });
     } else {
       setTransactions([]);
       setCategories([]);
@@ -25,11 +27,11 @@ export const DataProvider = ({ children }) => {
       setRecurringTransactions([]);
       setSettings({ cutoffDay: 1 });
     }
-  }, [user]);
+  }, [userId]);
 
-  const fetchAllData = async () => {
-    if (!user) return;
-    setLoading(true);
+  const fetchAllData = async ({ showLoader = false } = {}) => {
+    if (!userId) return;
+    if (showLoader) setLoading(true);
     try {
       const [txRes, catRes, walRes, savRes, setRes, recRes] = await Promise.all([
         fetchAllRows(() =>

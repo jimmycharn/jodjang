@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '../lib/supabase';
 
 const AuthContext = createContext();
@@ -28,9 +28,11 @@ const seedDefaultUserData = async (userId) => {
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const loadedUserIdRef = useRef(null);
 
   const loadOrCreateProfile = useCallback(async (authUser) => {
     if (!authUser) {
+      loadedUserIdRef.current = null;
       setUser(null);
       return null;
     }
@@ -42,6 +44,7 @@ export const AuthProvider = ({ children }) => {
       .maybeSingle();
 
     if (profile && !error) {
+      loadedUserIdRef.current = profile.id;
       setUser(profile);
       return profile;
     }
@@ -64,12 +67,14 @@ export const AuthProvider = ({ children }) => {
 
     if (created && !insertError) {
       await seedDefaultUserData(authUser.id);
+      loadedUserIdRef.current = created.id;
       setUser(created);
       return created;
     }
 
     // Fallback to authUser metadata if profile fetch failed
     const fallback = { id: authUser.id, username: email, email, name, role: 'user' };
+    loadedUserIdRef.current = fallback.id;
     setUser(fallback);
     return fallback;
   }, []);
@@ -98,13 +103,18 @@ export const AuthProvider = ({ children }) => {
 
     initSession();
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (!mounted) return;
-      if (session?.user) {
-        loadOrCreateProfile(session.user);
-      } else {
+      if (event === 'SIGNED_OUT' || !session?.user) {
+        loadedUserIdRef.current = null;
         setUser(null);
+        return;
       }
+      // Ignore TOKEN_REFRESHED or redundant SIGNED_IN on tab focus when same user is already loaded
+      if (loadedUserIdRef.current === session.user.id) {
+        return;
+      }
+      loadOrCreateProfile(session.user);
     });
 
     return () => {
@@ -204,6 +214,7 @@ export const AuthProvider = ({ children }) => {
 
   const logout = async () => {
     localStorage.removeItem('money_tracker_user');
+    loadedUserIdRef.current = null;
     await supabase.auth.signOut();
     setUser(null);
   };

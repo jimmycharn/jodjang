@@ -7,23 +7,57 @@ import { toLocalDateString, generateId, filterCategoriesForWallet } from '../../
 import { processWithGemini } from '../../services/geminiService';
 import { readSlipWithAI } from '../../lib/slipReader';
 
+const DRAFT_KEY = 'jodjang_add_draft';
+
+const readDraft = () => {
+  try {
+    const raw = sessionStorage.getItem(DRAFT_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+};
+
+const clearDraft = () => {
+  try {
+    sessionStorage.removeItem(DRAFT_KEY);
+  } catch {
+    // ignore
+  }
+};
+
 const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, showNotification, requestConfirm, setActiveWalletId }) => {
   const { user } = useAuth();
   const { categories, wallets, transactions, setTransactions, saveTransaction, deleteTransaction } = useData();
   const { features: pkgFeatures } = usePackage();
   
-  const initialTx = editTx || prefillTx;
+  const savedDraft = !editTx && !prefillTx ? readDraft() : null;
+  const initialTx = editTx || prefillTx || savedDraft;
   const [type, setType] = useState(initialTx ? initialTx.type : 'expense');
-  const [amount, setAmount] = useState(initialTx ? String(initialTx.amount) : '');
-  const [date, setDate] = useState(initialTx ? initialTx.date : toLocalDateString(new Date()));
-  const [categoryId, setCategoryId] = useState(initialTx ? initialTx.categoryId : '');
-  const [walletId, setWalletId] = useState(initialTx ? initialTx.walletId : (wallets[0]?.id || ''));
-  const [note, setNote] = useState(initialTx ? initialTx.note : '');
-  const [aiText, setAiText] = useState('');
+  const [amount, setAmount] = useState(initialTx && initialTx.amount !== undefined ? String(initialTx.amount) : '');
+  const [date, setDate] = useState(initialTx?.date || toLocalDateString(new Date()));
+  const [categoryId, setCategoryId] = useState(initialTx?.categoryId || '');
+  const [walletId, setWalletId] = useState(initialTx?.walletId || wallets[0]?.id || '');
+  const [note, setNote] = useState(initialTx?.note || '');
+  const [aiText, setAiText] = useState(savedDraft?.aiText || '');
   const [aiLoading, setAiLoading] = useState(false);
   const [slipLoading, setSlipLoading] = useState(false);
   const [isListening, setIsListening] = useState(false);
-  const [useAiMode, setUseAiMode] = useState(!initialTx); // Open manual review directly when editing or prefilled from slip
+  const [useAiMode, setUseAiMode] = useState(
+    editTx || prefillTx ? false : (savedDraft?.useAiMode !== undefined ? savedDraft.useAiMode : true)
+  ); // Open manual review directly when editing or prefilled from slip
+
+  // Persist in-progress form draft so switching apps never loses unsaved input
+  useEffect(() => {
+    if (editTx) return;
+    try {
+      sessionStorage.setItem(DRAFT_KEY, JSON.stringify({
+        type, amount, date, categoryId, walletId, note, aiText, useAiMode
+      }));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [editTx, type, amount, date, categoryId, walletId, note, aiText, useAiMode]);
   const aiInputRef = useRef(null);
   const fileInputRef = useRef(null);
   const recogRef = useRef(null);
@@ -139,6 +173,7 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
       setTransactions(prev => [newTx, ...prev]);
     }
     
+    clearDraft();
     showNotification('บันทึกรายการเรียบร้อย', 'success');
     setActiveWalletId(newTx.walletId);
     setActiveTab('history');
@@ -354,7 +389,7 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
         <h2 className="text-xl font-black text-white tracking-tight">
           {editTx ? 'แก้ไขรายการ' : 'รายการใหม่'}
         </h2>
-        <button onClick={() => { setEditTx(null); setPrefillTx?.(null); setActiveTab('history'); }} className="text-gray-500 hover:text-white transition-colors">
+        <button onClick={() => { clearDraft(); setEditTx(null); setPrefillTx?.(null); setActiveTab('history'); }} className="text-gray-500 hover:text-white transition-colors">
           <Icons.X />
         </button>
       </div>
