@@ -7,22 +7,23 @@ import { toLocalDateString, generateId, filterCategoriesForWallet } from '../../
 import { processWithGemini } from '../../services/geminiService';
 import { readSlipWithAI } from '../../lib/slipReader';
 
-const ScreenAdd = ({ editTx, setEditTx, setActiveTab, showNotification, requestConfirm, setActiveWalletId }) => {
+const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, showNotification, requestConfirm, setActiveWalletId }) => {
   const { user } = useAuth();
   const { categories, wallets, transactions, setTransactions, saveTransaction, deleteTransaction } = useData();
   const { features: pkgFeatures } = usePackage();
   
-  const [type, setType] = useState(editTx ? editTx.type : 'expense');
-  const [amount, setAmount] = useState(editTx ? String(editTx.amount) : '');
-  const [date, setDate] = useState(editTx ? editTx.date : toLocalDateString(new Date()));
-  const [categoryId, setCategoryId] = useState(editTx ? editTx.categoryId : '');
-  const [walletId, setWalletId] = useState(editTx ? editTx.walletId : (wallets[0]?.id || ''));
-  const [note, setNote] = useState(editTx ? editTx.note : '');
+  const initialTx = editTx || prefillTx;
+  const [type, setType] = useState(initialTx ? initialTx.type : 'expense');
+  const [amount, setAmount] = useState(initialTx ? String(initialTx.amount) : '');
+  const [date, setDate] = useState(initialTx ? initialTx.date : toLocalDateString(new Date()));
+  const [categoryId, setCategoryId] = useState(initialTx ? initialTx.categoryId : '');
+  const [walletId, setWalletId] = useState(initialTx ? initialTx.walletId : (wallets[0]?.id || ''));
+  const [note, setNote] = useState(initialTx ? initialTx.note : '');
   const [aiText, setAiText] = useState('');
   const [aiLoading, setAiLoading] = useState(false);
   const [slipLoading, setSlipLoading] = useState(false);
   const [isListening, setIsListening] = useState(false);
-  const [useAiMode, setUseAiMode] = useState(true); // Default to AI mode for new transactions
+  const [useAiMode, setUseAiMode] = useState(!initialTx); // Open manual review directly when editing or prefilled from slip
   const aiInputRef = useRef(null);
   const fileInputRef = useRef(null);
   const recogRef = useRef(null);
@@ -142,6 +143,7 @@ const ScreenAdd = ({ editTx, setEditTx, setActiveTab, showNotification, requestC
     setActiveWalletId(newTx.walletId);
     setActiveTab('history');
     setEditTx(null);
+    setPrefillTx?.(null);
     return true;
   };
 
@@ -352,7 +354,7 @@ const ScreenAdd = ({ editTx, setEditTx, setActiveTab, showNotification, requestC
         <h2 className="text-xl font-black text-white tracking-tight">
           {editTx ? 'แก้ไขรายการ' : 'รายการใหม่'}
         </h2>
-        <button onClick={() => { setEditTx(null); setActiveTab('history'); }} className="text-gray-500 hover:text-white transition-colors">
+        <button onClick={() => { setEditTx(null); setPrefillTx?.(null); setActiveTab('history'); }} className="text-gray-500 hover:text-white transition-colors">
           <Icons.X />
         </button>
       </div>

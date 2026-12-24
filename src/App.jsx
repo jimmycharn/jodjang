@@ -13,7 +13,8 @@ import ScreenSettings from './components/settings/ScreenSettings';
 import ScreenMe from './components/profile/ScreenMe';
 import ScreenAdmin from './components/admin/ScreenAdmin';
 import { processWithGemini } from './services/geminiService';
-import { generateId, filterCategoriesForWallet } from './lib/utils';
+import { readSlipWithAI } from './lib/slipReader';
+import { generateId, toLocalDateString, filterCategoriesForWallet } from './lib/utils';
 
 function App() {
   const { user, loading: authLoading, isAdmin } = useAuth();
@@ -29,11 +30,14 @@ function App() {
   const [showAdmin, setShowAdmin] = useState(false);
   const [activeWalletId, setActiveWalletId] = useState('all');
   const [editTx, setEditTx] = useState(null);
+  const [prefillTx, setPrefillTx] = useState(null);
   const [notification, setNotification] = useState(null);
   const [confirmDialog, setConfirmDialog] = useState({ isOpen: false, title: '', message: '', onConfirm: null });
   const [isGlobalListening, setIsGlobalListening] = useState(false);
+  const [globalSlipLoading, setGlobalSlipLoading] = useState(false);
   const [historySelectMode, setHistorySelectMode] = useState(false);
   const globalRecogRef = useRef(null);
+  const globalSlipInputRef = useRef(null);
   const notifTimerRef = useRef(null);
 
   const showNotification = (msg, type = 'success') => {
@@ -167,6 +171,138 @@ function App() {
     }
   };
 
+  const handleGlobalSlipUpload = async (e) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+
+    setGlobalSlipLoading(true);
+    const totalFiles = files.length;
+    showNotification(`กำลังอ่านสลิป ${totalFiles} รูป...`, 'success');
+
+    const targetWalletId = activeWalletId === 'all' ? (wallets[0]?.id || '') : activeWalletId;
+    let successCount = 0;
+    let skipCount = 0;
+    let errorCount = 0;
+    let lastResult = null;
+    let isDuplicateSingle = false;
+    const savedBatch = [];
+
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
+      if (file.size > 5 * 1024 * 1024) {
+        errorCount++;
+        continue;
+      }
+
+      try {
+        const base64Image = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+
+        const res = await readSlipWithAI(base64Image);
+        if (res) {
+          if (res.ref) {
+            const isDuplicate =
+              transactions.some(t => t.note?.includes(res.ref)) ||
+              savedBatch.some(t => t.note?.includes(res.ref));
+            if (isDuplicate) {
+              skipCount++;
+              if (totalFiles === 1) isDuplicateSingle = true;
+              continue;
+            }
+          }
+
+          if (totalFiles === 1) {
+            lastResult = res;
+          } else {
+            let finalNote = res.note || 'สลิปโอนเงิน';
+            if (res.ref) finalNote += ` (Ref: ${res.ref})`;
+
+            const txType = res.type || 'expense';
+            const scopedCats = filterCategoriesForWallet(categories, targetWalletId, txType);
+            const cat = scopedCats.find(c =>
+              c.name.toLowerCase() === (res.categoryName || '').toLowerCase() || (res.categoryName || '').includes(c.name)
+            ) || scopedCats.find(c => c.name === 'ช๊อปปิ้ง' || c.name === 'ช้อปปิ้ง' || c.name === 'Shopping')
+              || scopedCats.find(c => c.name === 'อื่นๆ')
+              || scopedCats[0];
+
+            const newTx = {
+              id: generateId(),
+              amount: Number(res.amount),
+              type: txType,
+              date: res.date || toLocalDateString(new Date()),
+              categoryId: cat?.id || '',
+              walletId: targetWalletId,
+              note: finalNote
+            };
+
+            if (newTx.amount && newTx.walletId) {
+              const saveRes = await saveTransaction(newTx, false);
+              if (saveRes?.success) {
+                savedBatch.push(newTx);
+                successCount++;
+              } else {
+                errorCount++;
+              }
+            } else {
+              errorCount++;
+            }
+          }
+        } else {
+          errorCount++;
+        }
+      } catch (err) {
+        console.error('Global slip reading error:', err);
+        errorCount++;
+      }
+    }
+
+    if (savedBatch.length > 0) {
+      setTransactions(prev => [...savedBatch, ...prev]);
+    }
+
+    if (totalFiles === 1 && lastResult) {
+      let finalNote = lastResult.note || 'สลิปโอนเงิน';
+      if (lastResult.ref) finalNote += ` (Ref: ${lastResult.ref})`;
+
+      const txType = lastResult.type || 'expense';
+      const scopedCats = filterCategoriesForWallet(categories, targetWalletId, txType);
+      const matchedCat = lastResult.categoryName
+        ? (scopedCats.find(c =>
+            c.name.toLowerCase() === lastResult.categoryName.toLowerCase() || lastResult.categoryName.includes(c.name)
+          ) || scopedCats.find(c => c.name === 'อื่นๆ'))
+        : null;
+
+      setEditTx(null);
+      setPrefillTx({
+        amount: lastResult.amount || '',
+        type: txType,
+        date: lastResult.date || toLocalDateString(new Date()),
+        note: finalNote,
+        categoryId: matchedCat?.id || '',
+        walletId: targetWalletId
+      });
+      setActiveTab('add');
+      showNotification('อ่านสลิปสำเร็จ กรุณาเลือกหมวดหมู่และกดบันทึก', 'success');
+    } else if (totalFiles > 1) {
+      let msg = `บันทึกสำเร็จ ${successCount} รายการ`;
+      if (skipCount > 0) msg += `, ข้าม ${skipCount} (ซ้ำ)`;
+      if (errorCount > 0) msg += `, ผิดพลาด ${errorCount}`;
+      showNotification(msg, successCount > 0 ? 'success' : 'error');
+      if (successCount > 0) setActiveTab('history');
+    } else if (isDuplicateSingle) {
+      showNotification('สลิปนี้บันทึกข้อมูลแล้ว', 'warning');
+    } else {
+      showNotification('ไม่สามารถอ่านข้อมูลสลิปได้', 'error');
+    }
+
+    setGlobalSlipLoading(false);
+    if (globalSlipInputRef.current) globalSlipInputRef.current.value = '';
+  };
+
   if (authLoading || dataLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#0a0a0a]">
@@ -199,6 +335,8 @@ function App() {
           <ScreenAdd
             editTx={editTx}
             setEditTx={setEditTx}
+            prefillTx={prefillTx}
+            setPrefillTx={setPrefillTx}
             setActiveTab={setActiveTab}
             showNotification={showNotification}
             requestConfirm={requestConfirm}
@@ -240,7 +378,7 @@ function App() {
             <Icons.List size={24} />
           </button>
           <button
-            onClick={() => { setEditTx(null); setActiveTab('add'); }}
+            onClick={() => { setEditTx(null); setPrefillTx(null); setActiveTab('add'); }}
             className="absolute left-1/2 -translate-x-1/2 -top-12 w-16 h-16 gold-bg rounded-xl flex items-center justify-center text-black shadow-2xl shadow-gold-900/40 border-[6px] border-[#0a0a0a] active:scale-90 transition-all nav-add-glow"
           >
             <Icons.PlusCircle size={32} />
@@ -292,8 +430,30 @@ function App() {
           </div>
         )}
 
-        {/* Voice Button - Hide when adding/editing transaction */}
-        {activeTab !== 'add' && !/Line/i.test(navigator.userAgent) && pkgFeatures.voice && (
+        {/* Quick Slip Upload Button (Left) - Mirroring Voice Button (Right) */}
+        {activeTab !== 'add' && !historySelectMode && (
+          <>
+            <button
+              onClick={() => globalSlipInputRef.current?.click()}
+              disabled={globalSlipLoading}
+              title="เพิ่มรายการจากสลิป"
+              className={`fixed bottom-28 left-6 w-14 h-14 rounded-full flex items-center justify-center shadow-2xl z-50 transition-all active:scale-90 ${globalSlipLoading ? 'bg-amber-400 text-black animate-pulse shadow-amber-400/40' : 'gold-bg text-black shadow-gold-900/20'}`}
+            >
+              <Icons.ImageIcon size={24} />
+            </button>
+            <input
+              type="file"
+              ref={globalSlipInputRef}
+              onChange={handleGlobalSlipUpload}
+              accept="image/*"
+              multiple
+              className="hidden"
+            />
+          </>
+        )}
+
+        {/* Voice Button (Right) - Hide when adding/editing transaction or in select mode */}
+        {activeTab !== 'add' && !historySelectMode && !/Line/i.test(navigator.userAgent) && pkgFeatures.voice && (
           <button
             onClick={handleGlobalVoiceAdd}
             className={`fixed bottom-28 right-6 w-14 h-14 rounded-full flex items-center justify-center shadow-2xl z-50 transition-all active:scale-90 ${isGlobalListening ? 'bg-red-500 text-white animate-pulse shadow-red-500/40' : 'gold-bg text-black shadow-gold-900/20'}`}
