@@ -204,14 +204,27 @@ const ScreenDashboard = ({ activeWalletId, setActiveWalletId }) => {
                     )}
                   </div>
                 </div>
-                <div className="h-1.5 w-full bg-white/5 rounded-full overflow-hidden">
-                  <div
-                    className={`h-full rounded-full transition-all duration-1000 ${isOverBudget ? 'bg-red-500' : ''}`}
-                    style={{
-                      width: budget > 0 ? `${Math.min(budgetPercent, 100)}%` : `${(cat.value / totalDisplay) * 100}%`,
-                      backgroundColor: isOverBudget ? undefined : cat.color
-                    }}
-                  ></div>
+                <div className="h-1.5 w-full bg-white/5 rounded-full overflow-hidden relative">
+                  {isOverBudget ? (
+                    <>
+                      <div className="h-full w-full bg-red-500 rounded-full transition-all duration-1000"></div>
+                      <div
+                        className="h-full rounded-l-full absolute top-0 left-0 transition-all duration-1000"
+                        style={{
+                          width: `${Math.max(Math.min((budget / cat.value) * 100, 96), 8)}%`,
+                          backgroundColor: cat.color
+                        }}
+                      ></div>
+                    </>
+                  ) : (
+                    <div
+                      className="h-full rounded-full transition-all duration-1000"
+                      style={{
+                        width: budget > 0 ? `${Math.min(budgetPercent, 100)}%` : `${(cat.value / totalDisplay) * 100}%`,
+                        backgroundColor: cat.color
+                      }}
+                    ></div>
+                  )}
                 </div>
               </div>
             );

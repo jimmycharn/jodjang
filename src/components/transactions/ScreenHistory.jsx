@@ -4,8 +4,8 @@ import { formatCurrency, toLocalDateString } from '../../lib/utils';
 import { Icons } from '../ui/Icons';
 import ConfirmModal from '../ui/ConfirmModal';
 
-const ScreenHistory = ({ activeWalletId, setActiveWalletId, setEditTx, setActiveTab, onSelectModeChange }) => {
-  const { transactions, categories, wallets, deleteTransaction, setTransactions } = useData();
+const ScreenHistory = ({ activeWalletId, setActiveWalletId, setEditTx, setActiveTab, onSelectModeChange, showNotification }) => {
+  const { transactions, categories, wallets, deleteTransactions, setTransactions } = useData();
   const [filterType, setFilterType] = useState('all');
   const [filterCatId, setFilterCatId] = useState('all');
   const [startDate, setStartDate] = useState(toLocalDateString(new Date(new Date().getFullYear(), new Date().getMonth(), 1)));
@@ -65,9 +65,13 @@ const ScreenHistory = ({ activeWalletId, setActiveWalletId, setEditTx, setActive
   const confirmDelete = async () => {
     setShowDeleteConfirm(false);
     setIsDeleting(true);
-    for (const id of selectedIds) {
-      await deleteTransaction(id);
-      setTransactions(prev => prev.filter(t => t.id !== id));
+    const idsToDelete = Array.from(selectedIds);
+    const result = await deleteTransactions(idsToDelete);
+    if (result?.success) {
+      setTransactions(prev => prev.filter(t => !selectedIds.has(t.id)));
+      showNotification?.(`ลบเรียบร้อย ${idsToDelete.length} รายการ`, 'success');
+    } else {
+      showNotification?.('ลบไม่สำเร็จ: ' + (result?.error || 'เกิดข้อผิดพลาด'), 'error');
     }
     setIsDeleting(false);
     exitSelectMode();

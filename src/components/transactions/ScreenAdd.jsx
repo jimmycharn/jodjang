@@ -126,17 +126,16 @@ const ScreenAdd = ({ editTx, setEditTx, setActiveTab, showNotification, requestC
     }
     
     const newTx = { ...txData, id: editTx ? editTx.id : generateId() };
-    
+    const result = await saveTransaction(newTx, !!editTx);
+    if (!result?.success) {
+      showNotification('บันทึกไม่สำเร็จ: ' + (result?.error || 'เกิดข้อผิดพลาด'), 'error');
+      return false;
+    }
+
     if (editTx) {
       setTransactions(prev => prev.map(t => t.id === editTx.id ? newTx : t));
     } else {
       setTransactions(prev => [newTx, ...prev]);
-    }
-    
-    const result = await saveTransaction(newTx, !!editTx);
-    if (result?.error) {
-      showNotification('บันทึกไม่สำเร็จ: ' + result.error, 'error');
-      return false;
     }
     
     showNotification('บันทึกรายการเรียบร้อย', 'success');
@@ -193,8 +192,6 @@ const ScreenAdd = ({ editTx, setEditTx, setActiveTab, showNotification, requestC
     const totalFiles = files.length;
     showNotification(`กำลังอ่านสลิป ${totalFiles} รูป...`, 'success');
 
-    const geminiKey = import.meta.env.VITE_GEMINI_API_KEY;
-
     let successCount = 0;
     let skipCount = 0;
     let errorCount = 0;
@@ -220,7 +217,7 @@ const ScreenAdd = ({ editTx, setEditTx, setActiveTab, showNotification, requestC
         reader.readAsDataURL(file);
         const base64Image = await base64Promise;
 
-        const res = await readSlipWithAI(base64Image, geminiKey);
+        const res = await readSlipWithAI(base64Image);
         
         if (res) {
           // Check duplicate by ref
@@ -316,8 +313,13 @@ const ScreenAdd = ({ editTx, setEditTx, setActiveTab, showNotification, requestC
 
   const handleDelete = () => {
     requestConfirm('ลบรายการ?', 'ยืนยันลบรายการนี้?', async () => {
+      const result = await deleteTransaction(editTx.id);
+      if (!result?.success) {
+        showNotification('ลบไม่สำเร็จ: ' + (result?.error || 'เกิดข้อผิดพลาด'), 'error');
+        return;
+      }
       setTransactions(p => p.filter(t => t.id !== editTx.id));
-      await deleteTransaction(editTx.id);
+      showNotification('ลบรายการเรียบร้อย', 'success');
       setEditTx(null);
       setActiveTab('history');
     });

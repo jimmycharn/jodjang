@@ -34,10 +34,15 @@ function App() {
   const [isGlobalListening, setIsGlobalListening] = useState(false);
   const [historySelectMode, setHistorySelectMode] = useState(false);
   const globalRecogRef = useRef(null);
+  const notifTimerRef = useRef(null);
 
   const showNotification = (msg, type = 'success') => {
+    if (notifTimerRef.current) clearTimeout(notifTimerRef.current);
     setNotification({ msg, type });
-    setTimeout(() => setNotification(null), 3000);
+    notifTimerRef.current = setTimeout(() => {
+      setNotification(null);
+      notifTimerRef.current = null;
+    }, 3000);
   };
 
   const requestConfirm = (title, message, onConfirm) => {
@@ -141,10 +146,14 @@ function App() {
       };
 
       if (newTx.categoryId && newTx.walletId) {
-        setTransactions(prev => [newTx, ...prev]);
-        await saveTransaction(newTx, false);
-        showNotification(`บันทึกแล้ว: ${d.note} ${d.amount}฿`);
-        setActiveTab('history');
+        const saveRes = await saveTransaction(newTx, false);
+        if (saveRes?.success) {
+          setTransactions(prev => [newTx, ...prev]);
+          showNotification(`บันทึกแล้ว: ${d.note} ${d.amount}฿`, 'success');
+          setActiveTab('history');
+        } else {
+          showNotification('บันทึกไม่สำเร็จ: ' + (saveRes?.error || 'เกิดข้อผิดพลาด'), 'error');
+        }
       } else {
         showNotification('ข้อมูลไม่ครบถ้วน กรุณาบันทึกเอง', 'error');
         setEditTx(newTx);
@@ -200,6 +209,7 @@ function App() {
             setEditTx={setEditTx}
             setActiveTab={setActiveTab}
             onSelectModeChange={setHistorySelectMode}
+            showNotification={showNotification}
           />
         )}
         {activeTab === 'savings' && (
@@ -255,9 +265,25 @@ function App() {
 
         {/* Notification */}
         {notification && (
-          <div className="fixed top-10 left-1/2 -translate-x-1/2 px-8 py-4 rounded-2xl shadow-2xl z-[200] glass-dark border border-gold-primary/30 text-white font-black text-sm animate-slide-down">
+          <div
+            className={`fixed top-10 left-1/2 -translate-x-1/2 px-8 py-4 rounded-2xl shadow-2xl z-[200] glass-dark border text-white font-black text-sm animate-slide-down ${
+              notification.type === 'error'
+                ? 'border-red-500/50'
+                : notification.type === 'warning'
+                ? 'border-amber-400/50'
+                : 'border-gold-primary/30'
+            }`}
+          >
             <div className="flex items-center gap-3">
-              <div className="w-2 h-2 rounded-full gold-bg animate-pulse"></div>
+              <div
+                className={`w-2 h-2 rounded-full animate-pulse ${
+                  notification.type === 'error'
+                    ? 'bg-red-500'
+                    : notification.type === 'warning'
+                    ? 'bg-amber-400'
+                    : 'gold-bg'
+                }`}
+              ></div>
               {notification.msg}
             </div>
           </div>

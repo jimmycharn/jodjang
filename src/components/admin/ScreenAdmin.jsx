@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { supabase } from '../../lib/supabase';
+import { supabase, fetchAllRows } from '../../lib/supabase';
 import { useAuth } from '../../context/AuthContext';
 import { Icons } from '../ui/Icons';
 import { formatCurrency, toLocalDateString, generateId } from '../../lib/utils';
@@ -29,12 +29,30 @@ const ScreenAdmin = ({ onBack }) => {
     setLoading(true);
     try {
       const [usersRes, txRes, catRes, walRes, pkgRes, subRes] = await Promise.all([
-        supabase.from('users').select('id, username, name, email, role, created_at').order('created_at', { ascending: false }),
-        supabase.from('transactions').select('*').order('date', { ascending: false }),
-        supabase.from('categories').select('*'),
-        supabase.from('wallets').select('*'),
+        fetchAllRows(() =>
+          supabase
+            .from('users')
+            .select('id, username, name, email, role, created_at')
+            .order('created_at', { ascending: false })
+            .order('id', { ascending: false })
+        ),
+        fetchAllRows(() =>
+          supabase
+            .from('transactions')
+            .select('*')
+            .order('date', { ascending: false })
+            .order('id', { ascending: false })
+        ),
+        fetchAllRows(() => supabase.from('categories').select('*').order('id', { ascending: true })),
+        fetchAllRows(() => supabase.from('wallets').select('*').order('id', { ascending: true })),
         supabase.from('packages').select('*').order('sort_order'),
-        supabase.from('user_subscriptions').select('*, packages(name, slug)').eq('status', 'active')
+        fetchAllRows(() =>
+          supabase
+            .from('user_subscriptions')
+            .select('*, packages(name, slug)')
+            .eq('status', 'active')
+            .order('id', { ascending: true })
+        )
       ]);
 
       if (usersRes.data) setUsers(usersRes.data);

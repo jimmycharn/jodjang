@@ -1,5 +1,4 @@
-const GEMINI_API_KEY = import.meta.env.VITE_GEMINI_API_KEY;
-const GROQ_API_KEY = import.meta.env.VITE_GROQ_API_KEY;
+import { toLocalDateString } from '../lib/utils';
 
 const buildSystemPrompt = (categories) => {
   let catsString = "อื่นๆ";
@@ -8,7 +7,7 @@ const buildSystemPrompt = (categories) => {
   }
 
   const today = new Date();
-  const dateStr = today.toISOString().split('T')[0];
+  const dateStr = toLocalDateString(today);
   const dayName = today.toLocaleDateString('th-TH', { weekday: 'long' });
 
   return `คุณคือผู้ช่วยวิเคราะห์รายรับรายจ่ายภาษาไทย ตอบกลับเป็น JSON เท่านั้น ห้ามใช้ Markdown code block
@@ -48,112 +47,26 @@ const buildSystemPrompt = (categories) => {
 }`;
 };
 
-// Gemini API
-const callGemini = async (text, systemPrompt) => {
-  const modelName = 'gemini-2.5-flash-lite';
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${GEMINI_API_KEY}`;
-
-  const payload = {
-    contents: [{ parts: [{ text }] }],
-    systemInstruction: { parts: [{ text: systemPrompt }] },
-    generationConfig: { response_mime_type: "application/json" }
-  };
-
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload)
-  });
-
-  const result = await response.json();
-
-  if (!response.ok) {
-    const errorMsg = result.error?.message || '';
-    if (response.status === 429 || errorMsg.includes('quota') || errorMsg.includes('RESOURCE_EXHAUSTED')) {
-      throw new Error('QUOTA_EXCEEDED');
-    }
-    throw new Error(errorMsg || `HTTP ${response.status}`);
-  }
-
-  if (result.candidates && result.candidates.length > 0) {
-    return JSON.parse(result.candidates[0].content.parts[0].text);
-  }
-
-  throw new Error('No response from Gemini');
-};
-
-// Groq API (fallback)
-const callGroq = async (text, systemPrompt) => {
-  const url = 'https://api.groq.com/openai/v1/chat/completions';
-
-  const payload = {
-    model: 'llama-3.3-70b-versatile',
-    messages: [
-      { role: 'system', content: systemPrompt },
-      { role: 'user', content: text }
-    ],
-    response_format: { type: 'json_object' },
-    temperature: 0.3
-  };
-
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${GROQ_API_KEY}`
-    },
-    body: JSON.stringify(payload)
-  });
-
-  const result = await response.json();
-
-  if (!response.ok) {
-    throw new Error(result.error?.message || `HTTP ${response.status}`);
-  }
-
-  if (result.choices && result.choices.length > 0) {
-    return JSON.parse(result.choices[0].message.content);
-  }
-
-  throw new Error('No response from Groq');
-};
-
 export const processWithGemini = async (text, categories) => {
-  if (!GEMINI_API_KEY && !GROQ_API_KEY) {
-    return { success: false, error: "API Key ไม่ถูกต้อง" };
-  }
-
   const systemPrompt = buildSystemPrompt(categories);
 
-  // ลอง Gemini ก่อน
-  if (GEMINI_API_KEY) {
-    try {
-      const data = await callGemini(text, systemPrompt);
-      return { success: true, data };
-    } catch (error) {
-      // ถ้า quota หมด หรือ error อื่นๆ ลอง Groq
-      if (GROQ_API_KEY) {
-        console.log('Gemini failed, trying Groq...', error.message);
-      } else {
-        if (error.message === 'QUOTA_EXCEEDED') {
-          return { success: false, error: 'Gemini API quota หมด กรุณารอสักครู่แล้วลองใหม่' };
-        }
-        return { success: false, error: `Gemini Error: ${error.message}` };
-      }
-    }
-  }
+  try {
+    const response = await fetch('/api/ai-parse', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text, systemPrompt })
+    });
 
-  // Fallback ไป Groq
-  if (GROQ_API_KEY) {
-    try {
-      const data = await callGroq(text, systemPrompt);
-      return { success: true, data };
-    } catch (error) {
-      return { success: false, error: `Groq Error: ${error.message}` };
-    }
-  }
+    const result = await response.json().catch(() => ({}));
 
-  return { success: false, error: "AI ไม่สามารถวิเคราะห์ได้" };
+    if (!response.ok || !result.success) {
+      return { success: false, error: result.error || `HTTP ${response.status}` };
+    }
+
+    return { success: true, data: result.data };
+  } catch (error) {
+    return { success: false, error: `ไม่สามารถเชื่อมต่อ AI ได้: ${error.message}` };
+  }
 };
 
 export default processWithGemini;

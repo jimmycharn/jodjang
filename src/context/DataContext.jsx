@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, useEffect } from 'react';
-import { supabase } from '../lib/supabase';
+import { supabase, fetchAllRows } from '../lib/supabase';
 import { useAuth } from './AuthContext';
 
 const DataContext = createContext();
@@ -24,7 +24,14 @@ export const DataProvider = ({ children }) => {
     setLoading(true);
     try {
       const [txRes, catRes, walRes, savRes, setRes] = await Promise.all([
-        supabase.from('transactions').select('*').eq('user_id', user.id).order('date', { ascending: false }),
+        fetchAllRows(() =>
+          supabase
+            .from('transactions')
+            .select('*')
+            .eq('user_id', user.id)
+            .order('date', { ascending: false })
+            .order('id', { ascending: false })
+        ),
         supabase.from('categories').select('*').eq('user_id', user.id),
         supabase.from('wallets').select('*').eq('user_id', user.id),
         supabase.from('savings_goals').select('*').eq('user_id', user.id),
@@ -119,10 +126,24 @@ export const DataProvider = ({ children }) => {
     }
   };
 
+  const deleteTransactions = async (ids) => {
+    if (!user || !ids || ids.length === 0) return { success: false, error: 'ไม่มีรายการที่จะลบ' };
+    try {
+      const { error } = await supabase
+        .from('transactions')
+        .delete()
+        .in('id', ids)
+        .eq('user_id', user.id);
+      if (error) return { success: false, error: error.message };
+      return { success: true };
+    } catch (error) {
+      return { success: false, error: error.message };
+    }
+  };
+
   const updateCategories = async (cats) => {
     if (!user) return { success: false };
     try {
-      await supabase.from('categories').delete().eq('user_id', user.id);
       const catsData = cats.map(c => ({
         id: c.id,
         name: c.name,
@@ -131,7 +152,10 @@ export const DataProvider = ({ children }) => {
         color: c.color,
         user_id: user.id
       }));
-      const { error } = await supabase.from('categories').insert(catsData);
+      if (catsData.length === 0) return { success: true };
+      const { error } = await supabase
+        .from('categories')
+        .upsert(catsData, { onConflict: 'id' });
       if (error) return { success: false, error: error.message };
       return { success: true };
     } catch (error) {
@@ -153,7 +177,6 @@ export const DataProvider = ({ children }) => {
   const updateWallets = async (walletsData) => {
     if (!user) return { success: false };
     try {
-      await supabase.from('wallets').delete().eq('user_id', user.id);
       const data = walletsData.map(w => ({
         id: w.id,
         name: w.name,
@@ -162,7 +185,10 @@ export const DataProvider = ({ children }) => {
         color: w.color,
         user_id: user.id
       }));
-      const { error } = await supabase.from('wallets').insert(data);
+      if (data.length === 0) return { success: true };
+      const { error } = await supabase
+        .from('wallets')
+        .upsert(data, { onConflict: 'id' });
       if (error) return { success: false, error: error.message };
       return { success: true };
     } catch (error) {
@@ -184,7 +210,6 @@ export const DataProvider = ({ children }) => {
   const updateSavingsGoals = async (goals) => {
     if (!user) return { success: false };
     try {
-      await supabase.from('savings_goals').delete().eq('user_id', user.id);
       const data = goals.map(g => ({
         id: g.id,
         name: g.name,
@@ -194,7 +219,10 @@ export const DataProvider = ({ children }) => {
         icon: g.icon || 'Star',
         user_id: user.id
       }));
-      const { error } = await supabase.from('savings_goals').insert(data);
+      if (data.length === 0) return { success: true };
+      const { error } = await supabase
+        .from('savings_goals')
+        .upsert(data, { onConflict: 'id' });
       if (error) return { success: false, error: error.message };
       return { success: true };
     } catch (error) {
@@ -255,6 +283,7 @@ export const DataProvider = ({ children }) => {
       fetchAllData,
       saveTransaction,
       deleteTransaction,
+      deleteTransactions,
       updateCategories,
       deleteCategory,
       updateWallets,
