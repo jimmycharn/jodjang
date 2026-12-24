@@ -270,26 +270,26 @@ const ScreenHistory = ({ activeWalletId, setActiveWalletId, setEditTx, setActive
                       onMouseDown={() => handleLongPressStart(t.id)}
                       onMouseUp={handleLongPressEnd}
                       onMouseLeave={handleLongPressEnd}
-                      className={`p-5 flex justify-between items-center border-b border-white/5 last:border-0 transition-colors cursor-pointer group select-none ${isSelected ? 'bg-gold-primary/10' : 'active:bg-white/5'}`}
+                      className={`p-5 flex justify-between items-center gap-3 border-b border-white/5 last:border-0 transition-colors cursor-pointer group select-none ${isSelected ? 'bg-gold-primary/10' : 'active:bg-white/5'}`}
                     >
-                      <div className="flex items-center gap-4">
+                      <div className="flex items-center gap-4 min-w-0 flex-1">
                         {selectMode && (
                           <div className={`w-6 h-6 rounded-lg border-2 flex items-center justify-center flex-shrink-0 transition-all ${isSelected ? 'gold-bg border-gold-primary' : 'border-gray-400 bg-gray-100 dark:border-white/30 dark:bg-white/10'}`}>
                             {isSelected && <Icons.Check size={14} className="text-black" />}
                           </div>
                         )}
                         <div
-                          className="w-12 h-12 rounded-2xl text-white flex items-center justify-center font-black text-lg shadow-lg group-hover:scale-110 transition-transform"
+                          className="w-12 h-12 shrink-0 rounded-2xl text-white flex items-center justify-center font-black text-lg shadow-lg group-hover:scale-110 transition-transform"
                           style={{ backgroundColor: cat.color, boxShadow: `0 6px 15px -4px ${cat.color}66` }}
                         >
                           {cat.name[0]}
                         </div>
-                        <div>
-                          <div className="font-black text-white text-sm mb-0.5">{cat.name}</div>
-                          <div className="text-xs text-gray-500 font-bold">{t.note || 'ไม่มีบันทึก'}</div>
+                        <div className="min-w-0 flex-1">
+                          <div className="font-black text-white text-sm mb-0.5 truncate">{cat.name}</div>
+                          <div className="text-xs text-gray-500 font-bold break-words [overflow-wrap:anywhere]">{t.note || 'ไม่มีบันทึก'}</div>
                         </div>
                       </div>
-                      <div className={`text-base font-black tracking-tight ${t.type === 'income' ? 'text-green-400 dark:text-green-400 text-green-600' : 'text-red-400 dark:text-red-400 text-red-600'}`}>
+                      <div className={`text-base font-black tracking-tight shrink-0 whitespace-nowrap text-right ${t.type === 'income' ? 'text-green-400 dark:text-green-400 text-green-600' : 'text-red-400 dark:text-red-400 text-red-600'}`}>
                         {t.type === 'income' ? '+' : '-'}{Number(t.amount).toLocaleString()}
                       </div>
                     </div>
