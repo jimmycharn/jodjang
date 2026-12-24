@@ -77,9 +77,20 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
   const [aiLoading, setAiLoading] = useState(false);
   const [slipLoading, setSlipLoading] = useState(false);
   const [isListening, setIsListening] = useState(false);
-  const [useAiMode, setUseAiMode] = useState(
-    editTx || prefillTx ? false : (savedDraft?.useAiMode !== undefined ? savedDraft.useAiMode : true)
-  ); // Open manual review directly when editing or prefilled from slip
+  const [useAiMode, setUseAiMode] = useState(() => {
+    if (editTx || prefillTx) return false;
+    if (savedDraft?.useAiMode !== undefined) return savedDraft.useAiMode;
+    if (lastPrefs?.useAiMode !== undefined) return lastPrefs.useAiMode;
+    return true;
+  }); // Open manual review directly when editing or prefilled from slip
+
+  const handleModeChange = (nextUseAiMode) => {
+    setUseAiMode(nextUseAiMode);
+    if (!editTx) {
+      const prev = readLastPrefs() || {};
+      saveLastPrefs({ ...prev, useAiMode: nextUseAiMode });
+    }
+  };
 
   // Persist in-progress form draft so switching apps never loses unsaved input
   useEffect(() => {
@@ -213,7 +224,8 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
         walletId: newTx.walletId,
         type: newTx.type,
         date: newTx.date,
-        categoryId: newTx.categoryId
+        categoryId: newTx.categoryId,
+        useAiMode
       });
     }
     showNotification('บันทึกรายการเรียบร้อย', 'success');
@@ -473,14 +485,14 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
         <div className="px-8 mb-4 flex justify-center">
           <div className="flex gap-2 bg-white/5 p-1.5 rounded-full border border-white/10">
             <button
-              onClick={() => setUseAiMode(true)}
+              onClick={() => handleModeChange(true)}
               className={`px-5 py-2 rounded-full font-black text-xs transition-all flex items-center gap-2 ${useAiMode ? 'gold-bg text-black shadow-lg shadow-gold-900/20' : 'text-gray-500'}`}
             >
               <Icons.Sparkles size={14} />
               AI
             </button>
             <button
-              onClick={() => setUseAiMode(false)}
+              onClick={() => handleModeChange(false)}
               className={`px-5 py-2 rounded-full font-black text-xs transition-all flex items-center gap-2 ${!useAiMode ? 'gold-bg text-black shadow-lg shadow-gold-900/20' : 'text-gray-500'}`}
             >
               <Icons.Edit size={14} />
