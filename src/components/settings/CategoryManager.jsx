@@ -71,7 +71,7 @@ const CategoryManager = ({ onClose, requestConfirm }) => {
   });
 
   return (
-    <div className="fixed inset-0 bg-[#0a0a0a] z-50 flex flex-col max-w-md mx-auto w-full animate-slide-up">
+    <div className="fixed inset-0 bg-[#0a0a0a] z-[60] flex flex-col max-w-md mx-auto w-full animate-slide-up">
       <div className="p-6 border-b border-white/10 flex justify-between items-center px-8">
         <button onClick={onClose} className="text-gray-500 hover:text-white transition-colors">
           <Icons.X />
@@ -80,7 +80,7 @@ const CategoryManager = ({ onClose, requestConfirm }) => {
         <div className="w-6" />
       </div>
 
-      <div className="p-6 flex-1 overflow-y-auto bg-[#0a0a0a] pb-24">
+      <div className="p-6 flex-1 overflow-y-auto bg-[#0a0a0a] pb-32">
         {/* Wallet Filter Pills */}
         <div className="flex items-center gap-2 overflow-x-auto hide-scroll pb-2 mb-4">
           <button

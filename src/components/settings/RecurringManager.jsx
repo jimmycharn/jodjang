@@ -131,7 +131,7 @@ const RecurringManager = ({ onClose, showNotification, requestConfirm }) => {
   const filteredCats = filterCategoriesForWallet(categories, walletId, type);
 
   return (
-    <div className="fixed inset-0 bg-[#0a0a0a] z-50 flex flex-col max-w-md mx-auto w-full animate-slide-up">
+    <div className="fixed inset-0 bg-[#0a0a0a] z-[60] flex flex-col max-w-md mx-auto w-full animate-slide-up">
       <div className="p-6 border-b border-white/10 flex justify-between items-center px-8">
         <button onClick={onClose} className="text-gray-500 hover:text-white transition-colors">
           <Icons.X />
@@ -145,7 +145,7 @@ const RecurringManager = ({ onClose, showNotification, requestConfirm }) => {
         </button>
       </div>
 
-      <div className="p-6 flex-1 overflow-y-auto bg-[#0a0a0a] pb-24">
+      <div className="p-6 flex-1 overflow-y-auto bg-[#0a0a0a] pb-32">
         <p className="text-xs text-gray-500 font-bold mb-5 px-1">
           ระบบจะสร้างรายการให้อัตโนมัติเดือนละ 1 ครั้งเมื่อถึงวันที่กำหนด (เดือนที่มีวันน้อยกว่าจะใช้วันสิ้นเดือนแทน)
         </p>
