@@ -184,6 +184,7 @@ export const AuthProvider = ({ children }) => {
         email: normalizedEmail,
         password,
         options: {
+          emailRedirectTo: window.location.origin,
           data: { name: name.trim() }
         }
       });
