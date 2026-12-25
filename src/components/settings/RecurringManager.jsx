@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { useData } from '../../context/DataContext';
+import { usePackage } from '../../context/PackageContext';
 import { Icons } from '../ui/Icons';
-import { formatCurrency, generateId, filterCategoriesForWallet } from '../../lib/utils';
+import { formatCurrency, generateId, filterCategoriesForWallet, getPrimaryWalletId, isWalletLocked } from '../../lib/utils';
 import { useBackHandler } from '../../hooks/useBackHandler';
 
 const RecurringManager = ({ onClose, showNotification, requestConfirm }) => {
+  const { features: pkgFeatures } = usePackage();
   const {
     recurringTransactions,
     setRecurringTransactions,
@@ -28,6 +30,7 @@ const RecurringManager = ({ onClose, showNotification, requestConfirm }) => {
   useBackHandler(isModalOpen, () => setIsModalOpen(false));
 
   const openEditor = (item) => {
+    const primaryWalletId = getPrimaryWalletId(wallets) || wallets[0]?.id || '';
     setEditing(item);
     if (item) {
       setType(item.type || 'expense');
@@ -35,10 +38,11 @@ const RecurringManager = ({ onClose, showNotification, requestConfirm }) => {
       setAmount(String(item.amount || ''));
       setDayOfMonth(String(item.dayOfMonth || 1));
       setCategoryId(item.categoryId || '');
-      setWalletId(item.walletId || wallets[0]?.id || '');
+      const itemWalId = item.walletId || primaryWalletId;
+      setWalletId(isWalletLocked(itemWalId, wallets, pkgFeatures) ? primaryWalletId : itemWalId);
     } else {
       const defaultType = 'expense';
-      const defaultWalletId = wallets[0]?.id || '';
+      const defaultWalletId = primaryWalletId;
       setType(defaultType);
       setName('');
       setAmount('');
@@ -77,6 +81,12 @@ const RecurringManager = ({ onClose, showNotification, requestConfirm }) => {
       return;
     }
 
+    const targetWalletId = walletId || getPrimaryWalletId(wallets) || wallets[0]?.id || null;
+    if (isWalletLocked(targetWalletId, wallets, pkgFeatures)) {
+      showNotification?.('กระเป๋านี้ถูกล็อก (อ่านอย่างเดียว) อัปเกรดแพ็คเกจเพื่อใช้งานรายการประจำในกระเป๋านี้', 'warning');
+      return;
+    }
+
     setSaving(true);
     const item = {
       id: editing ? editing.id : 'rec_' + generateId(),
@@ -85,7 +95,7 @@ const RecurringManager = ({ onClose, showNotification, requestConfirm }) => {
       amount: amountNum,
       dayOfMonth: dayNum,
       categoryId: categoryId || null,
-      walletId: walletId || wallets[0]?.id || null,
+      walletId: targetWalletId,
       isActive: editing ? editing.isActive : true,
       lastGeneratedMonth: editing ? editing.lastGeneratedMonth : null
     };
@@ -190,8 +200,13 @@ const RecurringManager = ({ onClose, showNotification, requestConfirm }) => {
                         </span>
                       </div>
                       <div className="font-black text-white text-sm truncate">{item.name}</div>
-                      <div className="text-xs text-gray-500 font-bold mt-1">
-                        {cat?.name || 'ไม่ระบุหมวด'} • {wal?.name || 'ไม่ระบุกระเป๋า'}
+                      <div className="text-xs text-gray-500 font-bold mt-1 flex items-center gap-1.5 flex-wrap">
+                        <span>{cat?.name || 'ไม่ระบุหมวด'} • {wal?.name || 'ไม่ระบุกระเป๋า'}</span>
+                        {isWalletLocked(item.walletId, wallets, pkgFeatures) && (
+                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400 text-[10px] font-black">
+                            <Icons.Lock size={10} /> กระเป๋าถูกล็อก (หยุดชั่วคราว)
+                          </span>
+                        )}
                       </div>
                     </div>
 
@@ -319,9 +334,14 @@ const RecurringManager = ({ onClose, showNotification, requestConfirm }) => {
                   onChange={e => handleWalletChange(e.target.value)}
                   className="w-full mt-1 p-3.5 bg-white/5 border border-white/10 rounded-xl text-white font-bold text-sm outline-none"
                 >
-                  {wallets.map(w => (
-                    <option key={w.id} value={w.id} className="bg-[#1a1a1a]">{w.name}</option>
-                  ))}
+                  {wallets.map(w => {
+                    const locked = isWalletLocked(w.id, wallets, pkgFeatures);
+                    return (
+                      <option key={w.id} value={w.id} disabled={locked} className="bg-[#1a1a1a]">
+                        {locked ? `🔒 ${w.name} (อัปเกรดเพื่อปลดล็อก)` : w.name}
+                      </option>
+                    );
+                  })}
                 </select>
               </div>
 

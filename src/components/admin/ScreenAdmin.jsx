@@ -1660,21 +1660,19 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
                       .eq('user_id', assigningUser)
                       .eq('status', 'active');
 
-                    if (pkg.slug !== 'free') {
-                      const now = new Date();
-                      const days = assignDays !== '' ? (parseInt(assignDays, 10) || 0) : (Number(pkg.duration_days) || 0);
-                      const expiresAt = days > 0 ? new Date(now.getTime() + days * 24 * 60 * 60 * 1000).toISOString() : null;
+                    const now = new Date();
+                    const days = assignDays !== '' ? (parseInt(assignDays, 10) || 0) : (Number(pkg.duration_days) || 0);
+                    const expiresAt = days > 0 ? new Date(now.getTime() + days * 24 * 60 * 60 * 1000).toISOString() : null;
 
-                      await supabase.from('user_subscriptions').insert({
-                        user_id: assigningUser,
-                        package_id: assignPkgId,
-                        status: 'active',
-                        started_at: now.toISOString(),
-                        expires_at: expiresAt,
-                        payment_amount: 0,
-                        payment_method: 'admin_assigned'
-                      });
-                    }
+                    await supabase.from('user_subscriptions').insert({
+                      user_id: assigningUser,
+                      package_id: assignPkgId,
+                      status: 'active',
+                      started_at: now.toISOString(),
+                      expires_at: expiresAt,
+                      payment_amount: 0,
+                      payment_method: 'admin_assigned'
+                    });
 
                     setAssigningUser(null);
                     fetchAdminData();

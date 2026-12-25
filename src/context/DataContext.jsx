@@ -1,11 +1,14 @@
 import { createContext, useContext, useState, useEffect } from 'react';
 import { supabase, fetchAllRows } from '../lib/supabase';
 import { useAuth } from './AuthContext';
+import { usePackage } from './PackageContext';
+import { isWalletLocked } from '../lib/utils';
 
 const DataContext = createContext();
 
 export const DataProvider = ({ children }) => {
   const { user } = useAuth();
+  const { features: pkgFeatures, loading: pkgLoading } = usePackage();
   const [transactions, setTransactions] = useState([]);
   const [categories, setCategories] = useState([]);
   const [wallets, setWallets] = useState([]);
@@ -73,9 +76,12 @@ export const DataProvider = ({ children }) => {
         const daysInCurrentMonth = new Date(year, month, 0).getDate();
         const todayDay = now.getDate();
 
+        const rawWallets = walRes.data || [];
         const dueItems = mappedRec.filter(item => {
           if (!item.isActive) return false;
           if (item.lastGeneratedMonth === currentMonthStr) return false;
+          // Pause auto-generation for secondary wallets that are locked under the user's current package
+          if (!pkgLoading && isWalletLocked(item.walletId, rawWallets, pkgFeatures)) return false;
           const effectiveDay = Math.min(item.dayOfMonth, daysInCurrentMonth);
           return todayDay >= effectiveDay;
         });

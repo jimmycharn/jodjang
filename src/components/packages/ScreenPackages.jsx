@@ -3,6 +3,7 @@ import QRCode from 'qrcode';
 import { usePackage } from '../../context/PackageContext';
 import { supabase } from '../../lib/supabase';
 import { Icons } from '../ui/Icons';
+import ConfirmModal from '../ui/ConfirmModal';
 import { formatCurrency } from '../../lib/utils';
 import { generatePromptPayPayload, isPromptPayId } from '../../lib/promptpay';
 import { useBackHandler } from '../../hooks/useBackHandler';
@@ -10,6 +11,7 @@ import { useBackHandler } from '../../hooks/useBackHandler';
 const ScreenPackages = ({ onClose, showNotification }) => {
   const { userVisiblePackages, currentPackage, subscription, subscribe, fetchSubscription } = usePackage();
   const [selectedPkg, setSelectedPkg] = useState(null);
+  const [confirmFreePkg, setConfirmFreePkg] = useState(null);
   const [step, setStep] = useState('list'); // 'list' | 'payment' | 'slip' | 'success' | 'pending'
   const [processing, setProcessing] = useState(false);
 
@@ -35,6 +37,7 @@ const ScreenPackages = ({ onClose, showNotification }) => {
     }
   });
   useBackHandler(step === 'slip', () => setStep('payment'));
+  useBackHandler(Boolean(confirmFreePkg), () => setConfirmFreePkg(null));
 
   useEffect(() => {
     const loadAdminBanks = async () => {
@@ -72,29 +75,28 @@ const ScreenPackages = ({ onClose, showNotification }) => {
   }, [canGenerateQr, selectedBank, selectedPkg]);
 
   const handleSelectPackage = (pkg) => {
-    if (pkg.slug === 'free') {
-      if (currentPackage?.slug !== 'free') {
-        setSelectedPkg(pkg);
-        setStep('payment');
-      }
+    if (currentPackage?.id === pkg.id) return;
+    if (Number(pkg.price) <= 0) {
+      setConfirmFreePkg(pkg);
       return;
     }
-    if (currentPackage?.id === pkg.id) return;
     setSelectedPkg(pkg);
     setSlipFile(null);
     setSlipPreview(null);
     setStep('payment');
   };
 
-  const handleDowngradeToFree = async () => {
-    if (!selectedPkg) return;
+  const handleConfirmFreePackage = async (pkg) => {
+    if (!pkg || processing) return;
     setProcessing(true);
-    const result = await subscribe(selectedPkg.id, 'free');
+    const result = await subscribe(pkg.id, 'free');
     setProcessing(false);
+    setConfirmFreePkg(null);
 
     if (result.success) {
+      setSelectedPkg(pkg);
       setStep('success');
-      showNotification?.('เปลี่ยนเป็นแพ็คเกจฟรีแล้ว', 'success');
+      showNotification?.(`เปลี่ยนเป็นแพ็คเกจ ${pkg.name} แล้ว`, 'success');
     } else {
       showNotification?.(result.message || 'เกิดข้อผิดพลาด', 'error');
     }
@@ -208,10 +210,10 @@ const ScreenPackages = ({ onClose, showNotification }) => {
           <Icons.Check size={48} className="text-green-400" />
         </div>
         <h2 className="text-2xl font-black text-white mb-2">
-          {selectedPkg.slug === 'free' ? 'เปลี่ยนแพ็คเกจแล้ว' : 'ชำระเงินสำเร็จ!'}
+          {Number(selectedPkg.price) <= 0 ? 'เปลี่ยนแพ็คเกจแล้ว' : 'ชำระเงินสำเร็จ!'}
         </h2>
         <p className="text-gray-400 text-sm font-bold mb-2">แพ็คเกจ: {selectedPkg.name}</p>
-        {selectedPkg.slug !== 'free' && (
+        {Number(selectedPkg.price) > 0 && (
           <>
             <p className="text-gold-primary text-lg font-black mb-1">
               {formatCurrency(verifiedInfo?.amount || selectedPkg.price)}
@@ -498,13 +500,13 @@ const ScreenPackages = ({ onClose, showNotification }) => {
         <div className="p-6 border-t border-white/10">
           <button
             onClick={() => {
-              if (selectedPkg.slug === 'free') {
-                handleDowngradeToFree();
+              if (Number(selectedPkg.price) <= 0) {
+                handleConfirmFreePackage(selectedPkg);
               } else {
                 setStep('slip');
               }
             }}
-            disabled={processing || (selectedPkg.slug !== 'free' && bankAccounts.length === 0)}
+            disabled={processing || (Number(selectedPkg.price) > 0 && bankAccounts.length === 0)}
             className="w-full py-5 gold-bg text-black rounded-2xl font-black text-lg shadow-xl shadow-gold-900/20 active:scale-95 transition-all disabled:opacity-50"
           >
             {processing ? (
@@ -512,7 +514,7 @@ const ScreenPackages = ({ onClose, showNotification }) => {
                 <div className="w-5 h-5 border-2 border-black border-t-transparent rounded-full animate-spin"></div>
                 กำลังดำเนินการ...
               </span>
-            ) : selectedPkg.slug === 'free'
+            ) : Number(selectedPkg.price) <= 0
               ? 'ยืนยันเปลี่ยนแพ็คเกจ'
               : `ยืนยันชำระ ${formatCurrency(selectedPkg.price)} (แนบสลิป)`}
           </button>
@@ -606,6 +608,21 @@ const ScreenPackages = ({ onClose, showNotification }) => {
           );
         })}
       </div>
+
+      <ConfirmModal
+        isOpen={Boolean(confirmFreePkg)}
+        type={Number(currentPackage?.price) > 0 ? 'warning' : 'gold'}
+        title={confirmFreePkg ? `เปลี่ยนเป็นแพ็คเกจ "${confirmFreePkg.name}"?` : ''}
+        message={
+          Number(currentPackage?.price) > 0
+            ? `คุณกำลังใช้งานแพ็คเกจแบบเสียเงิน (${currentPackage.name}) อยู่\nหากยืนยันเปลี่ยนเป็นแพ็คเกจฟรี แพ็คเกจแบบเสียเงินเดิมจะสิ้นสุดโดยอัตโนมัติทันที\n(ข้อมูลทั้งหมดของคุณจะยังคงอยู่)`
+            : 'แพ็คเกจนี้ฟรี ไม่มีค่าใช้จ่าย\nหมายเหตุ: หากกำลังใช้งานแพ็คเกจแบบเสียเงินอยู่ แพ็คเกจเดิมจะสิ้นสุดโดยอัตโนมัติทันที'
+        }
+        confirmText={processing ? 'กำลังดำเนินการ...' : 'ยืนยันเปลี่ยนแพ็คเกจ'}
+        cancelText="ยกเลิก"
+        onConfirm={() => handleConfirmFreePackage(confirmFreePkg)}
+        onCancel={() => !processing && setConfirmFreePkg(null)}
+      />
     </div>
   );
 };

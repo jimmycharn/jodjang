@@ -70,6 +70,21 @@ export const filterCategoriesForWallet = (categories = [], walletId, type) => {
   });
 };
 
+export const getPrimaryWalletId = (wallets = []) => {
+  if (!wallets || wallets.length === 0) return null;
+  const cashWallet = wallets.find(w => w.type === 'cash');
+  if (cashWallet) return cashWallet.id;
+  return wallets[0].id;
+};
+
+export const isWalletLocked = (walletId, wallets = [], pkgFeatures = null) => {
+  if (!walletId || !pkgFeatures) return false;
+  const canMultiWallet = Boolean(pkgFeatures.wallet_edit) && (Number(pkgFeatures.max_wallets) || 1) > 1;
+  if (canMultiWallet) return false;
+  const primaryId = getPrimaryWalletId(wallets);
+  return Boolean(primaryId && walletId !== primaryId);
+};
+
 export const hashPassword = async (password) => {
   const encoder = new TextEncoder();
   const data = encoder.encode(password);

@@ -14,7 +14,7 @@ import ScreenMe from './components/profile/ScreenMe';
 import ScreenAdmin from './components/admin/ScreenAdmin';
 import { processWithGemini } from './services/geminiService';
 import { readSlipWithAI } from './lib/slipReader';
-import { generateId, toLocalDateString, formatThaiDateLong, filterCategoriesForWallet } from './lib/utils';
+import { generateId, toLocalDateString, formatThaiDateLong, filterCategoriesForWallet, getPrimaryWalletId, isWalletLocked } from './lib/utils';
 import { useBackHandler } from './hooks/useBackHandler';
 
 function App() {
@@ -150,7 +150,10 @@ function App() {
 
     showNotification(`กำลังวิเคราะห์: "${transcript}"...`);
 
-    const targetWalletId = activeWalletId === 'all' ? (wallets[0]?.id || '') : activeWalletId;
+    const rawTargetWalletId = activeWalletId === 'all' ? (getPrimaryWalletId(wallets) || wallets[0]?.id || '') : activeWalletId;
+    const targetWalletId = isWalletLocked(rawTargetWalletId, wallets, pkgFeatures)
+      ? (getPrimaryWalletId(wallets) || wallets[0]?.id || '')
+      : rawTargetWalletId;
     const walletCategories = filterCategoriesForWallet(categories, targetWalletId);
     const res = await processWithGemini(transcript, walletCategories);
     
@@ -210,7 +213,10 @@ function App() {
     const totalFiles = files.length;
     showNotification(`กำลังอ่านสลิป ${totalFiles} รูป...`, 'success');
 
-    const targetWalletId = activeWalletId === 'all' ? (wallets[0]?.id || '') : activeWalletId;
+    const rawTargetWalletId = activeWalletId === 'all' ? (getPrimaryWalletId(wallets) || wallets[0]?.id || '') : activeWalletId;
+    const targetWalletId = isWalletLocked(rawTargetWalletId, wallets, pkgFeatures)
+      ? (getPrimaryWalletId(wallets) || wallets[0]?.id || '')
+      : rawTargetWalletId;
     let successCount = 0;
     let skipCount = 0;
     let errorCount = 0;
@@ -386,26 +392,28 @@ function App() {
           <ScreenAdmin onBack={() => setShowAdmin(false)} showNotification={showNotification} />
         </div>
         {notification && (
-          <div
-            className={`fixed top-10 left-1/2 -translate-x-1/2 px-8 py-4 rounded-2xl shadow-2xl z-[250] glass-dark border text-white font-black text-sm animate-slide-down ${
-              notification.type === 'error'
-                ? 'border-red-500/50'
-                : notification.type === 'warning'
-                ? 'border-amber-400/50'
-                : 'border-gold-primary/30'
-            }`}
-          >
-            <div className="flex items-center gap-3">
-              <div
-                className={`w-2 h-2 rounded-full animate-pulse ${
-                  notification.type === 'error'
-                    ? 'bg-red-500'
-                    : notification.type === 'warning'
-                    ? 'bg-amber-400'
-                    : 'gold-bg'
-                }`}
-              ></div>
-              {notification.msg}
+          <div className="fixed top-10 inset-x-0 z-[250] flex justify-center px-4 pointer-events-none">
+            <div
+              className={`max-w-sm px-6 py-3.5 rounded-2xl shadow-2xl glass-dark border text-white font-black text-sm animate-slide-down pointer-events-auto ${
+                notification.type === 'error'
+                  ? 'border-red-500/50'
+                  : notification.type === 'warning'
+                  ? 'border-amber-400/50'
+                  : 'border-gold-primary/30'
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                <div
+                  className={`w-2 h-2 rounded-full animate-pulse shrink-0 ${
+                    notification.type === 'error'
+                      ? 'bg-red-500'
+                      : notification.type === 'warning'
+                      ? 'bg-amber-400'
+                      : 'gold-bg'
+                  }`}
+                ></div>
+                <span>{notification.msg}</span>
+              </div>
             </div>
           </div>
         )}
@@ -508,26 +516,28 @@ function App() {
 
         {/* Notification */}
         {notification && (
-          <div
-            className={`fixed top-10 left-1/2 -translate-x-1/2 px-8 py-4 rounded-2xl shadow-2xl z-[200] glass-dark border text-white font-black text-sm animate-slide-down ${
-              notification.type === 'error'
-                ? 'border-red-500/50'
-                : notification.type === 'warning'
-                ? 'border-amber-400/50'
-                : 'border-gold-primary/30'
-            }`}
-          >
-            <div className="flex items-center gap-3">
-              <div
-                className={`w-2 h-2 rounded-full animate-pulse ${
-                  notification.type === 'error'
-                    ? 'bg-red-500'
-                    : notification.type === 'warning'
-                    ? 'bg-amber-400'
-                    : 'gold-bg'
-                }`}
-              ></div>
-              {notification.msg}
+          <div className="fixed top-10 inset-x-0 z-[200] flex justify-center px-4 pointer-events-none">
+            <div
+              className={`max-w-sm px-6 py-3.5 rounded-2xl shadow-2xl glass-dark border text-white font-black text-sm animate-slide-down pointer-events-auto ${
+                notification.type === 'error'
+                  ? 'border-red-500/50'
+                  : notification.type === 'warning'
+                  ? 'border-amber-400/50'
+                  : 'border-gold-primary/30'
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                <div
+                  className={`w-2 h-2 rounded-full animate-pulse shrink-0 ${
+                    notification.type === 'error'
+                      ? 'bg-red-500'
+                      : notification.type === 'warning'
+                      ? 'bg-amber-400'
+                      : 'gold-bg'
+                  }`}
+                ></div>
+                <span>{notification.msg}</span>
+              </div>
             </div>
           </div>
         )}

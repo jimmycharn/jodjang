@@ -8,6 +8,7 @@ export const PackageProvider = ({ children }) => {
   const { user } = useAuth();
   const [packages, setPackages] = useState([]);
   const [subscription, setSubscription] = useState(null);
+  const [packageFirstStarted, setPackageFirstStarted] = useState({});
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -19,6 +20,7 @@ export const PackageProvider = ({ children }) => {
       fetchSubscription();
     } else {
       setSubscription(null);
+      setPackageFirstStarted({});
     }
   }, [user]);
 
@@ -51,15 +53,36 @@ export const PackageProvider = ({ children }) => {
     if (!user) return;
     setLoading(true);
     try {
-      const { data } = await supabase
-        .from('user_subscriptions')
-        .select('*, packages(*)')
-        .eq('user_id', user.id)
-        .eq('status', 'active')
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .maybeSingle();
+      const [activeRes, historyRes] = await Promise.all([
+        supabase
+          .from('user_subscriptions')
+          .select('*, packages(*)')
+          .eq('user_id', user.id)
+          .eq('status', 'active')
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .maybeSingle(),
+        supabase
+          .from('user_subscriptions')
+          .select('package_id, started_at, created_at')
+          .eq('user_id', user.id)
+          .order('started_at', { ascending: true })
+      ]);
 
+      // Track earliest start date per package across all past/current subscriptions
+      const firstMap = {};
+      for (const row of (historyRes.data || [])) {
+        const ts = row.started_at || row.created_at;
+        if (!row.package_id || !ts) continue;
+        const ms = new Date(ts).getTime();
+        if (isNaN(ms)) continue;
+        if (!firstMap[row.package_id] || ms < new Date(firstMap[row.package_id]).getTime()) {
+          firstMap[row.package_id] = ts;
+        }
+      }
+      setPackageFirstStarted(firstMap);
+
+      const data = activeRes.data;
       if (data) {
         // Check if expired
         if (data.expires_at && new Date(data.expires_at) < new Date()) {
@@ -103,9 +126,39 @@ export const PackageProvider = ({ children }) => {
 
     const raw = currentPackage.features;
     const featureDays = raw.feature_days || {};
-    const startRef = subscription?.started_at || user?.created_at || null;
-    const startMs = startRef ? new Date(startRef).getTime() : null;
+    const isFreePkg = Number(currentPackage.price) <= 0;
     const nowMs = Date.now();
+
+    let startMs = null;
+    if (isFreePkg) {
+      // For free packages, anchor to the earliest valid start date (never before the package itself was created)
+      const pkgCreatedMs = currentPackage.created_at ? new Date(currentPackage.created_at).getTime() : NaN;
+      const clampToPkgCreated = (ms) => (!isNaN(pkgCreatedMs) ? Math.max(ms, pkgCreatedMs) : ms);
+
+      const candidates = [];
+      if (subscription?.package_id === currentPackage.id && subscription?.started_at) {
+        candidates.push(subscription.started_at);
+      }
+      if (packageFirstStarted[currentPackage.id]) {
+        candidates.push(packageFirstStarted[currentPackage.id]);
+      }
+      // Only consider user.created_at if the user signed up on/after this package was created (or has no subscription history yet)
+      if (user?.created_at && (currentPackage.is_default || !subscription)) {
+        const userCreatedMs = new Date(user.created_at).getTime();
+        if (!isNaN(userCreatedMs) && (isNaN(pkgCreatedMs) || userCreatedMs >= pkgCreatedMs || candidates.length === 0)) {
+          candidates.push(user.created_at);
+        }
+      }
+      const validMs = candidates
+        .map(ts => new Date(ts).getTime())
+        .filter(ms => !isNaN(ms))
+        .map(clampToPkgCreated);
+      startMs = validMs.length > 0 ? Math.min(...validMs) : null;
+    } else {
+      const startRef = subscription?.started_at || user?.created_at || null;
+      const ms = startRef ? new Date(startRef).getTime() : NaN;
+      startMs = !isNaN(ms) ? ms : null;
+    }
 
     const isFeatureActive = (key, rawEnabled) => {
       if (!rawEnabled) return false;
@@ -118,17 +171,19 @@ export const PackageProvider = ({ children }) => {
     };
 
     const rawSlip = raw.slip_reader !== undefined ? Boolean(raw.slip_reader) : Boolean(raw.voice);
+    const walletEditActive = isFeatureActive('wallet_edit', Boolean(raw.wallet_edit));
 
     return {
       ...defaultFeatures,
       ...raw,
       voice: isFeatureActive('voice', Boolean(raw.voice)),
       slip_reader: isFeatureActive('slip_reader', rawSlip),
-      wallet_edit: isFeatureActive('wallet_edit', Boolean(raw.wallet_edit)),
+      max_wallets: walletEditActive ? (Number(raw.max_wallets) || 999) : 1,
+      wallet_edit: walletEditActive,
       csv_export: isFeatureActive('csv_export', Boolean(raw.csv_export)),
       transfer: isFeatureActive('transfer', Boolean(raw.transfer)),
     };
-  }, [currentPackage, subscription, user]);
+  }, [currentPackage, subscription, packageFirstStarted, user]);
 
   const isPremium = useMemo(() => {
     return currentPackage?.slug !== 'free' && currentPackage?.slug !== undefined;
@@ -144,16 +199,39 @@ export const PackageProvider = ({ children }) => {
         pkg = pkgData;
       }
 
-      if (pkg.slug === 'free') {
-        // Cancel current subscription
-        if (subscription) {
-          await supabase
-            .from('user_subscriptions')
-            .update({ status: 'cancelled' })
-            .eq('id', subscription.id);
+      const now = new Date();
+      const isFreePkg = Number(pkg.price) <= 0;
+      let effectiveStart = now;
+
+      if (isFreePkg) {
+        // Keep earliest valid start date for free packages (never earlier than when the package itself was created)
+        const pkgCreatedMs = pkg.created_at ? new Date(pkg.created_at).getTime() : NaN;
+        const clampToPkgCreated = (ms) => (!isNaN(pkgCreatedMs) ? Math.max(ms, pkgCreatedMs) : ms);
+
+        const candidates = [];
+        if (packageFirstStarted[packageId]) candidates.push(packageFirstStarted[packageId]);
+        if (pkg.is_default && user?.created_at) {
+          const userCreatedMs = new Date(user.created_at).getTime();
+          if (!isNaN(userCreatedMs) && (isNaN(pkgCreatedMs) || userCreatedMs >= pkgCreatedMs)) {
+            candidates.push(user.created_at);
+          }
         }
-        setSubscription(null);
-        return { success: true };
+        const validMs = candidates
+          .map(ts => new Date(ts).getTime())
+          .filter(ms => !isNaN(ms))
+          .map(clampToPkgCreated);
+        if (validMs.length > 0) {
+          effectiveStart = new Date(Math.min(...validMs));
+        }
+      }
+
+      const durationDays = Number(pkg.duration_days) || 0;
+      const expiresAt = durationDays > 0
+        ? new Date(effectiveStart.getTime() + durationDays * 24 * 60 * 60 * 1000).toISOString()
+        : null;
+
+      if (isFreePkg && expiresAt && new Date(expiresAt) < now) {
+        return { success: false, message: 'สิทธิ์ใช้งานแพ็คเกจฟรีนี้ครบกำหนดระยะเวลาแล้ว' };
       }
 
       // Cancel existing active subscription
@@ -164,19 +242,13 @@ export const PackageProvider = ({ children }) => {
           .eq('id', subscription.id);
       }
 
-      const now = new Date();
-      const durationDays = Number(pkg.duration_days) || 0;
-      const expiresAt = durationDays > 0
-        ? new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000).toISOString()
-        : null;
-
       const { data, error } = await supabase
         .from('user_subscriptions')
         .insert({
           user_id: user.id,
           package_id: packageId,
           status: 'active',
-          started_at: now.toISOString(),
+          started_at: effectiveStart.toISOString(),
           expires_at: expiresAt,
           payment_amount: pkg.price,
           payment_method: paymentMethod
@@ -187,6 +259,11 @@ export const PackageProvider = ({ children }) => {
       if (error) return { success: false, message: error.message };
 
       setSubscription(data);
+      setPackageFirstStarted(prev => {
+        const existing = prev[packageId];
+        if (existing && new Date(existing).getTime() <= effectiveStart.getTime()) return prev;
+        return { ...prev, [packageId]: effectiveStart.toISOString() };
+      });
       return { success: true, subscription: data };
     } catch (e) {
       return { success: false, message: e.message };
@@ -205,13 +282,13 @@ export const PackageProvider = ({ children }) => {
       const pkg = packages.find(p => p.id === packageId);
       if (!pkg) return { success: false, message: 'ไม่พบแพ็คเกจ' };
 
-      if (pkg.slug === 'free') {
-        return { success: true };
-      }
-
       const now = new Date();
-      const expiresAt = new Date(now);
-      expiresAt.setDate(expiresAt.getDate() + (durationDays || pkg.duration_days));
+      const days = durationDays !== undefined && durationDays !== ''
+        ? (parseInt(durationDays, 10) || 0)
+        : (Number(pkg.duration_days) || 0);
+      const expiresAt = days > 0
+        ? new Date(now.getTime() + days * 24 * 60 * 60 * 1000).toISOString()
+        : null;
 
       const { error } = await supabase
         .from('user_subscriptions')
@@ -220,7 +297,7 @@ export const PackageProvider = ({ children }) => {
           package_id: packageId,
           status: 'active',
           started_at: now.toISOString(),
-          expires_at: expiresAt.toISOString(),
+          expires_at: expiresAt,
           payment_amount: 0,
           payment_method: 'admin_assigned'
         });

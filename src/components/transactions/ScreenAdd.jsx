@@ -4,7 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { usePackage } from '../../context/PackageContext';
 import { Icons } from '../ui/Icons';
 import ThaiDateInput from '../ui/ThaiDateInput';
-import { toLocalDateString, formatThaiDateLong, generateId, filterCategoriesForWallet } from '../../lib/utils';
+import { toLocalDateString, formatThaiDateLong, generateId, filterCategoriesForWallet, getPrimaryWalletId, isWalletLocked } from '../../lib/utils';
 import { processWithGemini } from '../../services/geminiService';
 import { readSlipWithAI } from '../../lib/slipReader';
 
@@ -48,15 +48,23 @@ const saveLastPrefs = (prefs) => {
 const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, showNotification, requestConfirm, setActiveWalletId }) => {
   const { user } = useAuth();
   const { categories, wallets, transactions, setTransactions, saveTransaction, deleteTransaction } = useData();
-  const { features: pkgFeatures, isPremium } = usePackage();
+  const { features: pkgFeatures } = usePackage();
+  const hasAnyAi = Boolean(pkgFeatures.voice || pkgFeatures.slip_reader);
+  const primaryWalletId = getPrimaryWalletId(wallets) || wallets[0]?.id || '';
+  const canUseWallet = (wId) => {
+    if (!wId) return false;
+    if (editTx && editTx.walletId === wId) return true;
+    return !isWalletLocked(wId, wallets, pkgFeatures);
+  };
   
   const savedDraft = !editTx && !prefillTx ? readDraft() : null;
   const lastPrefs = !editTx && !prefillTx && !savedDraft ? readLastPrefs() : null;
-  const validLastWalletId = lastPrefs?.walletId && wallets.some(w => w.id === lastPrefs.walletId)
+  const validLastWalletId = lastPrefs?.walletId && wallets.some(w => w.id === lastPrefs.walletId) && canUseWallet(lastPrefs.walletId)
     ? lastPrefs.walletId
     : null;
   const initialTx = editTx || prefillTx || savedDraft;
-  const initialWalletId = initialTx?.walletId || validLastWalletId || wallets[0]?.id || '';
+  const rawInitialWalletId = initialTx?.walletId || validLastWalletId || primaryWalletId;
+  const initialWalletId = canUseWallet(rawInitialWalletId) ? rawInitialWalletId : primaryWalletId;
   const initialType = initialTx?.type || lastPrefs?.type || 'expense';
   const initialDate = initialTx?.date || (validLastWalletId && lastPrefs?.date ? lastPrefs.date : toLocalDateString(new Date()));
   const initialCategoryId = (() => {
@@ -79,11 +87,25 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
   const [slipLoading, setSlipLoading] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [useAiMode, setUseAiMode] = useState(() => {
-    if (editTx || prefillTx) return false;
+    if (editTx || prefillTx || !hasAnyAi) return false;
     if (savedDraft?.useAiMode !== undefined) return savedDraft.useAiMode;
     if (lastPrefs?.useAiMode !== undefined) return lastPrefs.useAiMode;
     return true;
-  }); // Open manual review directly when editing or prefilled from slip
+  }); // Open manual review directly when editing, prefilled from slip, or package has no AI
+
+  // Automatically fall back to manual mode if package has no AI (e.g. free or expired trial)
+  useEffect(() => {
+    if (!hasAnyAi && useAiMode) {
+      setUseAiMode(false);
+    }
+  }, [hasAnyAi, useAiMode]);
+
+  // Automatically snap back to primary wallet if current selected wallet becomes locked after package downgrade
+  useEffect(() => {
+    if (!editTx && walletId && primaryWalletId && isWalletLocked(walletId, wallets, pkgFeatures)) {
+      setWalletId(primaryWalletId);
+    }
+  }, [editTx, walletId, primaryWalletId, wallets, pkgFeatures]);
 
   const handleModeChange = (nextUseAiMode) => {
     setUseAiMode(nextUseAiMode);
@@ -180,8 +202,11 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
     setIsListening(false);
     recogRef.current = null;
 
-    if (transcript) {
-      setAiText(prev => prev ? `${prev} ${transcript}` : transcript);
+    if (transcript && transcript.trim()) {
+      const spokenText = aiText.trim() ? `${aiText.trim()} ${transcript.trim()}` : transcript.trim();
+      setAiText(spokenText);
+      showNotification(`กำลังวิเคราะห์: "${spokenText}"...`);
+      await handleAI(spokenText);
     }
   };
 
@@ -203,6 +228,10 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
     }
     if (!txData.walletId) {
       showNotification('กรุณาเลือกกระเป๋าเงิน', 'error');
+      return false;
+    }
+    if ((!editTx || txData.walletId !== editTx.walletId) && isWalletLocked(txData.walletId, wallets, pkgFeatures)) {
+      showNotification('กระเป๋านี้ถูกล็อก (อ่านอย่างเดียว) อัปเกรดแพ็คเกจเพื่อบันทึกรายการ', 'warning');
       return false;
     }
     
@@ -258,6 +287,10 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
 
   const handleWalletSelect = (newWalletId) => {
     if (newWalletId === walletId) return;
+    if (!canUseWallet(newWalletId)) {
+      showNotification('กระเป๋านี้ถูกล็อก (อ่านอย่างเดียว) อัปเกรดแพ็คเกจเพื่อบันทึกรายการในกระเป๋านี้', 'warning');
+      return;
+    }
     setWalletId(newWalletId);
     if (!editTx) {
       const prefs = readLastPrefs();
@@ -273,12 +306,13 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
     }
   };
 
-  const handleAI = async () => {
-    if (!aiText) return;
+  const handleAI = async (overrideText) => {
+    const textToAnalyze = typeof overrideText === 'string' ? overrideText : aiText;
+    if (!textToAnalyze || !textToAnalyze.trim()) return;
     setAiLoading(true);
 
     const walletCategories = filterCategoriesForWallet(categories, walletId);
-    const res = await processWithGemini(aiText, walletCategories);
+    const res = await processWithGemini(textToAnalyze, walletCategories);
     setAiLoading(false);
 
     if (res.success) {
@@ -337,6 +371,7 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
     let lastResult = null;
     let duplicateSingleDate = null;
     const duplicateDates = new Set();
+    const savedBatch = [];
 
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
@@ -360,9 +395,11 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
         const res = await readSlipWithAI(base64Image);
         
         if (res) {
-          // Check duplicate by ref
+          // Check duplicate by ref (against existing transactions and current batch)
           if (res.ref) {
-            const existingTx = transactions.find(t => t.note?.includes(res.ref));
+            const existingTx =
+              transactions.find(t => t.note?.includes(res.ref)) ||
+              savedBatch.find(t => t.note?.includes(res.ref));
             if (existingTx) {
               skipCount++;
               const dupDateStr = formatThaiDateLong(existingTx.date || existingTx.created_at);
@@ -376,29 +413,36 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
           if (totalFiles === 1) {
             lastResult = res;
           } else {
-            // Multiple files: auto-save each one
+            // Multiple files: auto-save each one (same behavior as floating slip button)
             let finalNote = res.note || 'สลิปโอนเงิน';
             if (res.ref) finalNote += ` (Ref: ${res.ref})`;
 
-            const cat = categories.find(c =>
-              (c.name.toLowerCase() === (res.categoryName || '').toLowerCase() || (res.categoryName || '').includes(c.name)) && c.type === res.type
-            ) || categories.find(c => c.name === 'ช๊อปปิ้ง' && c.type === res.type)
-              || categories.find(c => c.name === 'ช้อปปิ้ง' && c.type === res.type)
-              || categories.find(c => c.name === 'Shopping' && c.type === res.type)
-              || categories.find(c => c.name === 'อื่นๆ' && c.type === res.type);
+            const txType = res.type || 'expense';
+            const scopedCats = filterCategoriesForWallet(categories, walletId, txType);
+            const cat = scopedCats.find(c =>
+              c.name.toLowerCase() === (res.categoryName || '').toLowerCase() || (res.categoryName || '').includes(c.name)
+            ) || scopedCats.find(c => c.name === 'ช๊อปปิ้ง' || c.name === 'ช้อปปิ้ง' || c.name === 'Shopping')
+              || scopedCats.find(c => c.name === 'อื่นๆ')
+              || scopedCats[0];
 
-            const txData = {
-              amount: res.amount,
-              type: res.type || 'expense',
+            const newTx = {
+              id: generateId(),
+              amount: Number(res.amount),
+              type: txType,
               date: res.date || toLocalDateString(new Date()),
               categoryId: cat?.id || '',
               walletId: walletId,
               note: finalNote
             };
 
-            if (txData.amount && txData.walletId) {
-              await processSave(txData);
-              successCount++;
+            if (newTx.amount && newTx.walletId) {
+              const saveRes = await saveTransaction(newTx, false);
+              if (saveRes?.success) {
+                savedBatch.push(newTx);
+                successCount++;
+              } else {
+                errorCount++;
+              }
             } else {
               errorCount++;
             }
@@ -412,28 +456,34 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
       }
     }
 
+    if (savedBatch.length > 0) {
+      setTransactions(prev => [...savedBatch, ...prev]);
+    }
+
     // Handle results
     if (totalFiles === 1 && lastResult) {
       // Single file: fill form for review
+      const txType = lastResult.type || 'expense';
       if (lastResult.amount) setAmount(String(lastResult.amount));
-      if (lastResult.type) setType(lastResult.type);
+      setType(txType);
       if (lastResult.date) setDate(lastResult.date);
       
       let finalNote = lastResult.note || 'สลิปโอนเงิน';
       if (lastResult.ref) finalNote += ` (Ref: ${lastResult.ref})`;
       setNote(finalNote);
 
+      const scopedCats = filterCategoriesForWallet(categories, walletId, txType);
       if (lastResult.categoryName) {
-        const cat = categories.find(c =>
-          (c.name.toLowerCase() === lastResult.categoryName.toLowerCase() || lastResult.categoryName.includes(c.name)) && c.type === lastResult.type
-        ) || categories.find(c => c.name === 'อื่นๆ' && c.type === lastResult.type);
+        const cat = scopedCats.find(c =>
+          c.name.toLowerCase() === lastResult.categoryName.toLowerCase() || lastResult.categoryName.includes(c.name)
+        ) || scopedCats.find(c => c.name === 'อื่นๆ') || scopedCats[0];
         if (cat) setCategoryId(cat.id);
       }
 
       setUseAiMode(false);
       showNotification('อ่านข้อมูลสำเร็จ กรุณาตรวจสอบและกดบันทึก', 'success');
     } else if (totalFiles > 1) {
-      // Multiple files: show summary
+      // Multiple files: show summary & navigate to history if any saved
       let msg = `บันทึกสำเร็จ ${successCount} รายการ`;
       if (skipCount > 0) {
         const dateHint = duplicateDates.size > 0 ? `: ${Array.from(duplicateDates).slice(0, 2).join(', ')}` : '';
@@ -441,6 +491,11 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
       }
       if (errorCount > 0) msg += `, ผิดพลาด ${errorCount}`;
       showNotification(msg, successCount > 0 ? 'success' : 'warning');
+      if (successCount > 0) {
+        clearDraft();
+        setActiveWalletId(walletId);
+        setActiveTab('history');
+      }
     } else if (duplicateSingleDate !== null) {
       showNotification(
         duplicateSingleDate
@@ -497,20 +552,31 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
       {/* Wallet Selector */}
       <div className="px-4 mb-4 w-full overflow-x-auto hide-scroll">
         <div className="flex gap-2 w-max mx-auto p-1">
-          {wallets.map(w => (
-            <button
-              key={w.id}
-              onClick={() => handleWalletSelect(w.id)}
-              className={`px-4 py-2 rounded-xl text-xs font-black whitespace-nowrap shrink-0 transition-all border ${walletId === w.id ? 'gold-bg text-black border-gold-primary' : 'bg-white/5 text-gray-500 border-white/5'}`}
-            >
-              {w.name}
-            </button>
-          ))}
+          {wallets.map(w => {
+            const locked = !canUseWallet(w.id);
+            return (
+              <button
+                key={w.id}
+                onClick={() => handleWalletSelect(w.id)}
+                className={`px-4 py-2 rounded-xl text-xs font-black whitespace-nowrap shrink-0 transition-all border flex items-center gap-1.5 ${
+                  walletId === w.id
+                    ? 'gold-bg text-black border-gold-primary'
+                    : locked
+                    ? 'bg-white/[0.02] text-gray-500 border-white/5 opacity-55'
+                    : 'bg-white/5 text-gray-500 border-white/5'
+                }`}
+                title={locked ? 'อัปเกรดแพ็คเกจเพื่อบันทึกรายการในกระเป๋านี้' : w.name}
+              >
+                {locked && <Icons.Lock size={11} className="shrink-0" />}
+                <span>{w.name}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      {/* Mode Toggle - Only show when adding new transaction */}
-      {!editTx && (
+      {/* Mode Toggle - Only show when adding new transaction and package has AI */}
+      {!editTx && hasAnyAi && (
         <div className="px-8 mb-4 flex justify-center">
           <div className="flex gap-2 bg-white/5 p-1.5 rounded-full border border-white/10">
             <button
@@ -531,8 +597,8 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
         </div>
       )}
 
-      {/* AI Input - Show when AI mode is on and not editing */}
-      {!editTx && useAiMode && (
+      {/* AI Input - Show when AI mode is on, package has AI, and not editing */}
+      {!editTx && hasAnyAi && useAiMode && (
         <div className="px-8 mb-6 space-y-3">
           <div className={`glass-dark rounded-2xl p-3 flex items-center gap-3 border transition-all shadow-lg relative ${isListening ? 'border-red-500/50 shadow-red-500/20' : 'border-white/10'}`}>
             <div className={`p-2 transition-colors shrink-0 ${isListening ? 'text-red-500 animate-pulse' : 'text-gold-primary'}`}>
@@ -587,8 +653,8 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
         </div>
       )}
 
-      {/* Manual Input - Show when manual mode is on OR when editing */}
-      {(editTx || !useAiMode) && (
+      {/* Manual Input - Show when manual mode is on, package has no AI, OR when editing */}
+      {(editTx || !hasAnyAi || !useAiMode) && (
         <>
           {/* Amount Input */}
           <div className="flex flex-col items-center py-8">
