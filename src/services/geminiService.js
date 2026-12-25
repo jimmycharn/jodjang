@@ -47,23 +47,30 @@ const buildSystemPrompt = (categories) => {
 }`;
 };
 
-export const processWithGemini = async (text, categories) => {
+export const processWithGemini = async (text, categories, options = {}) => {
   const systemPrompt = buildSystemPrompt(categories);
+  const todayDate = toLocalDateString(new Date());
 
   try {
     const response = await fetch('/api/ai-parse', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text, systemPrompt })
+      body: JSON.stringify({
+        text,
+        systemPrompt,
+        categories: (categories || []).map(c => ({ name: c.name, type: c.type })),
+        todayDate,
+        ...options
+      })
     });
 
     const result = await response.json().catch(() => ({}));
 
     if (!response.ok || !result.success) {
-      return { success: false, error: result.error || `HTTP ${response.status}` };
+      return { success: false, error: result.error || `HTTP ${response.status}`, meta: result.meta };
     }
 
-    return { success: true, data: result.data };
+    return { success: true, data: result.data, meta: result.meta };
   } catch (error) {
     return { success: false, error: `ไม่สามารถเชื่อมต่อ AI ได้: ${error.message}` };
   }

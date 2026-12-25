@@ -1,3 +1,39 @@
+import crypto from 'node:crypto';
+import { createClient } from '@supabase/supabase-js';
+
+const getSupabaseAdmin = () => {
+  const url = process.env.SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) return null;
+  return createClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } });
+};
+
+const getConfiguredProvider = async (supabaseAdmin) => {
+  if (!supabaseAdmin) return 'gemini_groq';
+  try {
+    const { data } = await supabaseAdmin
+      .from('app_settings')
+      .select('value')
+      .eq('key', 'ai_provider')
+      .maybeSingle();
+    return data?.value || 'gemini_groq';
+  } catch {
+    return 'gemini_groq';
+  }
+};
+
+const logAiRun = async (supabaseAdmin, entry) => {
+  if (!supabaseAdmin) return;
+  try {
+    await supabaseAdmin.from('ai_logs').insert({
+      id: 'ailog_' + crypto.randomBytes(6).toString('hex'),
+      ...entry
+    });
+  } catch {
+    // Ignore if ai_logs table is not created yet
+  }
+};
+
 const callGemini = async (text, systemPrompt, apiKey) => {
   const modelName = 'gemini-2.5-flash-lite';
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
@@ -66,6 +102,147 @@ const callGroq = async (text, systemPrompt, apiKey) => {
   throw new Error('No response from Groq');
 };
 
+// TypeSafe Jev 1.13 via OpenRouter Alpha Decisions API
+const callJevClassify = async (text, categories, openRouterKey) => {
+  const expenseCats = (categories || []).filter(c => c.type === 'expense');
+  const incomeCats = (categories || []).filter(c => c.type === 'income');
+
+  const allCategoryCriteria = {};
+  (categories || []).forEach(c => {
+    allCategoryCriteria[c.name] = `หมวดหมู่ "${c.name}" (${c.type === 'income' ? 'รายรับ' : 'รายจ่าย'})`;
+  });
+  if (Object.keys(allCategoryCriteria).length === 0) {
+    allCategoryCriteria['อื่นๆ'] = 'หมวดหมู่อื่นๆ';
+  }
+
+  const response = await fetch('https://openrouter.ai/api/alpha/decisions', {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${openRouterKey}`,
+      'Content-Type': 'application/json',
+      'HTTP-Referer': 'https://jodjang.vercel.app',
+      'X-OpenRouter-Title': 'Jodjang'
+    },
+    body: JSON.stringify({
+      model: 'typesafe/jev-1.13',
+      state: {
+        user_text: text,
+        expense_categories: expenseCats.map(c => c.name),
+        income_categories: incomeCats.map(c => c.name)
+      },
+      questions: {
+        tx_type: {
+          type: 'choice',
+          instructions: 'ข้อความนี้เป็นรายจ่าย (expense) หรือรายรับ (income)?',
+          criteria: {
+            expense: 'การจ่ายเงิน ซื้อของ ค่าอาหาร ค่ารถ ให้เงินคนอื่น โอนออก ชำระค่าบริการ',
+            income: 'การรับเงิน เงินเดือน โบนัส ขายของได้ รับจ้าง รายได้ โอนเข้า'
+          }
+        },
+        category: {
+          type: 'choice',
+          instructions: 'เลือกหมวดหมู่ที่เหมาะสมที่สุดจากรายการที่มีให้ตรงกับบริบทข้อความภาษาไทย',
+          criteria: allCategoryCriteria
+        }
+      }
+    })
+  });
+
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok || !result.answers) {
+    throw new Error(result.error?.message || `Jev HTTP ${response.status}`);
+  }
+
+  const txTypeAns = result.answers.tx_type || {};
+  const catAns = result.answers.category || {};
+  const chosenType = txTypeAns.choice === 'income' ? 'income' : 'expense';
+  const chosenCategory = catAns.choice || 'อื่นๆ';
+
+  const typeProb = txTypeAns.probabilities?.[chosenType] ?? null;
+  const catProb = catAns.probabilities?.[chosenCategory] ?? null;
+  const confidence = catProb !== null && typeProb !== null
+    ? Number(((typeProb + catProb) / 2).toFixed(4))
+    : (catProb ?? typeProb ?? null);
+
+  return {
+    type: chosenType,
+    categoryName: chosenCategory,
+    confidence,
+    probabilities: {
+      type: txTypeAns.probabilities || null,
+      category: catAns.probabilities || null
+    }
+  };
+};
+
+// Lightweight Thai amount + relative date extractor for Jev-only mode
+const extractAmountAndDate = (text, todayDate) => {
+  const cleanText = String(text || '').replace(/,/g, '');
+  // Prefer number next to บาท/฿ or the last standalone number
+  const bahtMatch = cleanText.match(/(\d+(?:\.\d{1,2})?)\s*(?:บาท|฿)/);
+  const allNums = cleanText.match(/\d+(?:\.\d{1,2})?/g);
+  const amount = bahtMatch
+    ? parseFloat(bahtMatch[1])
+    : (allNums && allNums.length > 0 ? parseFloat(allNums[allNums.length - 1]) : 0);
+
+  // Relative Thai dates
+  const baseDate = todayDate && /^\d{4}-\d{2}-\d{2}$/.test(todayDate)
+    ? new Date(Number(todayDate.slice(0, 4)), Number(todayDate.slice(5, 7)) - 1, Number(todayDate.slice(8, 10)))
+    : new Date();
+
+  if (text.includes('เมื่อวานซืน')) {
+    baseDate.setDate(baseDate.getDate() - 2);
+  } else if (text.includes('เมื่อวาน')) {
+    baseDate.setDate(baseDate.getDate() - 1);
+  } else {
+    const dayMatch = text.match(/วันที่\s*(\d{1,2})/);
+    if (dayMatch) {
+      const dNum = parseInt(dayMatch[1], 10);
+      if (dNum >= 1 && dNum <= 31) baseDate.setDate(dNum);
+    }
+  }
+
+  const date = `${baseDate.getFullYear()}-${String(baseDate.getMonth() + 1).padStart(2, '0')}-${String(baseDate.getDate()).padStart(2, '0')}`;
+  const note = String(text || '')
+    .replace(/(\d[\d,]*(?:\.\d{1,2})?)\s*(?:บาท|฿)?/g, '')
+    .replace(/เมื่อวานซืน|เมื่อวาน|วันนี้/g, '')
+    .trim() || String(text || '').trim();
+
+  return { amount, date, note };
+};
+
+const runGeminiOrGroq = async (text, systemPrompt, geminiApiKey, groqApiKey) => {
+  let geminiErrorMsg = null;
+
+  if (geminiApiKey) {
+    try {
+      const data = await callGemini(text, systemPrompt, geminiApiKey);
+      return { data, engine: 'gemini' };
+    } catch (error) {
+      geminiErrorMsg = error.message;
+      if (!groqApiKey) {
+        if (error.message === 'QUOTA_EXCEEDED') {
+          throw Object.assign(new Error('Gemini API quota หมด กรุณารอสักครู่แล้วลองใหม่'), { status: 429 });
+        }
+        throw Object.assign(new Error(`Gemini Error: ${error.message}`), { status: 502 });
+      }
+      console.warn('Gemini failed, falling back to Groq:', error.message);
+    }
+  }
+
+  if (groqApiKey) {
+    try {
+      const data = await callGroq(text, systemPrompt, groqApiKey);
+      return { data, engine: 'groq' };
+    } catch (error) {
+      const detail = geminiErrorMsg ? ` (Gemini: ${geminiErrorMsg})` : '';
+      throw Object.assign(new Error(`Groq Error: ${error.message}${detail}`), { status: 502 });
+    }
+  }
+
+  throw Object.assign(new Error('ยังไม่ได้ตั้งค่า GEMINI_API_KEY หรือ GROQ_API_KEY บนเซิร์ฟเวอร์'), { status: 500 });
+};
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ success: false, error: 'Method not allowed' });
@@ -73,45 +250,93 @@ export default async function handler(req, res) {
 
   const geminiApiKey = process.env.GEMINI_API_KEY;
   const groqApiKey = process.env.GROQ_API_KEY;
+  const openRouterKey = process.env.OPENROUTER_API_KEY;
 
-  if (!geminiApiKey && !groqApiKey) {
-    console.error('AI parse environment is not configured. Missing GEMINI_API_KEY and GROQ_API_KEY');
-    return res.status(500).json({ success: false, error: 'ยังไม่ได้ตั้งค่า AI API Key บนเซิร์ฟเวอร์' });
-  }
-
-  const { text, systemPrompt } = req.body || {};
+  const { text, systemPrompt, categories = [], todayDate, overrideProvider, skipLog = false } = req.body || {};
   if (!text || typeof text !== 'string' || !systemPrompt || typeof systemPrompt !== 'string') {
     return res.status(400).json({ success: false, error: 'ข้อมูลไม่ครบถ้วน' });
   }
 
-  let geminiErrorMsg = null;
+  const supabaseAdmin = getSupabaseAdmin();
+  const provider = overrideProvider || (await getConfiguredProvider(supabaseAdmin));
+  const startedAt = Date.now();
 
-  if (geminiApiKey) {
-    try {
-      const data = await callGemini(text, systemPrompt, geminiApiKey);
-      return res.status(200).json({ success: true, data });
-    } catch (error) {
-      geminiErrorMsg = error.message;
-      if (groqApiKey) {
-        console.warn('Gemini failed, falling back to Groq:', error.message);
-      } else {
-        if (error.message === 'QUOTA_EXCEEDED') {
-          return res.status(429).json({ success: false, error: 'Gemini API quota หมด กรุณารอสักครู่แล้วลองใหม่' });
-        }
-        return res.status(502).json({ success: false, error: `Gemini Error: ${error.message}` });
+  try {
+    let finalData = null;
+    let usedEngine = provider;
+    let confidence = null;
+
+    if (provider === 'jev_only') {
+      if (!openRouterKey) {
+        throw Object.assign(new Error('ยังไม่ได้ตั้งค่า OPENROUTER_API_KEY บนเซิร์ฟเวอร์'), { status: 500 });
       }
+      const extracted = extractAmountAndDate(text, todayDate);
+      const jevRes = await callJevClassify(text, categories, openRouterKey);
+      finalData = {
+        amount: extracted.amount,
+        date: extracted.date,
+        note: extracted.note,
+        type: jevRes.type,
+        categoryName: jevRes.categoryName
+      };
+      usedEngine = 'jev_only';
+      confidence = jevRes.confidence;
+    } else if (provider === 'hybrid_jev') {
+      if (!openRouterKey) {
+        throw Object.assign(new Error('ยังไม่ได้ตั้งค่า OPENROUTER_API_KEY บนเซิร์ฟเวอร์'), { status: 500 });
+      }
+      const [llmRes, jevRes] = await Promise.all([
+        runGeminiOrGroq(text, systemPrompt, geminiApiKey, groqApiKey),
+        callJevClassify(text, categories, openRouterKey)
+      ]);
+      finalData = {
+        ...llmRes.data,
+        type: jevRes.type,
+        categoryName: jevRes.categoryName
+      };
+      usedEngine = `hybrid_jev`;
+      confidence = jevRes.confidence;
+    } else {
+      const llmRes = await runGeminiOrGroq(text, systemPrompt, geminiApiKey, groqApiKey);
+      finalData = llmRes.data;
+      usedEngine = llmRes.engine;
     }
-  }
 
-  if (groqApiKey) {
-    try {
-      const data = await callGroq(text, systemPrompt, groqApiKey);
-      return res.status(200).json({ success: true, data });
-    } catch (error) {
-      const detail = geminiErrorMsg ? ` (Gemini: ${geminiErrorMsg})` : '';
-      return res.status(502).json({ success: false, error: `Groq Error: ${error.message}${detail}` });
+    const latencyMs = Date.now() - startedAt;
+
+    if (!skipLog) {
+      await logAiRun(supabaseAdmin, {
+        provider: usedEngine,
+        input_text: text.slice(0, 200),
+        result: finalData,
+        latency_ms: latencyMs,
+        confidence,
+        success: true
+      });
     }
-  }
 
-  return res.status(500).json({ success: false, error: 'AI ไม่สามารถวิเคราะห์ได้' });
+    return res.status(200).json({
+      success: true,
+      data: finalData,
+      meta: { provider: usedEngine, latencyMs, confidence }
+    });
+  } catch (error) {
+    const latencyMs = Date.now() - startedAt;
+    if (!skipLog) {
+      await logAiRun(supabaseAdmin, {
+        provider,
+        input_text: text.slice(0, 200),
+        result: null,
+        latency_ms: latencyMs,
+        confidence: null,
+        success: false,
+        error_message: error.message
+      });
+    }
+    return res.status(error.status || 502).json({
+      success: false,
+      error: error.message,
+      meta: { provider, latencyMs }
+    });
+  }
 }

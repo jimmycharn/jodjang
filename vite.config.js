@@ -23,6 +23,9 @@ const localApiPlugin = (env) => ({
     if (env.SLIPOK_API_KEY && !process.env.SLIPOK_API_KEY) {
       process.env.SLIPOK_API_KEY = env.SLIPOK_API_KEY;
     }
+    if (env.OPENROUTER_API_KEY && !process.env.OPENROUTER_API_KEY) {
+      process.env.OPENROUTER_API_KEY = env.OPENROUTER_API_KEY;
+    }
 
     const routes = {
       '/api/ai-parse': () => import('./api/ai-parse.js'),

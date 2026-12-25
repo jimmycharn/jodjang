@@ -6,6 +6,7 @@ import ConfirmModal from '../ui/ConfirmModal';
 import { formatCurrency, toLocalDateString, formatThaiDate, generateId } from '../../lib/utils';
 import { isPromptPayId } from '../../lib/promptpay';
 import { useBackHandler } from '../../hooks/useBackHandler';
+import { processWithGemini } from '../../services/geminiService';
 
 const THAI_BANKS = [
   'PromptPay',
@@ -30,6 +31,12 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
   const [allSubscriptions, setAllSubscriptions] = useState([]);
   const [bankAccounts, setBankAccounts] = useState([]);
   const [paymentRequests, setPaymentRequests] = useState([]);
+  const [aiProvider, setAiProvider] = useState('gemini_groq');
+  const [aiLogs, setAiLogs] = useState([]);
+  const [aiSaving, setAiSaving] = useState(false);
+  const [benchText, setBenchText] = useState('ซื้อไก่ทอด 50 บาทเมื่อวาน');
+  const [benchLoading, setBenchLoading] = useState(false);
+  const [benchResult, setBenchResult] = useState(null);
   const [loading, setLoading] = useState(true);
   const [selectedUser, setSelectedUser] = useState(null);
   const [activeView, setActiveView] = useState('overview');
@@ -73,7 +80,7 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
   const fetchAdminData = async () => {
     setLoading(true);
     try {
-      const [usersRes, txRes, catRes, walRes, pkgRes, subRes, bankRes, payRes] = await Promise.all([
+      const [usersRes, txRes, catRes, walRes, pkgRes, subRes, bankRes, payRes, aiSetRes, aiLogsRes] = await Promise.all([
         fetchAllRows(() =>
           supabase
             .from('users')
@@ -99,7 +106,9 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
             .order('id', { ascending: true })
         ),
         supabase.from('admin_bank_accounts').select('*').order('sort_order').order('created_at', { ascending: false }),
-        supabase.from('payment_requests').select('*, packages(name, duration_days)').order('created_at', { ascending: false }).limit(100)
+        supabase.from('payment_requests').select('*, packages(name, duration_days)').order('created_at', { ascending: false }).limit(100),
+        supabase.from('app_settings').select('value').eq('key', 'ai_provider').maybeSingle(),
+        supabase.from('ai_logs').select('*').order('created_at', { ascending: false }).limit(200)
       ]);
 
       if (usersRes.data) setUsers(usersRes.data.map(({ password_hash, ...u }) => u));
@@ -110,6 +119,8 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
       if (subRes.data) setAllSubscriptions(subRes.data);
       if (bankRes.data && !bankRes.error) setBankAccounts(bankRes.data);
       if (payRes.data && !payRes.error) setPaymentRequests(payRes.data);
+      if (aiSetRes.data?.value && !aiSetRes.error) setAiProvider(aiSetRes.data.value);
+      if (aiLogsRes.data && !aiLogsRes.error) setAiLogs(aiLogsRes.data);
     } catch (error) {
       console.error('Admin fetch error:', error);
     } finally {
@@ -283,6 +294,7 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
             icon: <Icons.Check size={16} />,
             badge: paymentRequests.filter(p => p.status === 'pending').length
           },
+          { id: 'ai', label: 'AI', icon: <Icons.Sparkles size={16} /> },
         ].map(tab => (
           <button
             key={tab.id}
@@ -962,6 +974,240 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
               );
             })
           )}
+        </div>
+      )}
+
+      {/* AI Engine Settings & Benchmark View */}
+      {activeView === 'ai' && (
+        <div className="space-y-5">
+          {/* Provider Selector */}
+          <div className="glass-dark p-5 rounded-2xl border border-white/10 space-y-3">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-black text-white">เครื่องยนต์ AI หลักของระบบ</h3>
+                <p className="text-[11px] text-gray-500 font-bold">สลับใช้งานได้ทันทีโดยไม่ต้อง deploy ใหม่</p>
+              </div>
+              {aiSaving && <span className="text-[10px] font-black gold-text">กำลังบันทึก...</span>}
+            </div>
+
+            <div className="space-y-2.5">
+              {[
+                {
+                  id: 'gemini_groq',
+                  title: 'Gemini 2.5 + Groq (เดิม)',
+                  desc: 'ครบจบในครั้งเดียว เก่งภาษาพูดไทย วันที่ และสรุปบันทึก'
+                },
+                {
+                  id: 'hybrid_jev',
+                  title: 'Hybrid (Gemini + TypeSafe Jev 1.13)',
+                  desc: 'Gemini ดึงตัวเลข/วันที่/บันทึก + Jev ตัดสินใจจัดหมวดหมู่พร้อม % ความมั่นใจ'
+                },
+                {
+                  id: 'jev_only',
+                  title: 'TypeSafe Jev 1.13 ล้วน',
+                  desc: 'โค้ดดึงตัวเลข/วันที่ + Jev จัดหมวดหมู่ (เร็วและประหยัด $0.042/1M input)'
+                }
+              ].map(opt => {
+                const isSelected = aiProvider === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    disabled={aiSaving}
+                    onClick={async () => {
+                      setAiSaving(true);
+                      const { error } = await supabase
+                        .from('app_settings')
+                        .upsert({ key: 'ai_provider', value: opt.id, updated_at: new Date().toISOString() }, { onConflict: 'key' });
+                      setAiSaving(false);
+                      if (error) {
+                        showNotification?.('บันทึกไม่สำเร็จ (ตรวจสอบว่ารัน supabase_ai_settings.sql แล้ว): ' + error.message, 'error');
+                        return;
+                      }
+                      setAiProvider(opt.id);
+                      showNotification?.(`เปลี่ยน AI หลักเป็น ${opt.title} แล้ว`, 'success');
+                    }}
+                    className={`w-full p-4 rounded-xl border text-left transition-all flex items-start gap-3 ${
+                      isSelected ? 'bg-white/5 border-gold-primary/50' : 'bg-white/[0.02] border-white/5 hover:border-white/15'
+                    }`}
+                  >
+                    <div className={`mt-0.5 w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${isSelected ? 'border-gold-primary' : 'border-gray-600'}`}>
+                      {isSelected && <div className="w-2 h-2 rounded-full gold-bg"></div>}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs font-black text-white">{opt.title}</div>
+                      <div className="text-[11px] text-gray-500 font-bold mt-0.5 leading-relaxed">{opt.desc}</div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Live Side-by-Side Benchmark */}
+          <div className="glass-dark p-5 rounded-2xl border border-white/10 space-y-3">
+            <div>
+              <h3 className="text-sm font-black text-white">ทดสอบเปรียบเทียบสด (Gemini vs Jev)</h3>
+              <p className="text-[11px] text-gray-500 font-bold">พิมพ์ประโยคเพื่อเทียบความเร็วและผลลัพธ์พร้อมกัน</p>
+            </div>
+
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={benchText}
+                onChange={e => setBenchText(e.target.value)}
+                placeholder="เช่น ซื้อไก่ทอด 50 บาทเมื่อวาน"
+                className="flex-1 min-w-0 p-3 bg-white/5 border border-white/10 rounded-xl text-xs font-bold text-white outline-none focus:border-gold-primary/40"
+              />
+              <button
+                type="button"
+                disabled={benchLoading || !benchText.trim()}
+                onClick={async () => {
+                  setBenchLoading(true);
+                  setBenchResult(null);
+                  const adminCats = allCategories.filter(c => c.user_id === user?.id);
+                  const sampleCats = adminCats.length > 0 ? adminCats : [
+                    { name: 'อาหาร', type: 'expense' },
+                    { name: 'เดินทาง', type: 'expense' },
+                    { name: 'ช้อปปิ้ง', type: 'expense' },
+                    { name: 'การศึกษา', type: 'expense' },
+                    { name: 'อื่นๆ', type: 'expense' },
+                    { name: 'เงินเดือน', type: 'income' }
+                  ];
+                  const [gemRes, jevRes] = await Promise.all([
+                    processWithGemini(benchText, sampleCats, { overrideProvider: 'gemini_groq', skipLog: true }),
+                    processWithGemini(benchText, sampleCats, { overrideProvider: 'jev_only', skipLog: true })
+                  ]);
+                  setBenchResult({ gemini: gemRes, jev: jevRes });
+                  setBenchLoading(false);
+                }}
+                className="px-4 py-3 gold-bg text-black rounded-xl font-black text-xs shrink-0 active:scale-95 transition-all disabled:opacity-50"
+              >
+                {benchLoading ? '...' : 'ทดสอบ'}
+              </button>
+            </div>
+
+            {benchResult && (
+              <div className="grid grid-cols-2 gap-3 pt-1">
+                {[
+                  { label: 'Gemini / Groq', res: benchResult.gemini },
+                  { label: 'TypeSafe Jev', res: benchResult.jev }
+                ].map(item => (
+                  <div key={item.label} className="p-3.5 rounded-xl bg-white/5 border border-white/10 space-y-1.5">
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="text-[11px] font-black gold-text truncate">{item.label}</span>
+                      {item.res?.meta?.latencyMs !== undefined && (
+                        <span className="text-[10px] font-bold text-gray-400 shrink-0">{item.res.meta.latencyMs}ms</span>
+                      )}
+                    </div>
+                    {item.res?.success && item.res.data ? (
+                      <div className="text-[11px] space-y-1 font-bold">
+                        <div className="text-white">
+                          {item.res.data.type === 'income' ? 'รายรับ' : 'รายจ่าย'} • {formatCurrency(item.res.data.amount || 0)}
+                        </div>
+                        <div className="text-gray-400 truncate">หมวด: <span className="text-white">{item.res.data.categoryName}</span></div>
+                        <div className="text-gray-500">วันที่: {formatThaiDate(item.res.data.date)}</div>
+                        {item.res.meta?.confidence != null && (
+                          <div className="text-green-500">มั่นใจ: {Math.round(item.res.meta.confidence * 100)}%</div>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="text-[11px] text-red-400 font-bold break-words">
+                        {item.res?.error || 'ไม่สำเร็จ'}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Performance Summary Stats */}
+          {(() => {
+            const grouped = aiLogs.reduce((acc, row) => {
+              const key = row.provider || 'unknown';
+              if (!acc[key]) acc[key] = { count: 0, ok: 0, totalMs: 0, confSum: 0, confCount: 0 };
+              acc[key].count++;
+              if (row.success) acc[key].ok++;
+              acc[key].totalMs += Number(row.latency_ms) || 0;
+              if (row.confidence != null) {
+                acc[key].confSum += Number(row.confidence);
+                acc[key].confCount++;
+              }
+              return acc;
+            }, {});
+            const entries = Object.entries(grouped);
+
+            return (
+              <div className="glass-dark p-5 rounded-2xl border border-white/10 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-black text-white">สถิติประสิทธิภาพจริง ({aiLogs.length} ครั้งล่าสุด)</h3>
+                  {aiLogs.length > 0 && (
+                    <button
+                      onClick={() => openConfirm({
+                        title: 'ล้างประวัติ AI Logs?',
+                        message: 'ยืนยันลบข้อมูลสถิติ AI ทั้งหมดเพื่อเริ่มเก็บใหม่?',
+                        type: 'warning',
+                        confirmText: 'ล้างประวัติ',
+                        onConfirm: async () => {
+                          await supabase.from('ai_logs').delete().neq('id', '');
+                          setAiLogs([]);
+                          showNotification?.('ล้างประวัติ AI Logs แล้ว', 'success');
+                        }
+                      })}
+                      className="text-[11px] font-black text-red-400"
+                    >
+                      ล้าง log
+                    </button>
+                  )}
+                </div>
+
+                {entries.length === 0 ? (
+                  <div className="text-center py-6 text-xs text-gray-500 font-bold">
+                    ยังไม่มีประวัติการเรียกใช้งาน AI (จะบันทึกอัตโนมัติเมื่อมีการวิเคราะห์ข้อความ)
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 gap-2.5">
+                    {entries.map(([prov, st]) => (
+                      <div key={prov} className="p-3.5 rounded-xl bg-white/5 border border-white/10 space-y-1">
+                        <div className="text-xs font-black gold-text uppercase">{prov}</div>
+                        <div className="text-[11px] font-bold text-white">
+                          สำเร็จ {Math.round((st.ok / st.count) * 100)}% ({st.ok}/{st.count})
+                        </div>
+                        <div className="text-[10px] font-bold text-gray-400">
+                          เฉลี่ย {Math.round(st.totalMs / st.count)} ms
+                          {st.confCount > 0 && ` • มั่นใจ ${Math.round((st.confSum / st.confCount) * 100)}%`}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {aiLogs.length > 0 && (
+                  <div className="space-y-2 pt-2 border-t border-white/5 max-h-72 overflow-y-auto">
+                    {aiLogs.slice(0, 15).map(log => (
+                      <div key={log.id} className="p-3 rounded-xl bg-white/[0.02] border border-white/5 flex items-start justify-between gap-2">
+                        <div className="min-w-0 flex-1">
+                          <div className="text-xs font-bold text-white truncate">{log.input_text}</div>
+                          <div className="text-[10px] text-gray-500 font-bold mt-0.5 truncate">
+                            {log.provider} • {log.latency_ms}ms
+                            {log.result?.categoryName ? ` • ${log.result.categoryName}` : ''}
+                            {log.confidence != null ? ` (${Math.round(log.confidence * 100)}%)` : ''}
+                          </div>
+                          {!log.success && log.error_message && (
+                            <div className="text-[10px] text-red-400 font-bold truncate mt-0.5">{log.error_message}</div>
+                          )}
+                        </div>
+                        <span className={`px-2 py-0.5 rounded-md text-[9px] font-black shrink-0 ${log.success ? 'bg-green-500/15 text-green-500' : 'bg-red-500/15 text-red-500'}`}>
+                          {log.success ? 'OK' : 'ERR'}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
         </div>
       )}
 
