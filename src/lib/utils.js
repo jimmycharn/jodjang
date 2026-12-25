@@ -16,6 +16,15 @@ export const formatThaiDate = (dateStr) => {
   return `${dd}/${mm}/${yyyy}`;
 };
 
+export const formatThaiDateLong = (dateStr) => {
+  if (!dateStr) return '';
+  const d = typeof dateStr === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateStr)
+    ? new Date(Number(dateStr.slice(0, 4)), Number(dateStr.slice(5, 7)) - 1, Number(dateStr.slice(8, 10)))
+    : new Date(dateStr);
+  if (isNaN(d.getTime())) return String(dateStr);
+  return d.toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric' });
+};
+
 export const formatCurrency = (amount) => {
   return new Intl.NumberFormat('th-TH', {
     style: 'currency',

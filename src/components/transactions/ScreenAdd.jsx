@@ -4,7 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { usePackage } from '../../context/PackageContext';
 import { Icons } from '../ui/Icons';
 import ThaiDateInput from '../ui/ThaiDateInput';
-import { toLocalDateString, generateId, filterCategoriesForWallet } from '../../lib/utils';
+import { toLocalDateString, formatThaiDateLong, generateId, filterCategoriesForWallet } from '../../lib/utils';
 import { processWithGemini } from '../../services/geminiService';
 import { readSlipWithAI } from '../../lib/slipReader';
 
@@ -335,7 +335,8 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
     let skipCount = 0;
     let errorCount = 0;
     let lastResult = null;
-    let isDuplicateSingle = false;
+    let duplicateSingleDate = null;
+    const duplicateDates = new Set();
 
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
@@ -361,10 +362,12 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
         if (res) {
           // Check duplicate by ref
           if (res.ref) {
-            const isDuplicate = transactions.some(t => t.note?.includes(res.ref));
-            if (isDuplicate) {
+            const existingTx = transactions.find(t => t.note?.includes(res.ref));
+            if (existingTx) {
               skipCount++;
-              if (totalFiles === 1) isDuplicateSingle = true;
+              const dupDateStr = formatThaiDateLong(existingTx.date || existingTx.created_at);
+              if (dupDateStr) duplicateDates.add(dupDateStr);
+              if (totalFiles === 1) duplicateSingleDate = dupDateStr || '';
               continue;
             }
           }
@@ -432,11 +435,19 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
     } else if (totalFiles > 1) {
       // Multiple files: show summary
       let msg = `บันทึกสำเร็จ ${successCount} รายการ`;
-      if (skipCount > 0) msg += `, ข้าม ${skipCount} (ซ้ำ)`;
+      if (skipCount > 0) {
+        const dateHint = duplicateDates.size > 0 ? `: ${Array.from(duplicateDates).slice(0, 2).join(', ')}` : '';
+        msg += `, ข้าม ${skipCount} (ซ้ำ${dateHint})`;
+      }
       if (errorCount > 0) msg += `, ผิดพลาด ${errorCount}`;
-      showNotification(msg, successCount > 0 ? 'success' : 'error');
-    } else if (isDuplicateSingle) {
-      showNotification('สลิปนี้บันทึกข้อมูลแล้ว', 'warning');
+      showNotification(msg, successCount > 0 ? 'success' : 'warning');
+    } else if (duplicateSingleDate !== null) {
+      showNotification(
+        duplicateSingleDate
+          ? `สลิปนี้บันทึกไว้แล้วเมื่อวันที่ ${duplicateSingleDate}`
+          : 'สลิปนี้บันทึกข้อมูลแล้ว',
+        'warning'
+      );
     } else {
       showNotification('ไม่สามารถอ่านข้อมูลสลิปได้', 'error');
     }
