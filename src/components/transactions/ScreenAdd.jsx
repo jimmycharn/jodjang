@@ -190,7 +190,7 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
     }
   }, [editTx]);
 
-  const processSave = async (txData) => {
+  const processSave = async (txData, { keepAdding = false } = {}) => {
     // Validate required fields
     if (!txData.amount || isNaN(txData.amount)) {
       showNotification('กรุณาระบุจำนวนเงิน', 'error');
@@ -228,6 +228,14 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
         useAiMode
       });
     }
+    if (keepAdding && !editTx) {
+      showNotification('บันทึกแล้ว — เพิ่มรายการถัดไปได้เลย', 'success');
+      setAmount('');
+      setNote('');
+      setPrefillTx?.(null);
+      return true;
+    }
+
     showNotification('บันทึกรายการเรียบร้อย', 'success');
     setActiveWalletId(newTx.walletId);
     setActiveTab('history');
@@ -631,12 +639,23 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
                   placeholder="บันทึกเพิ่มเติม..."
                 />
               </div>
-              <button
-                type="submit"
-                className="w-full py-5 gold-bg text-black rounded-xl font-black text-lg shadow-2xl shadow-gold-900/30 active:scale-[0.98] transition-all"
-              >
-                บันทึกรายการ
-              </button>
+              <div className="space-y-3">
+                <button
+                  type="submit"
+                  className="w-full py-5 gold-bg text-black rounded-xl font-black text-lg shadow-2xl shadow-gold-900/30 active:scale-[0.98] transition-all"
+                >
+                  บันทึกรายการ
+                </button>
+                {!editTx && (
+                  <button
+                    type="button"
+                    onClick={() => processSave({ amount: parseFloat(amount), type, date, categoryId, walletId, note }, { keepAdding: true })}
+                    className="w-full py-3.5 glass-dark border border-gold-primary/40 gold-text rounded-xl font-black text-sm hover:border-gold-primary active:scale-[0.98] transition-all"
+                  >
+                    บันทึก & เพิ่มต่อ
+                  </button>
+                )}
+              </div>
             </form>
           </div>
         </>

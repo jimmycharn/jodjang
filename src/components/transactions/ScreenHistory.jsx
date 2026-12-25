@@ -4,7 +4,7 @@ import { formatCurrency, toLocalDateString, filterCategoriesForWallet, calculate
 import { Icons } from '../ui/Icons';
 import ConfirmModal from '../ui/ConfirmModal';
 
-const ScreenHistory = ({ activeWalletId, setActiveWalletId, setEditTx, setActiveTab, onSelectModeChange, showNotification }) => {
+const ScreenHistory = ({ activeWalletId, setActiveWalletId, setEditTx, setActiveTab, onSelectModeChange, showNotification, presetFilter, onConsumePreset }) => {
   const { transactions, categories, wallets, deleteTransactions, setTransactions } = useData();
   const defaultStartDate = toLocalDateString(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const defaultEndDate = toLocalDateString(new Date());
@@ -38,6 +38,16 @@ const ScreenHistory = ({ activeWalletId, setActiveWalletId, setEditTx, setActive
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const searchInputRef = useRef(null);
   const longPressTimerRef = useRef(null);
+
+  useEffect(() => {
+    if (!presetFilter) return;
+    if (presetFilter.type) setFilterType(presetFilter.type);
+    if (presetFilter.categoryId) setFilterCatId(presetFilter.categoryId);
+    if (presetFilter.startDate) setStartDate(presetFilter.startDate);
+    if (presetFilter.endDate) setEndDate(presetFilter.endDate);
+    setShowFilters(false);
+    onConsumePreset?.();
+  }, [presetFilter, onConsumePreset]);
 
   useEffect(() => {
     if (showSearch && searchInputRef.current) {

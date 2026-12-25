@@ -31,6 +31,7 @@ function App() {
   const [activeWalletId, setActiveWalletId] = useState('all');
   const [editTx, setEditTx] = useState(null);
   const [prefillTx, setPrefillTx] = useState(null);
+  const [historyPresetFilter, setHistoryPresetFilter] = useState(null);
   const [notification, setNotification] = useState(null);
   const [confirmDialog, setConfirmDialog] = useState({ isOpen: false, title: '', message: '', onConfirm: null });
   const [isGlobalListening, setIsGlobalListening] = useState(false);
@@ -329,7 +330,14 @@ function App() {
     <div className="bg-[#0a0a0a] min-h-screen text-white font-sans selection:bg-gold-primary/30">
       <div className="max-w-md mx-auto relative min-h-screen">
         {activeTab === 'dashboard' && (
-          <ScreenDashboard activeWalletId={activeWalletId} setActiveWalletId={setActiveWalletId} />
+          <ScreenDashboard
+            activeWalletId={activeWalletId}
+            setActiveWalletId={setActiveWalletId}
+            onSelectCategory={(preset) => {
+              setHistoryPresetFilter(preset);
+              setActiveTab('history');
+            }}
+          />
         )}
         {activeTab === 'add' && (
           <ScreenAdd
@@ -351,6 +359,8 @@ function App() {
             setActiveTab={setActiveTab}
             onSelectModeChange={setHistorySelectMode}
             showNotification={showNotification}
+            presetFilter={historyPresetFilter}
+            onConsumePreset={() => setHistoryPresetFilter(null)}
           />
         )}
         {activeTab === 'savings' && (

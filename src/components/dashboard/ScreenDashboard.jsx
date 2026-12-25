@@ -4,7 +4,7 @@ import { formatCurrency, toLocalDateString, isTransferTx, calculateWalletBalance
 import DonutChart from '../ui/DonutChart';
 import TrendChart from '../ui/TrendChart';
 
-const ScreenDashboard = ({ activeWalletId, setActiveWalletId }) => {
+const ScreenDashboard = ({ activeWalletId, setActiveWalletId, onSelectCategory }) => {
   const { transactions, categories, wallets } = useData();
   const [dashboardTab, setDashboardTab] = useState('expense');
   const today = new Date();
@@ -212,9 +212,21 @@ const ScreenDashboard = ({ activeWalletId, setActiveWalletId }) => {
             const targetWidth = budget > 0 ? `${Math.min(budgetPercent, 100)}%` : `${(cat.value / totalDisplay) * 100}%`;
             const overBudgetBaseWidth = `${Math.max(Math.min((budget / cat.value) * 100, 96), 8)}%`;
             return (
-              <div key={cat.id} className="group">
+              <div
+                key={cat.id}
+                onClick={() => onSelectCategory?.({
+                  type: dashboardTab,
+                  categoryId: cat.id,
+                  startDate: selMonth.startDate,
+                  endDate: selMonth.endDate
+                })}
+                className="group cursor-pointer active:scale-[0.99] transition-transform"
+              >
                 <div className="flex justify-between text-xs mb-2 font-bold px-1">
-                  <span className="text-gray-400 group-hover:text-white transition-colors">{cat.name}</span>
+                  <span className="text-gray-400 group-hover:text-white transition-colors flex items-center gap-1">
+                    {cat.name}
+                    <span className="text-[10px] opacity-40 group-hover:opacity-100 transition-opacity">›</span>
+                  </span>
                   <div className="text-right">
                     <span className="text-white">{formatCurrency(cat.value)}</span>
                     {budget > 0 && (
