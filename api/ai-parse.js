@@ -35,7 +35,7 @@ const callGroq = async (text, systemPrompt, apiKey) => {
   const url = 'https://api.groq.com/openai/v1/chat/completions';
 
   const payload = {
-    model: 'llama-3.3-70b-versatile',
+    model: 'openai/gpt-oss-20b',
     messages: [
       { role: 'system', content: systemPrompt },
       { role: 'user', content: text }
@@ -84,11 +84,14 @@ export default async function handler(req, res) {
     return res.status(400).json({ success: false, error: 'ข้อมูลไม่ครบถ้วน' });
   }
 
+  let geminiErrorMsg = null;
+
   if (geminiApiKey) {
     try {
       const data = await callGemini(text, systemPrompt, geminiApiKey);
       return res.status(200).json({ success: true, data });
     } catch (error) {
+      geminiErrorMsg = error.message;
       if (groqApiKey) {
         console.warn('Gemini failed, falling back to Groq:', error.message);
       } else {
@@ -105,7 +108,8 @@ export default async function handler(req, res) {
       const data = await callGroq(text, systemPrompt, groqApiKey);
       return res.status(200).json({ success: true, data });
     } catch (error) {
-      return res.status(502).json({ success: false, error: `Groq Error: ${error.message}` });
+      const detail = geminiErrorMsg ? ` (Gemini: ${geminiErrorMsg})` : '';
+      return res.status(502).json({ success: false, error: `Groq Error: ${error.message}${detail}` });
     }
   }
 
