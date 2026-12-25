@@ -445,14 +445,14 @@ function App() {
           </div>
         )}
 
-        {/* Quick Slip Upload Button (Left) - Sleek Glass Secondary Action */}
+        {/* Quick Slip Upload Button (Left) */}
         {activeTab !== 'add' && !historySelectMode && (
           <>
             <button
               onClick={() => globalSlipInputRef.current?.click()}
               disabled={globalSlipLoading}
               title="เพิ่มรายการจากสลิป"
-              className={`fixed bottom-24 left-5 w-12 h-12 rounded-full flex items-center justify-center shadow-xl z-50 transition-all active:scale-90 ${globalSlipLoading ? 'bg-amber-400 text-black animate-pulse shadow-amber-400/40' : 'glass-dark border border-gold-primary/40 gold-text hover:border-gold-primary'}`}
+              className={`fixed bottom-24 left-5 w-12 h-12 rounded-full flex items-center justify-center shadow-xl z-50 transition-all active:scale-90 ${globalSlipLoading ? 'bg-amber-400 text-black animate-pulse shadow-amber-400/40' : 'gold-bg text-black'}`}
             >
               <Icons.ImageIcon size={20} />
             </button>
@@ -467,12 +467,12 @@ function App() {
           </>
         )}
 
-        {/* Voice Button (Right) - Sleek Glass Secondary Action */}
+        {/* Voice Button (Right) */}
         {activeTab !== 'add' && !historySelectMode && !/Line/i.test(navigator.userAgent) && pkgFeatures.voice && (
           <button
             onClick={handleGlobalVoiceAdd}
             title="เพิ่มรายการด้วยเสียง"
-            className={`fixed bottom-24 right-5 w-12 h-12 rounded-full flex items-center justify-center shadow-xl z-50 transition-all active:scale-90 ${isGlobalListening ? 'bg-red-500 text-white animate-pulse shadow-red-500/40' : 'glass-dark border border-gold-primary/40 gold-text hover:border-gold-primary'}`}
+            className={`fixed bottom-24 right-5 w-12 h-12 rounded-full flex items-center justify-center shadow-xl z-50 transition-all active:scale-90 ${isGlobalListening ? 'bg-red-500 text-white animate-pulse shadow-red-500/40' : 'gold-bg text-black'}`}
           >
             <Icons.Mic size={20} />
           </button>
