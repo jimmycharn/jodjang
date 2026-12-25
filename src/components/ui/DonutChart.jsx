@@ -1,3 +1,4 @@
+import { useState, useEffect } from 'react';
 import { formatCurrency } from '../../lib/utils';
 
 const DonutChart = ({ data, total }) => {
@@ -6,10 +7,54 @@ const DonutChart = ({ data, total }) => {
   const radius = (size - strokeWidth) / 2 - 20;
   const circumference = 2 * Math.PI * radius;
   const center = size / 2;
+  const hasData = data.length > 0 && total > 0;
+  const safeTotal = hasData ? total : 1;
+
+  const [animated, setAnimated] = useState(false);
+  const [displayTotal, setDisplayTotal] = useState(0);
+
+  const dataKey = `${total}_${data.map(d => `${d.id}:${d.value}`).join(',')}`;
+
+  useEffect(() => {
+    setAnimated(false);
+    const timer = setTimeout(() => {
+      setAnimated(true);
+    }, 30);
+
+    // Smooth count-up for the center total
+    const target = hasData ? Number(total) : 0;
+    const duration = 650;
+    const startTime = performance.now();
+    let countRaf;
+
+    const tick = (now) => {
+      const elapsed = now - startTime;
+      const progress = Math.min(elapsed / duration, 1);
+      const eased = 1 - Math.pow(1 - progress, 3); // easeOutCubic
+      setDisplayTotal(Math.round(target * eased));
+      if (progress < 1) {
+        countRaf = requestAnimationFrame(tick);
+      } else {
+        setDisplayTotal(target);
+      }
+    };
+
+    if (target > 0) {
+      countRaf = requestAnimationFrame(tick);
+    } else {
+      setDisplayTotal(0);
+    }
+
+    return () => {
+      clearTimeout(timer);
+      if (countRaf) cancelAnimationFrame(countRaf);
+    };
+  }, [dataKey, hasData, total]);
+
   let currentAngle = -90;
 
-  const labelsData = data.map((item) => {
-    const percentage = (item.value / total) * 100;
+  const labelsData = hasData ? data.map((item) => {
+    const percentage = (item.value / safeTotal) * 100;
     const angle = (percentage / 100) * 360;
     const midAngle = currentAngle + angle / 2;
     currentAngle += angle;
@@ -30,7 +75,7 @@ const DonutChart = ({ data, total }) => {
       labelY: center + Math.sin(rad) * labelRadius,
       textAnchor: midAngle > -90 && midAngle < 90 ? 'start' : 'end'
     };
-  });
+  }) : [];
 
   let currentOffset = 0;
 
@@ -38,53 +83,66 @@ const DonutChart = ({ data, total }) => {
     <div className="relative flex items-center justify-center" style={{ width: size, height: size }}>
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="overflow-visible">
         <g className="transform -rotate-90 origin-center" style={{ transformOrigin: `${center}px ${center}px` }}>
-          <circle 
-            cx={center} 
-            cy={center} 
-            r={radius} 
-            fill="transparent" 
-            stroke="rgba(255,255,255,0.05)" 
-            strokeWidth={strokeWidth} 
+          <circle
+            cx={center}
+            cy={center}
+            r={radius}
+            fill="transparent"
+            stroke="rgba(128,128,128,0.12)"
+            strokeWidth={strokeWidth}
           />
-          {data.map((item, i) => {
-            const percentage = (item.value / total) * 100;
-            const strokeDasharray = `${(percentage / 100) * circumference} ${circumference}`;
-            const strokeDashoffset = -currentOffset;
-            currentOffset += (percentage / 100) * circumference;
+          {hasData && data.map((item, i) => {
+            const percentage = (item.value / safeTotal) * 100;
+            const sliceLength = (percentage / 100) * circumference;
+            const strokeDasharray = animated
+              ? `${sliceLength} ${circumference}`
+              : `0 ${circumference}`;
+            const strokeDashoffset = animated ? -currentOffset : 0;
+            currentOffset += sliceLength;
             return (
-              <circle 
-                key={i} 
-                cx={center} 
-                cy={center} 
-                r={radius} 
-                fill="transparent" 
-                stroke={item.color} 
-                strokeWidth={strokeWidth} 
-                strokeDasharray={strokeDasharray} 
-                strokeDashoffset={strokeDashoffset} 
-                className="transition-all duration-500" 
+              <circle
+                key={`${item.id || i}_${dataKey}`}
+                cx={center}
+                cy={center}
+                r={radius}
+                fill="transparent"
+                stroke={item.color}
+                strokeWidth={strokeWidth}
+                strokeDasharray={strokeDasharray}
+                strokeDashoffset={strokeDashoffset}
+                style={{
+                  transition: 'stroke-dasharray 850ms cubic-bezier(0.22, 1, 0.36, 1), stroke-dashoffset 850ms cubic-bezier(0.22, 1, 0.36, 1)',
+                  transitionDelay: `${Math.min(i * 45, 280)}ms`
+                }}
               />
             );
           })}
         </g>
         {labelsData.filter(l => l.percentage >= 1).map((label, i) => (
-          <g key={i}>
-            <line 
-              x1={label.lineStartX} 
-              y1={label.lineStartY} 
-              x2={label.lineEndX} 
-              y2={label.lineEndY} 
-              stroke={label.color} 
-              strokeWidth="2" 
-              strokeLinecap="round" 
+          <g
+            key={`${label.id || i}_lbl`}
+            style={{
+              opacity: animated ? 1 : 0,
+              transition: 'opacity 450ms ease-out',
+              transitionDelay: `${300 + Math.min(i * 40, 260)}ms`
+            }}
+          >
+            <line
+              x1={label.lineStartX}
+              y1={label.lineStartY}
+              x2={label.lineEndX}
+              y2={label.lineEndY}
+              stroke={label.color}
+              strokeWidth="2"
+              strokeLinecap="round"
             />
-            <text 
-              x={label.labelX} 
-              y={label.labelY} 
-              textAnchor="middle" 
-              dominantBaseline="middle" 
-              fill="var(--text-primary, #fff)" 
-              fontSize="11" 
+            <text
+              x={label.labelX}
+              y={label.labelY}
+              textAnchor="middle"
+              dominantBaseline="middle"
+              fill="var(--text-primary, #fff)"
+              fontSize="11"
               fontWeight="bold"
             >
               {Math.round(label.percentage)}%
@@ -94,7 +152,12 @@ const DonutChart = ({ data, total }) => {
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
         <div className="text-xs font-black text-gray-500 uppercase tracking-tighter">ยอดรวม</div>
-        <div className="text-lg font-black text-white leading-none">{formatCurrency(total).replace('฿', '')}</div>
+        <div className="text-lg font-black text-white leading-none mt-0.5">
+          {formatCurrency(displayTotal).replace('฿', '')}
+        </div>
+        {!hasData && (
+          <div className="text-[10px] font-bold text-gray-500 mt-1">ยังไม่มีรายการ</div>
+        )}
       </div>
     </div>
   );

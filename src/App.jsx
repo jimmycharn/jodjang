@@ -364,42 +364,47 @@ function App() {
 
         {/* Bottom Navigation - Hide when adding/editing transaction or in select mode */}
         {activeTab !== 'add' && !historySelectMode && (
-        <nav className="fixed bottom-6 left-0 right-0 mx-auto w-[calc(100%-2rem)] glass-dark border border-white/10 px-6 py-4 flex justify-between items-center z-50 max-w-md rounded-2xl shadow-2xl">
+        <nav className="fixed bottom-5 left-0 right-0 mx-auto w-[calc(100%-2rem)] glass-dark border border-white/10 px-2 py-2.5 grid grid-cols-5 items-center z-50 max-w-md rounded-2xl shadow-2xl">
           <button
             onClick={() => setActiveTab('dashboard')}
-            className={`p-2 transition-all ${activeTab === 'dashboard' ? 'gold-text scale-125' : 'text-gray-600 hover:text-gray-400'}`}
+            className={`flex flex-col items-center gap-0.5 py-1 transition-all ${activeTab === 'dashboard' ? 'gold-text' : 'text-gray-500 hover:text-gray-300'}`}
           >
-            <Icons.PieChart size={24} />
+            <Icons.PieChart size={20} />
+            <span className="text-[10px] font-bold">สรุป</span>
           </button>
           <button
             onClick={() => setActiveTab('history')}
-            className={`p-2 transition-all ${activeTab === 'history' ? 'gold-text scale-125' : 'text-gray-600 hover:text-gray-400'}`}
+            className={`flex flex-col items-center gap-0.5 py-1 transition-all ${activeTab === 'history' ? 'gold-text' : 'text-gray-500 hover:text-gray-300'}`}
           >
-            <Icons.List size={24} />
-          </button>
-          <button
-            onClick={() => { setEditTx(null); setPrefillTx(null); setActiveTab('add'); }}
-            className="absolute left-1/2 -translate-x-1/2 -top-12 w-16 h-16 gold-bg rounded-xl flex items-center justify-center text-black shadow-2xl shadow-gold-900/40 border-[6px] border-[#0a0a0a] active:scale-90 transition-all nav-add-glow"
-          >
-            <Icons.PlusCircle size={32} />
+            <Icons.List size={20} />
+            <span className="text-[10px] font-bold">ประวัติ</span>
           </button>
           <button
             onClick={() => setActiveTab('savings')}
-            className={`p-2 transition-all ${activeTab === 'savings' ? 'gold-text scale-125' : 'text-gray-600 hover:text-gray-400'}`}
+            className={`flex flex-col items-center gap-0.5 py-1 transition-all ${activeTab === 'savings' ? 'gold-text' : 'text-gray-500 hover:text-gray-300'}`}
           >
-            <Icons.Star size={24} />
+            <Icons.Star size={20} />
+            <span className="text-[10px] font-bold">ออม</span>
           </button>
           <button
             onClick={() => setActiveTab('settings')}
-            className={`p-2 transition-all ${activeTab === 'settings' ? 'gold-text scale-125' : 'text-gray-600 hover:text-gray-400'}`}
+            className={`flex flex-col items-center gap-0.5 py-1 transition-all ${activeTab === 'settings' ? 'gold-text' : 'text-gray-500 hover:text-gray-300'}`}
           >
-            <Icons.Settings size={24} />
+            <Icons.Settings size={20} />
+            <span className="text-[10px] font-bold">ตั้งค่า</span>
           </button>
           <button
             onClick={() => setActiveTab('me')}
-            className={`p-2 transition-all ${activeTab === 'me' ? 'gold-text scale-125' : 'text-gray-600 hover:text-gray-400'}`}
+            className={`flex flex-col items-center gap-0.5 py-1 transition-all ${activeTab === 'me' ? 'gold-text' : 'text-gray-500 hover:text-gray-300'}`}
           >
-            <Icons.User size={24} />
+            <Icons.User size={20} />
+            <span className="text-[10px] font-bold">ฉัน</span>
+          </button>
+          <button
+            onClick={() => { setEditTx(null); setPrefillTx(null); setActiveTab('add'); }}
+            className="absolute left-1/2 -translate-x-1/2 -top-14 w-16 h-16 gold-bg rounded-2xl flex items-center justify-center text-black border-[5px] border-[#0a0a0a] active:scale-90 transition-all nav-add-glow"
+          >
+            <Icons.PlusCircle size={30} />
           </button>
         </nav>
         )}
@@ -430,16 +435,16 @@ function App() {
           </div>
         )}
 
-        {/* Quick Slip Upload Button (Left) - Mirroring Voice Button (Right) */}
+        {/* Quick Slip Upload Button (Left) - Sleek Glass Secondary Action */}
         {activeTab !== 'add' && !historySelectMode && (
           <>
             <button
               onClick={() => globalSlipInputRef.current?.click()}
               disabled={globalSlipLoading}
               title="เพิ่มรายการจากสลิป"
-              className={`fixed bottom-28 left-6 w-14 h-14 rounded-full flex items-center justify-center shadow-2xl z-50 transition-all active:scale-90 ${globalSlipLoading ? 'bg-amber-400 text-black animate-pulse shadow-amber-400/40' : 'gold-bg text-black shadow-gold-900/20'}`}
+              className={`fixed bottom-24 left-5 w-12 h-12 rounded-full flex items-center justify-center shadow-xl z-50 transition-all active:scale-90 ${globalSlipLoading ? 'bg-amber-400 text-black animate-pulse shadow-amber-400/40' : 'glass-dark border border-gold-primary/40 gold-text hover:border-gold-primary'}`}
             >
-              <Icons.ImageIcon size={24} />
+              <Icons.ImageIcon size={20} />
             </button>
             <input
               type="file"
@@ -452,13 +457,14 @@ function App() {
           </>
         )}
 
-        {/* Voice Button (Right) - Hide when adding/editing transaction or in select mode */}
+        {/* Voice Button (Right) - Sleek Glass Secondary Action */}
         {activeTab !== 'add' && !historySelectMode && !/Line/i.test(navigator.userAgent) && pkgFeatures.voice && (
           <button
             onClick={handleGlobalVoiceAdd}
-            className={`fixed bottom-28 right-6 w-14 h-14 rounded-full flex items-center justify-center shadow-2xl z-50 transition-all active:scale-90 ${isGlobalListening ? 'bg-red-500 text-white animate-pulse shadow-red-500/40' : 'gold-bg text-black shadow-gold-900/20'}`}
+            title="เพิ่มรายการด้วยเสียง"
+            className={`fixed bottom-24 right-5 w-12 h-12 rounded-full flex items-center justify-center shadow-xl z-50 transition-all active:scale-90 ${isGlobalListening ? 'bg-red-500 text-white animate-pulse shadow-red-500/40' : 'glass-dark border border-gold-primary/40 gold-text hover:border-gold-primary'}`}
           >
-            <Icons.Mic size={24} />
+            <Icons.Mic size={20} />
           </button>
         )}
 

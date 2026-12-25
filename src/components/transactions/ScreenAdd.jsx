@@ -466,13 +466,13 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
       </div>
 
       {/* Wallet Selector */}
-      <div className="px-8 mb-4 flex justify-center">
-        <div className="flex gap-2 overflow-x-auto hide-scroll p-1">
+      <div className="px-4 mb-4 w-full overflow-x-auto hide-scroll">
+        <div className="flex gap-2 w-max mx-auto p-1">
           {wallets.map(w => (
             <button
               key={w.id}
               onClick={() => handleWalletSelect(w.id)}
-              className={`px-4 py-2 rounded-xl text-xs font-black transition-all border ${walletId === w.id ? 'gold-bg text-black border-gold-primary' : 'bg-white/5 text-gray-500 border-white/5'}`}
+              className={`px-4 py-2 rounded-xl text-xs font-black whitespace-nowrap shrink-0 transition-all border ${walletId === w.id ? 'gold-bg text-black border-gold-primary' : 'bg-white/5 text-gray-500 border-white/5'}`}
             >
               {w.name}
             </button>

@@ -39,7 +39,8 @@ import {
   Edit,
   Image as ImageIcon,
   Upload,
-  Repeat
+  Repeat,
+  SlidersHorizontal
 } from 'lucide-react';
 
 export const Icons = {
@@ -83,7 +84,8 @@ export const Icons = {
   Edit,
   ImageIcon,
   Upload,
-  Repeat
+  Repeat,
+  SlidersHorizontal
 };
 
 export default Icons;

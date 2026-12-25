@@ -1,17 +1,37 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useData } from '../../context/DataContext';
-import { formatCurrency, toLocalDateString, filterCategoriesForWallet } from '../../lib/utils';
+import { formatCurrency, toLocalDateString, filterCategoriesForWallet, calculateWalletBalances } from '../../lib/utils';
 import { Icons } from '../ui/Icons';
 import ConfirmModal from '../ui/ConfirmModal';
 
 const ScreenHistory = ({ activeWalletId, setActiveWalletId, setEditTx, setActiveTab, onSelectModeChange, showNotification }) => {
   const { transactions, categories, wallets, deleteTransactions, setTransactions } = useData();
+  const defaultStartDate = toLocalDateString(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
+  const defaultEndDate = toLocalDateString(new Date());
   const [filterType, setFilterType] = useState('all');
   const [filterCatId, setFilterCatId] = useState('all');
-  const [startDate, setStartDate] = useState(toLocalDateString(new Date(new Date().getFullYear(), new Date().getMonth(), 1)));
-  const [endDate, setEndDate] = useState(toLocalDateString(new Date()));
+  const [startDate, setStartDate] = useState(defaultStartDate);
+  const [endDate, setEndDate] = useState(defaultEndDate);
   const [searchQuery, setSearchQuery] = useState('');
   const [showSearch, setShowSearch] = useState(false);
+  const [showFilters, setShowFilters] = useState(false);
+
+  const walletBalances = useMemo(
+    () => calculateWalletBalances(wallets, transactions),
+    [wallets, transactions]
+  );
+
+  const activeFilterCount =
+    (filterType !== 'all' ? 1 : 0) +
+    (filterCatId !== 'all' ? 1 : 0) +
+    (startDate !== defaultStartDate || endDate !== defaultEndDate ? 1 : 0);
+
+  const resetFilters = () => {
+    setFilterType('all');
+    setFilterCatId('all');
+    setStartDate(defaultStartDate);
+    setEndDate(defaultEndDate);
+  };
   const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState(new Set());
   const [isDeleting, setIsDeleting] = useState(false);
@@ -123,36 +143,55 @@ const ScreenHistory = ({ activeWalletId, setActiveWalletId, setEditTx, setActive
   };
 
   return (
-    <div className="pb-32 pt-6 px-4 min-h-screen bg-[#0a0a0a] flex flex-col max-w-md mx-auto w-full">
-      {/* Wallet Filter */}
-      <div className="flex items-center mb-8 overflow-x-auto gap-3 hide-scroll pb-2">
+    <div className="pb-40 pt-6 px-4 min-h-screen bg-[#0a0a0a] flex flex-col max-w-md mx-auto w-full">
+      {/* Wallet Filter with Balances */}
+      <div className="flex items-center mb-6 overflow-x-auto gap-3 hide-scroll pb-2">
         <button
           onClick={() => setActiveWalletId('all')}
-          className={`px-6 py-3 rounded-2xl font-black text-xs whitespace-nowrap transition-all border ${activeWalletId === 'all' ? 'gold-bg text-black border-gold-primary shadow-lg shadow-gold-900/20' : 'bg-white/5 text-gray-500 border-white/5'}`}
+          className={`px-5 py-2.5 rounded-2xl text-left whitespace-nowrap transition-all border ${activeWalletId === 'all' ? 'gold-bg text-black border-gold-primary shadow-lg shadow-gold-900/20' : 'bg-white/5 text-gray-400 border-white/5'}`}
         >
-          ทั้งหมด
+          <div className="font-black text-xs">ทั้งหมด</div>
+          <div className={`text-[10px] font-bold mt-0.5 ${activeWalletId === 'all' ? 'text-black/75' : 'text-gray-500'}`}>
+            {formatCurrency(walletBalances.total)}
+          </div>
         </button>
         {wallets.map(w => (
           <button
             key={w.id}
             onClick={() => setActiveWalletId(w.id)}
-            className={`px-6 py-3 rounded-2xl font-black text-xs whitespace-nowrap transition-all border ${activeWalletId === w.id ? 'gold-bg text-black border-gold-primary shadow-lg shadow-gold-900/20' : 'bg-white/5 text-gray-500 border-white/5'}`}
+            className={`px-5 py-2.5 rounded-2xl text-left whitespace-nowrap transition-all border ${activeWalletId === w.id ? 'gold-bg text-black border-gold-primary shadow-lg shadow-gold-900/20' : 'bg-white/5 text-gray-400 border-white/5'}`}
           >
-            {w.name}
+            <div className="font-black text-xs">{w.name}</div>
+            <div className={`text-[10px] font-bold mt-0.5 ${activeWalletId === w.id ? 'text-black/75' : 'text-gray-500'}`}>
+              {formatCurrency(walletBalances.byId[w.id] ?? 0)}
+            </div>
           </button>
         ))}
       </div>
 
-      {/* Header & Filters */}
-      <div className="mb-8 space-y-6">
+      {/* Header & Collapsible Filters */}
+      <div className="mb-6 space-y-4">
         <div className="flex justify-between items-end">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
             <h2 className="text-3xl font-black text-white tracking-tight">ประวัติ</h2>
             <button
               onClick={() => setShowSearch(!showSearch)}
+              title="ค้นหา"
               className={`p-2 rounded-xl transition-all ${showSearch ? 'gold-bg text-black' : 'bg-white/5 text-gray-500 hover:text-white'}`}
             >
-              <Icons.Search size={20} />
+              <Icons.Search size={18} />
+            </button>
+            <button
+              onClick={() => setShowFilters(!showFilters)}
+              title="ตัวกรอง"
+              className={`relative p-2 rounded-xl transition-all ${showFilters || activeFilterCount > 0 ? 'gold-bg text-black' : 'bg-white/5 text-gray-500 hover:text-white'}`}
+            >
+              <Icons.SlidersHorizontal size={18} />
+              {activeFilterCount > 0 && (
+                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-red-500 text-white text-[9px] font-black flex items-center justify-center">
+                  {activeFilterCount}
+                </span>
+              )}
             </button>
           </div>
           <div className="text-right">
@@ -187,50 +226,77 @@ const ScreenHistory = ({ activeWalletId, setActiveWalletId, setEditTx, setActive
           </div>
         )}
 
-        <div className="grid grid-cols-2 gap-3">
-          <input
-            type="date"
-            value={startDate}
-            onChange={e => setStartDate(e.target.value)}
-            className="bg-white/5 border border-white/10 p-3 rounded-2xl text-xs font-bold text-gray-300 outline-none focus:border-gold-primary/30 transition-all"
-          />
-          <input
-            type="date"
-            value={endDate}
-            onChange={e => setEndDate(e.target.value)}
-            className="bg-white/5 border border-white/10 p-3 rounded-2xl text-xs font-bold text-gray-300 outline-none focus:border-gold-primary/30 transition-all"
-          />
-        </div>
-
-        <div className="flex gap-2 overflow-x-auto hide-scroll pb-2">
-          {['all', 'expense', 'income'].map(m => (
-            <button
-              key={m}
-              onClick={() => handleTypeChange(m)}
-              className={`px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-widest transition-all border ${filterType === m ? 'gold-bg text-black border-gold-primary shadow-lg shadow-gold-900/20' : 'bg-white/5 text-gray-500 border-white/5'}`}
-            >
-              {m === 'all' ? 'ทั้งหมด' : (m === 'expense' ? 'จ่าย' : 'รับ')}
+        {/* Active filter summary when collapsed */}
+        {!showFilters && activeFilterCount > 0 && (
+          <div className="flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-bold">
+            <span className="text-gray-400 truncate">
+              กรองอยู่: {filterType !== 'all' ? (filterType === 'expense' ? 'รายจ่าย' : 'รายรับ') : 'ทั้งหมด'}
+              {filterCatId !== 'all' ? ` • ${categories.find(c => c.id === filterCatId)?.name || ''}` : ''}
+              {(startDate !== defaultStartDate || endDate !== defaultEndDate) ? ` • ${startDate} ถึง ${endDate}` : ''}
+            </span>
+            <button onClick={resetFilters} className="gold-text font-black shrink-0">
+              ล้าง
             </button>
-          ))}
-        </div>
+          </div>
+        )}
 
-        <div className="flex gap-2 overflow-x-auto hide-scroll pb-2">
-          <button
-            onClick={() => setFilterCatId('all')}
-            className={`px-4 py-2 rounded-xl text-xs font-black transition-all border whitespace-nowrap ${filterCatId === 'all' ? 'gold-bg text-black border-gold-primary shadow-lg shadow-gold-900/20' : 'bg-white/5 text-gray-500 border-white/5'}`}
-          >
-            ทุกหมวดหมู่
-          </button>
-          {filteredCategories.map(c => (
-            <button
-              key={c.id}
-              onClick={() => setFilterCatId(c.id)}
-              className={`px-4 py-2 rounded-xl text-xs font-black transition-all border whitespace-nowrap ${filterCatId === c.id ? 'gold-bg text-black border-gold-primary shadow-lg shadow-gold-900/20' : 'bg-white/5 text-gray-500 border-white/5'}`}
-            >
-              {c.name}
-            </button>
-          ))}
-        </div>
+        {showFilters && (
+          <div className="glass-dark rounded-2xl p-4 border border-white/10 space-y-4 animate-fade-in">
+            <div className="flex justify-between items-center">
+              <span className="text-[11px] font-black text-gray-400 uppercase tracking-widest">ตัวกรองรายการ</span>
+              {activeFilterCount > 0 && (
+                <button onClick={resetFilters} className="text-xs font-black gold-text">
+                  รีเซ็ตทั้งหมด
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <input
+                type="date"
+                value={startDate}
+                onChange={e => setStartDate(e.target.value)}
+                className="bg-white/5 border border-white/10 p-3 rounded-xl text-xs font-bold text-gray-300 outline-none focus:border-gold-primary/30 transition-all"
+              />
+              <input
+                type="date"
+                value={endDate}
+                onChange={e => setEndDate(e.target.value)}
+                className="bg-white/5 border border-white/10 p-3 rounded-xl text-xs font-bold text-gray-300 outline-none focus:border-gold-primary/30 transition-all"
+              />
+            </div>
+
+            <div className="flex gap-2 overflow-x-auto hide-scroll">
+              {['all', 'expense', 'income'].map(m => (
+                <button
+                  key={m}
+                  onClick={() => handleTypeChange(m)}
+                  className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all border ${filterType === m ? 'gold-bg text-black border-gold-primary' : 'bg-white/5 text-gray-500 border-white/5'}`}
+                >
+                  {m === 'all' ? 'ทั้งหมด' : (m === 'expense' ? 'จ่าย' : 'รับ')}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex gap-2 overflow-x-auto hide-scroll">
+              <button
+                onClick={() => setFilterCatId('all')}
+                className={`px-3.5 py-2 rounded-xl text-xs font-black transition-all border whitespace-nowrap ${filterCatId === 'all' ? 'gold-bg text-black border-gold-primary' : 'bg-white/5 text-gray-500 border-white/5'}`}
+              >
+                ทุกหมวดหมู่
+              </button>
+              {filteredCategories.map(c => (
+                <button
+                  key={c.id}
+                  onClick={() => setFilterCatId(c.id)}
+                  className={`px-3.5 py-2 rounded-xl text-xs font-black transition-all border whitespace-nowrap ${filterCatId === c.id ? 'gold-bg text-black border-gold-primary' : 'bg-white/5 text-gray-500 border-white/5'}`}
+                >
+                  {c.name}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Transaction List */}

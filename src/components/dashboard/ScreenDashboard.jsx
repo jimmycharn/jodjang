@@ -26,6 +26,8 @@ const ScreenDashboard = ({ activeWalletId, setActiveWalletId }) => {
   const [selMonth, setSelMonth] = useState(monthOptions[0]);
   const [showCumulative, setShowCumulative] = useState(false); // Toggle for monthly vs cumulative savings
 
+  const animKey = `${activeWalletId}_${selMonth.value}_${dashboardTab}`;
+
   const walletBalances = useMemo(
     () => calculateWalletBalances(wallets, transactions),
     [wallets, transactions]
@@ -103,7 +105,7 @@ const ScreenDashboard = ({ activeWalletId, setActiveWalletId }) => {
   }).sort((a, b) => b.value - a.value);
 
   return (
-    <div className="pb-32 pt-6 px-4 min-h-screen bg-[#0a0a0a] flex flex-col max-w-md mx-auto w-full">
+    <div className="pb-40 pt-6 px-4 min-h-screen bg-[#0a0a0a] flex flex-col max-w-md mx-auto w-full">
       {/* Wallet Filter */}
       <div className="flex items-center mb-8 overflow-x-auto gap-3 hide-scroll pb-2">
         <button
@@ -198,14 +200,17 @@ const ScreenDashboard = ({ activeWalletId, setActiveWalletId }) => {
       {/* Chart & Categories */}
       <div className="glass-dark rounded-2xl p-8 shadow-2xl flex-1 flex flex-col items-center border border-white/10">
         <div className="mb-10">
-          <DonutChart data={chartData} total={totalDisplay || 1} />
+          <DonutChart key={animKey} data={chartData} total={totalDisplay} />
         </div>
-        <div className="space-y-6 w-full">
-          {chartData.map(cat => {
+        <div key={animKey} className="space-y-6 w-full">
+          {chartData.map((cat, idx) => {
             const category = categories.find(c => c.id === cat.id);
             const budget = category?.budget || 0;
             const budgetPercent = budget > 0 ? (cat.value / budget) * 100 : 0;
             const isOverBudget = budget > 0 && cat.value > budget;
+            const delayMs = `${Math.min(idx * 55, 420)}ms`;
+            const targetWidth = budget > 0 ? `${Math.min(budgetPercent, 100)}%` : `${(cat.value / totalDisplay) * 100}%`;
+            const overBudgetBaseWidth = `${Math.max(Math.min((budget / cat.value) * 100, 96), 8)}%`;
             return (
               <div key={cat.id} className="group">
                 <div className="flex justify-between text-xs mb-2 font-bold px-1">
@@ -222,21 +227,26 @@ const ScreenDashboard = ({ activeWalletId, setActiveWalletId }) => {
                 <div className="h-1.5 w-full bg-white/5 rounded-full overflow-hidden relative">
                   {isOverBudget ? (
                     <>
-                      <div className="h-full w-full bg-red-500 rounded-full transition-all duration-1000"></div>
                       <div
-                        className="h-full rounded-l-full absolute top-0 left-0 transition-all duration-1000"
+                        className="h-full w-full bg-red-500 rounded-full animate-bar-grow"
+                        style={{ animationDelay: delayMs }}
+                      ></div>
+                      <div
+                        className="h-full rounded-l-full absolute top-0 left-0 animate-bar-grow"
                         style={{
-                          width: `${Math.max(Math.min((budget / cat.value) * 100, 96), 8)}%`,
-                          backgroundColor: cat.color
+                          width: overBudgetBaseWidth,
+                          backgroundColor: cat.color,
+                          animationDelay: delayMs
                         }}
                       ></div>
                     </>
                   ) : (
                     <div
-                      className="h-full rounded-full transition-all duration-1000"
+                      className="h-full rounded-full animate-bar-grow"
                       style={{
-                        width: budget > 0 ? `${Math.min(budgetPercent, 100)}%` : `${(cat.value / totalDisplay) * 100}%`,
-                        backgroundColor: cat.color
+                        width: targetWidth,
+                        backgroundColor: cat.color,
+                        animationDelay: delayMs
                       }}
                     ></div>
                   )}
