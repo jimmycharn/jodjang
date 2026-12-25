@@ -161,9 +161,12 @@ function App() {
         c.name.toLowerCase() === d.categoryName.toLowerCase() || d.categoryName.includes(c.name)
       ) || scopedCats.find(c => c.name === 'อื่นๆ') || scopedCats[0];
       
+      const parsedAmount = Number(d.amount);
+      const hasValidAmount = Number.isFinite(parsedAmount) && parsedAmount > 0;
+
       const newTx = {
         id: generateId(),
-        amount: d.amount,
+        amount: hasValidAmount ? parsedAmount : '',
         type: d.type,
         date: d.date,
         note: d.note,
@@ -171,18 +174,27 @@ function App() {
         walletId: targetWalletId
       };
 
+      if (!hasValidAmount) {
+        showNotification('ไม่พบจำนวนเงิน กรุณาระบุราคาแล้วกดบันทึก', 'warning');
+        setEditTx(null);
+        setPrefillTx(newTx);
+        setActiveTab('add');
+        return;
+      }
+
       if (newTx.categoryId && newTx.walletId) {
         const saveRes = await saveTransaction(newTx, false);
         if (saveRes?.success) {
           setTransactions(prev => [newTx, ...prev]);
-          showNotification(`บันทึกแล้ว: ${d.note} ${d.amount}฿`, 'success');
+          showNotification(`บันทึกแล้ว: ${d.note} ${parsedAmount}฿`, 'success');
           setActiveTab('history');
         } else {
           showNotification('บันทึกไม่สำเร็จ: ' + (saveRes?.error || 'เกิดข้อผิดพลาด'), 'error');
         }
       } else {
-        showNotification('ข้อมูลไม่ครบถ้วน กรุณาบันทึกเอง', 'error');
-        setEditTx(newTx);
+        showNotification('ข้อมูลไม่ครบถ้วน กรุณาตรวจสอบแล้วกดบันทึก', 'warning');
+        setEditTx(null);
+        setPrefillTx(newTx);
         setActiveTab('add');
       }
     } else {

@@ -288,8 +288,11 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
         c.name.toLowerCase() === d.categoryName.toLowerCase() || d.categoryName.includes(c.name)
       ) || scopedCats.find(c => c.name === 'อื่นๆ') || scopedCats[0];
       
+      const parsedAmount = Number(d.amount);
+      const hasValidAmount = Number.isFinite(parsedAmount) && parsedAmount > 0;
+
       const txData = {
-        amount: d.amount,
+        amount: hasValidAmount ? parsedAmount : 0,
         type: d.type,
         date: d.date,
         note: d.note,
@@ -297,17 +300,23 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
         walletId: walletId
       };
       
-      setAmount(String(d.amount));
+      setAmount(hasValidAmount ? String(parsedAmount) : '');
       setType(d.type);
       setNote(d.note);
       setDate(d.date);
       if (cat) setCategoryId(cat.id);
+
+      if (!hasValidAmount) {
+        setUseAiMode(false);
+        showNotification('ไม่พบจำนวนเงิน กรุณาระบุราคาแล้วกดบันทึก', 'warning');
+        return;
+      }
       
       if (txData.categoryId && txData.walletId) {
-        showNotification('AI บันทึกข้อมูลเรียบร้อย');
         processSave(txData);
       } else {
-        showNotification('AI วิเคราะห์เสร็จแล้ว กรุณาตรวจสอบหมวดหมู่');
+        setUseAiMode(false);
+        showNotification('AI วิเคราะห์เสร็จแล้ว กรุณาตรวจสอบหมวดหมู่', 'warning');
       }
     } else {
       showNotification(res.error, 'error');
