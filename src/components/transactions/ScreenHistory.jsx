@@ -1,8 +1,10 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useData } from '../../context/DataContext';
-import { formatCurrency, toLocalDateString, filterCategoriesForWallet, calculateWalletBalances } from '../../lib/utils';
+import { formatCurrency, toLocalDateString, formatThaiDate, filterCategoriesForWallet, calculateWalletBalances } from '../../lib/utils';
 import { Icons } from '../ui/Icons';
 import ConfirmModal from '../ui/ConfirmModal';
+import ThaiDateInput from '../ui/ThaiDateInput';
+import { useBackHandler } from '../../hooks/useBackHandler';
 
 const ScreenHistory = ({ activeWalletId, setActiveWalletId, setEditTx, setActiveTab, onSelectModeChange, showNotification, presetFilter, onConsumePreset }) => {
   const { transactions, categories, wallets, deleteTransactions, setTransactions } = useData();
@@ -63,6 +65,9 @@ const ScreenHistory = ({ activeWalletId, setActiveWalletId, setEditTx, setActive
     setSelectMode(false);
     setSelectedIds(new Set());
   };
+
+  useBackHandler(selectMode, exitSelectMode);
+  useBackHandler(showFilters, () => setShowFilters(false));
 
   const handleLongPressStart = useCallback((txId) => {
     longPressTimerRef.current = setTimeout(() => {
@@ -242,7 +247,7 @@ const ScreenHistory = ({ activeWalletId, setActiveWalletId, setEditTx, setActive
             <span className="text-gray-400 truncate">
               กรองอยู่: {filterType !== 'all' ? (filterType === 'expense' ? 'รายจ่าย' : 'รายรับ') : 'ทั้งหมด'}
               {filterCatId !== 'all' ? ` • ${categories.find(c => c.id === filterCatId)?.name || ''}` : ''}
-              {(startDate !== defaultStartDate || endDate !== defaultEndDate) ? ` • ${startDate} ถึง ${endDate}` : ''}
+              {(startDate !== defaultStartDate || endDate !== defaultEndDate) ? ` • ${formatThaiDate(startDate)} ถึง ${formatThaiDate(endDate)}` : ''}
             </span>
             <button onClick={resetFilters} className="gold-text font-black shrink-0">
               ล้าง
@@ -262,17 +267,15 @@ const ScreenHistory = ({ activeWalletId, setActiveWalletId, setEditTx, setActive
             </div>
 
             <div className="grid grid-cols-2 gap-3">
-              <input
-                type="date"
+              <ThaiDateInput
                 value={startDate}
-                onChange={e => setStartDate(e.target.value)}
-                className="bg-white/5 border border-white/10 p-3 rounded-xl text-xs font-bold text-gray-300 outline-none focus:border-gold-primary/30 transition-all"
+                onChange={setStartDate}
+                className="bg-white/5 border border-white/10 p-3 rounded-xl text-xs font-bold text-gray-300 focus-within:border-gold-primary/30 transition-all"
               />
-              <input
-                type="date"
+              <ThaiDateInput
                 value={endDate}
-                onChange={e => setEndDate(e.target.value)}
-                className="bg-white/5 border border-white/10 p-3 rounded-xl text-xs font-bold text-gray-300 outline-none focus:border-gold-primary/30 transition-all"
+                onChange={setEndDate}
+                className="bg-white/5 border border-white/10 p-3 rounded-xl text-xs font-bold text-gray-300 focus-within:border-gold-primary/30 transition-all"
               />
             </div>
 

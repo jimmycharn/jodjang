@@ -3,6 +3,7 @@ import { useData } from '../../context/DataContext';
 import { useAuth } from '../../context/AuthContext';
 import { usePackage } from '../../context/PackageContext';
 import { Icons } from '../ui/Icons';
+import ThaiDateInput from '../ui/ThaiDateInput';
 import { toLocalDateString, generateId, filterCategoriesForWallet } from '../../lib/utils';
 import { processWithGemini } from '../../services/geminiService';
 import { readSlipWithAI } from '../../lib/slipReader';
@@ -595,11 +596,10 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
               />
             </div>
             <div className="flex gap-3 mt-8">
-              <input
-                type="date"
+              <ThaiDateInput
                 value={date}
-                onChange={e => setDate(e.target.value)}
-                className="bg-white/5 border border-white/10 px-6 py-3 rounded-2xl text-sm font-bold text-gray-300 outline-none focus:border-gold-primary/30 transition-all min-w-[180px]"
+                onChange={setDate}
+                className="bg-white/5 border border-white/10 px-5 py-3 rounded-2xl text-sm font-bold text-gray-300 focus-within:border-gold-primary/30 transition-all min-w-[180px]"
               />
             </div>
           </div>

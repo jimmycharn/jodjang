@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useData } from '../../context/DataContext';
 import { generateId } from '../../lib/utils';
 import { Icons } from '../ui/Icons';
+import { useBackHandler } from '../../hooks/useBackHandler';
 
 const WalletManager = ({ onClose, requestConfirm }) => {
   const { wallets, setWallets, updateWallets, deleteWallet } = useData();
@@ -11,6 +12,8 @@ const WalletManager = ({ onClose, requestConfirm }) => {
   const [tempColor, setTempColor] = useState('#D4AF37');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [draggedItem, setDraggedItem] = useState(null);
+
+  useBackHandler(isModalOpen, () => setIsModalOpen(false));
 
   const openEditor = (w) => {
     setEditing(w);

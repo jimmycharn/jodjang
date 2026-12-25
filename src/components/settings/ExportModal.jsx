@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useData } from '../../context/DataContext';
 import { toLocalDateString } from '../../lib/utils';
 import { Icons } from '../ui/Icons';
+import ThaiDateInput from '../ui/ThaiDateInput';
 
 const ExportModal = ({ isOpen, onClose }) => {
   const { transactions, categories, wallets } = useData();
@@ -68,20 +69,18 @@ const ExportModal = ({ isOpen, onClose }) => {
         <div className="space-y-4">
           <div>
             <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-2 block">ตั้งแต่วันที่</label>
-            <input
-              type="date"
+            <ThaiDateInput
               value={startDate}
-              onChange={e => setStartDate(e.target.value)}
-              className="w-full p-4 bg-white/5 border border-white/10 rounded-2xl outline-none font-bold text-white focus:border-gold-primary/30 transition-all"
+              onChange={setStartDate}
+              className="w-full p-4 bg-white/5 border border-white/10 rounded-2xl font-bold text-white focus-within:border-gold-primary/30 transition-all"
             />
           </div>
           <div>
             <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-2 block">ถึงวันที่</label>
-            <input
-              type="date"
+            <ThaiDateInput
               value={endDate}
-              onChange={e => setEndDate(e.target.value)}
-              className="w-full p-4 bg-white/5 border border-white/10 rounded-2xl outline-none font-bold text-white focus:border-gold-primary/30 transition-all"
+              onChange={setEndDate}
+              className="w-full p-4 bg-white/5 border border-white/10 rounded-2xl font-bold text-white focus-within:border-gold-primary/30 transition-all"
             />
           </div>
           <div className="pt-2">

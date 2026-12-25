@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useData } from '../../context/DataContext';
 import { Icons } from '../ui/Icons';
 import { formatCurrency, generateId, filterCategoriesForWallet } from '../../lib/utils';
+import { useBackHandler } from '../../hooks/useBackHandler';
 
 const RecurringManager = ({ onClose, showNotification, requestConfirm }) => {
   const {
@@ -23,6 +24,8 @@ const RecurringManager = ({ onClose, showNotification, requestConfirm }) => {
   const [categoryId, setCategoryId] = useState('');
   const [walletId, setWalletId] = useState('');
   const [saving, setSaving] = useState(false);
+
+  useBackHandler(isModalOpen, () => setIsModalOpen(false));
 
   const openEditor = (item) => {
     setEditing(item);

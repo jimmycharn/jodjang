@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useData } from '../../context/DataContext';
 import { generateId } from '../../lib/utils';
 import { Icons } from '../ui/Icons';
+import { useBackHandler } from '../../hooks/useBackHandler';
 
 const CategoryManager = ({ onClose, requestConfirm, showNotification }) => {
   const { categories, setCategories, wallets, updateCategories, deleteCategory } = useData();
@@ -13,6 +14,8 @@ const CategoryManager = ({ onClose, requestConfirm, showNotification }) => {
   const [tempBudget, setTempBudget] = useState('');
   const [tempWalletId, setTempWalletId] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
+
+  useBackHandler(isModalOpen, () => setIsModalOpen(false));
 
   const openEditor = (cat) => {
     setEditing(cat);

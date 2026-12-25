@@ -2,8 +2,10 @@ import { useState, useEffect, useMemo } from 'react';
 import { supabase, fetchAllRows } from '../../lib/supabase';
 import { useAuth } from '../../context/AuthContext';
 import { Icons } from '../ui/Icons';
-import { formatCurrency, toLocalDateString, generateId } from '../../lib/utils';
+import ConfirmModal from '../ui/ConfirmModal';
+import { formatCurrency, toLocalDateString, formatThaiDate, generateId } from '../../lib/utils';
 import { isPromptPayId } from '../../lib/promptpay';
+import { useBackHandler } from '../../hooks/useBackHandler';
 
 const THAI_BANKS = [
   'PromptPay',
@@ -18,7 +20,7 @@ const THAI_BANKS = [
   'อื่นๆ'
 ];
 
-const ScreenAdmin = ({ onBack }) => {
+const ScreenAdmin = ({ onBack, showNotification }) => {
   const { user } = useAuth();
   const [users, setUsers] = useState([]);
   const [allTransactions, setAllTransactions] = useState([]);
@@ -37,7 +39,30 @@ const ScreenAdmin = ({ onBack }) => {
   const [bankForm, setBankForm] = useState({ bank_name: 'PromptPay', account_name: '', account_no: '', account_type: 'promptpay', is_active: true });
   const [bankSaving, setBankSaving] = useState(false);
   const [userActionLoading, setUserActionLoading] = useState(false);
+  const [confirmState, setConfirmState] = useState({
+    isOpen: false,
+    title: '',
+    message: '',
+    type: 'danger',
+    confirmText: 'ยืนยัน',
+    onConfirm: null
+  });
   const [assigningUser, setAssigningUser] = useState(null);
+
+  const openConfirm = ({ title, message, type = 'danger', confirmText = 'ยืนยัน', onConfirm }) => {
+    setConfirmState({ isOpen: true, title, message, type, confirmText, onConfirm });
+  };
+
+  const closeConfirm = () => {
+    setConfirmState(prev => ({ ...prev, isOpen: false, onConfirm: null }));
+  };
+
+  // Android/Browser Back button support for Admin sub-views & modals
+  useBackHandler(Boolean(selectedUser), () => setSelectedUser(null));
+  useBackHandler(Boolean(editingPkg), () => setEditingPkg(null));
+  useBackHandler(Boolean(editingBank), () => setEditingBank(null));
+  useBackHandler(Boolean(assigningUser), () => setAssigningUser(null));
+  useBackHandler(confirmState.isOpen, closeConfirm);
   const [assignPkgId, setAssignPkgId] = useState('');
   const [assignDays, setAssignDays] = useState('');
 
@@ -92,14 +117,7 @@ const ScreenAdmin = ({ onBack }) => {
     }
   };
 
-  const handleAdminUserAction = async (action, targetUser, extra = {}) => {
-    if (action === 'delete') {
-      const ok = confirm(
-        `ยืนยันลบผู้ใช้ "${targetUser.name || targetUser.email || targetUser.username}" ถาวร?\nข้อมูลรายการ กระเป๋า หมวดหมู่ และบัญชีทั้งหมดของผู้ใช้นี้จะถูกลบและไม่สามารถกู้คืนได้`
-      );
-      if (!ok) return;
-    }
-
+  const executeAdminUserAction = async (action, targetUser, extra = {}) => {
     setUserActionLoading(true);
     try {
       const { data: { session } } = await supabase.auth.getSession();
@@ -113,18 +131,48 @@ const ScreenAdmin = ({ onBack }) => {
       });
       const result = await resp.json().catch(() => ({}));
       if (!resp.ok || !result.success) {
-        alert(result.error || 'ดำเนินการไม่สำเร็จ');
+        showNotification?.(result.error || 'ดำเนินการไม่สำเร็จ', 'error');
       } else {
         if (action === 'delete') {
           setSelectedUser(null);
+          showNotification?.('ลบผู้ใช้เรียบร้อยแล้ว', 'success');
+        } else if (action === 'toggle-block') {
+          showNotification?.(extra.blocked ? 'บล็อกผู้ใช้เรียบร้อยแล้ว' : 'ปลดบล็อกผู้ใช้เรียบร้อยแล้ว', 'success');
         }
         await fetchAdminData();
       }
     } catch (err) {
-      alert('เกิดข้อผิดพลาด: ' + err.message);
+      showNotification?.('เกิดข้อผิดพลาด: ' + err.message, 'error');
     } finally {
       setUserActionLoading(false);
     }
+  };
+
+  const handleAdminUserAction = (action, targetUser, extra = {}) => {
+    const label = targetUser.name || targetUser.email || targetUser.username;
+    if (action === 'delete') {
+      openConfirm({
+        title: 'ลบผู้ใช้ถาวร?',
+        message: `ยืนยันลบผู้ใช้ "${label}"?\nข้อมูลรายการ กระเป๋า หมวดหมู่ และบัญชีทั้งหมดจะถูกลบและไม่สามารถกู้คืนได้`,
+        type: 'danger',
+        confirmText: 'ลบถาวร',
+        onConfirm: () => executeAdminUserAction(action, targetUser, extra)
+      });
+      return;
+    }
+    if (action === 'toggle-block') {
+      openConfirm({
+        title: extra.blocked ? 'บล็อกผู้ใช้นี้?' : 'ปลดบล็อกผู้ใช้นี้?',
+        message: extra.blocked
+          ? `ระงับการใช้งานของ "${label}" ชั่วคราว (ข้อมูลเดิมยังคงอยู่และสามารถปลดบล็อกได้ภายหลัง)`
+          : `เปิดให้ "${label}" กลับมาใช้งานแอปได้ตามปกติ`,
+        type: extra.blocked ? 'warning' : 'gold',
+        confirmText: extra.blocked ? 'บล็อกผู้ใช้' : 'ปลดบล็อก',
+        onConfirm: () => executeAdminUserAction(action, targetUser, extra)
+      });
+      return;
+    }
+    executeAdminUserAction(action, targetUser, extra);
   };
 
   const today = new Date();
@@ -537,7 +585,7 @@ const ScreenAdmin = ({ onBack }) => {
                     <div className={`w-2 h-2 rounded-full ${tx.type === 'expense' ? 'bg-red-400' : 'bg-green-400'}`}></div>
                     <div className="flex-1 min-w-0">
                       <div className="text-sm text-white font-bold truncate">{tx.note || tx.categoryName}</div>
-                      <div className="text-[10px] text-gray-500">{tx.date} • {tx.walletName}</div>
+                      <div className="text-[10px] text-gray-500">{formatThaiDate(tx.date)} • {tx.walletName}</div>
                     </div>
                     <div className={`text-sm font-black ${tx.type === 'expense' ? 'text-red-400' : 'text-green-400'}`}>
                       {tx.type === 'expense' ? '-' : '+'}{formatCurrency(tx.amount)}
@@ -800,10 +848,18 @@ const ScreenAdmin = ({ onBack }) => {
                       <span>แก้ไข</span>
                     </button>
                     <button
-                      onClick={async () => {
-                        if (!confirm(`ยืนยันลบบัญชี ${acc.bank_name} (${acc.account_no})?`)) return;
-                        await supabase.from('admin_bank_accounts').delete().eq('id', acc.id);
-                        fetchAdminData();
+                      onClick={() => {
+                        openConfirm({
+                          title: 'ลบบัญชีรับเงิน?',
+                          message: `ยืนยันลบบัญชี ${acc.bank_name}\n${acc.account_no} (${acc.account_name})?`,
+                          type: 'danger',
+                          confirmText: 'ลบบัญชี',
+                          onConfirm: async () => {
+                            await supabase.from('admin_bank_accounts').delete().eq('id', acc.id);
+                            showNotification?.('ลบบัญชีรับเงินเรียบร้อยแล้ว', 'success');
+                            fetchAdminData();
+                          }
+                        });
                       }}
                       className="p-2 rounded-xl bg-red-500/10 text-red-500 hover:bg-red-500/20 transition-all active:scale-95"
                       title="ลบบัญชี"
@@ -1102,6 +1158,19 @@ const ScreenAdmin = ({ onBack }) => {
           </div>
         </div>
       )}
+      <ConfirmModal
+        isOpen={confirmState.isOpen}
+        title={confirmState.title}
+        message={confirmState.message}
+        type={confirmState.type}
+        confirmText={confirmState.confirmText}
+        onConfirm={async () => {
+          const fn = confirmState.onConfirm;
+          closeConfirm();
+          if (fn) await fn();
+        }}
+        onCancel={closeConfirm}
+      />
     </div>
   );
 };

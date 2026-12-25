@@ -3,11 +3,14 @@ import { useAuth } from '../../context/AuthContext';
 import { usePackage } from '../../context/PackageContext';
 import { Icons } from '../ui/Icons';
 import ScreenPackages from '../packages/ScreenPackages';
+import { useBackHandler } from '../../hooks/useBackHandler';
 
 const ScreenMe = ({ onOpenAdmin, showNotification }) => {
   const { user, logout, isAdmin } = useAuth();
   const { currentPackage, subscription, isPremium } = usePackage();
   const [showPackages, setShowPackages] = useState(false);
+
+  useBackHandler(showPackages, () => setShowPackages(false));
 
   const expiresAt = subscription?.expires_at ? new Date(subscription.expires_at) : null;
   const daysLeft = expiresAt ? Math.max(0, Math.ceil((expiresAt - new Date()) / (1000 * 60 * 60 * 24))) : null;

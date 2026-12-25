@@ -15,6 +15,7 @@ import ScreenAdmin from './components/admin/ScreenAdmin';
 import { processWithGemini } from './services/geminiService';
 import { readSlipWithAI } from './lib/slipReader';
 import { generateId, toLocalDateString, filterCategoriesForWallet } from './lib/utils';
+import { useBackHandler } from './hooks/useBackHandler';
 
 function App() {
   const { user, loading: authLoading, isAdmin, logout } = useAuth();
@@ -53,6 +54,23 @@ function App() {
   const requestConfirm = (title, message, onConfirm) => {
     setConfirmDialog({ isOpen: true, title, message, onConfirm });
   };
+
+  // Android/Browser Back button layer handlers (LIFO order)
+  useBackHandler(activeTab !== 'dashboard', () => {
+    if (activeTab === 'add') {
+      setEditTx(null);
+      setPrefillTx(null);
+      setActiveTab('history');
+    } else {
+      setActiveTab('dashboard');
+    }
+  });
+
+  useBackHandler(showAdmin, () => setShowAdmin(false));
+
+  useBackHandler(confirmDialog.isOpen, () => {
+    setConfirmDialog(prev => ({ ...prev, isOpen: false }));
+  });
 
   const handleGlobalVoiceAdd = async () => {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -342,8 +360,32 @@ function App() {
     return (
       <div className="bg-[#0a0a0a] min-h-screen text-white font-sans selection:bg-gold-primary/30">
         <div className="max-w-md mx-auto relative min-h-screen">
-          <ScreenAdmin onBack={() => setShowAdmin(false)} />
+          <ScreenAdmin onBack={() => setShowAdmin(false)} showNotification={showNotification} />
         </div>
+        {notification && (
+          <div
+            className={`fixed top-10 left-1/2 -translate-x-1/2 px-8 py-4 rounded-2xl shadow-2xl z-[250] glass-dark border text-white font-black text-sm animate-slide-down ${
+              notification.type === 'error'
+                ? 'border-red-500/50'
+                : notification.type === 'warning'
+                ? 'border-amber-400/50'
+                : 'border-gold-primary/30'
+            }`}
+          >
+            <div className="flex items-center gap-3">
+              <div
+                className={`w-2 h-2 rounded-full animate-pulse ${
+                  notification.type === 'error'
+                    ? 'bg-red-500'
+                    : notification.type === 'warning'
+                    ? 'bg-amber-400'
+                    : 'gold-bg'
+                }`}
+              ></div>
+              {notification.msg}
+            </div>
+          </div>
+        )}
       </div>
     );
   }
@@ -392,7 +434,7 @@ function App() {
           <ScreenSettings showNotification={showNotification} requestConfirm={requestConfirm} />
         )}
         {activeTab === 'me' && <ScreenMe onOpenAdmin={() => setShowAdmin(true)} showNotification={showNotification} />}
-        {activeTab === 'admin' && isAdmin && <ScreenAdmin onBack={() => setActiveTab('dashboard')} />}
+        {activeTab === 'admin' && isAdmin && <ScreenAdmin onBack={() => setActiveTab('dashboard')} showNotification={showNotification} />}
 
         {/* Bottom Navigation - Hide when adding/editing transaction or in select mode */}
         {activeTab !== 'add' && !historySelectMode && (

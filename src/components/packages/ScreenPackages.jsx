@@ -5,6 +5,7 @@ import { supabase } from '../../lib/supabase';
 import { Icons } from '../ui/Icons';
 import { formatCurrency } from '../../lib/utils';
 import { generatePromptPayPayload, isPromptPayId } from '../../lib/promptpay';
+import { useBackHandler } from '../../hooks/useBackHandler';
 
 const ScreenPackages = ({ onClose, showNotification }) => {
   const { userVisiblePackages, currentPackage, subscription, subscribe, fetchSubscription } = usePackage();
@@ -23,6 +24,14 @@ const ScreenPackages = ({ onClose, showNotification }) => {
   const [slipPreview, setSlipPreview] = useState(null);
   const [verifiedInfo, setVerifiedInfo] = useState(null);
   const slipInputRef = useRef(null);
+
+  // Android/Browser Back button step-by-step navigation inside Package Checkout
+  useBackHandler(step === 'payment', () => {
+    setStep('list');
+    setSelectedPkg(null);
+  });
+  useBackHandler(step === 'slip', () => setStep('payment'));
+  useBackHandler(step === 'success' || step === 'pending', () => onClose());
 
   useEffect(() => {
     const loadAdminBanks = async () => {

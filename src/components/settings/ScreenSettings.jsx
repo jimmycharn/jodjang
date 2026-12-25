@@ -7,6 +7,7 @@ import WalletManager from './WalletManager';
 import TransferModal from './TransferModal';
 import ExportModal from './ExportModal';
 import RecurringManager from './RecurringManager';
+import { useBackHandler } from '../../hooks/useBackHandler';
 
 const ScreenSettings = ({ showNotification, requestConfirm }) => {
   const { theme, toggleTheme } = useTheme();
@@ -16,6 +17,12 @@ const ScreenSettings = ({ showNotification, requestConfirm }) => {
   const [showTransferModal, setShowTransferModal] = useState(false);
   const [showExportModal, setShowExportModal] = useState(false);
   const [showRecurringManager, setShowRecurringManager] = useState(false);
+
+  useBackHandler(showCategoryManager, () => setShowCategoryManager(false));
+  useBackHandler(showWalletManager, () => setShowWalletManager(false));
+  useBackHandler(showTransferModal, () => setShowTransferModal(false));
+  useBackHandler(showExportModal, () => setShowExportModal(false));
+  useBackHandler(showRecurringManager, () => setShowRecurringManager(false));
 
   return (
     <div className="p-8 pt-12 pb-40 bg-[#0a0a0a] min-h-screen max-w-md mx-auto w-full">
