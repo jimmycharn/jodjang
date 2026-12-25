@@ -10,7 +10,7 @@ import RecurringManager from './RecurringManager';
 import { useBackHandler } from '../../hooks/useBackHandler';
 
 const ScreenSettings = ({ showNotification, requestConfirm }) => {
-  const { theme, toggleTheme } = useTheme();
+  const { theme, toggleTheme, fontScale, setFontScale } = useTheme();
   const { features: pkgFeatures } = usePackage();
   const [showCategoryManager, setShowCategoryManager] = useState(false);
   const [showWalletManager, setShowWalletManager] = useState(false);
@@ -45,6 +45,48 @@ const ScreenSettings = ({ showNotification, requestConfirm }) => {
           </div>
           <div className={`w-12 h-6 rounded-full p-1 transition-colors ${theme === 'dark' ? 'bg-gray-700' : 'bg-blue-500'}`}>
             <div className={`w-4 h-4 rounded-full bg-white shadow-sm transition-transform ${theme === 'dark' ? 'translate-x-0' : 'translate-x-6'}`}></div>
+          </div>
+        </div>
+
+        {/* Font Size Selector */}
+        <div className="p-6 glass-dark rounded-xl border border-white/5 space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-4">
+              <div className="w-12 h-12 rounded-2xl bg-gold-primary/10 text-gold-primary flex items-center justify-center font-black text-lg">
+                ก
+              </div>
+              <div>
+                <div className="font-black text-sm text-white">ขนาดตัวอักษร</div>
+                <div className="text-xs text-gray-500 font-bold">ปรับขนาดข้อความให้เหมาะกับหน้าจอ</div>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-4 gap-2 bg-white/5 p-1.5 rounded-xl border border-white/10">
+            {[
+              { id: 'sm', label: 'เล็ก' },
+              { id: 'md', label: 'ปกติ' },
+              { id: 'lg', label: 'ใหญ่' },
+              { id: 'xl', label: 'ใหญ่มาก' }
+            ].map(opt => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setFontScale(opt.id)}
+                className={`py-2.5 rounded-lg font-black text-xs transition-all ${
+                  fontScale === opt.id
+                    ? 'gold-bg text-black shadow-md'
+                    : 'text-gray-400 hover:text-white'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="px-3.5 py-2.5 rounded-xl bg-white/5 border border-white/5 flex items-center justify-between">
+            <span className="text-xs text-gray-400 font-bold">ตัวอย่าง: ค่าอาหารกลางวัน</span>
+            <span className="text-sm font-black gold-text">฿1,250</span>
           </div>
         </div>
 

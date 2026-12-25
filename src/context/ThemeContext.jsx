@@ -2,13 +2,26 @@ import { createContext, useContext, useState, useEffect } from 'react';
 
 const ThemeContext = createContext();
 
+const FONT_SIZE_MAP = {
+  sm: '14px',
+  md: '16px',
+  lg: '18px',
+  xl: '20px'
+};
+
 export const ThemeProvider = ({ children }) => {
   const [theme, setTheme] = useState(() => localStorage.getItem('money_tracker_theme') || 'dark');
+  const [fontScale, setFontScale] = useState(() => localStorage.getItem('money_tracker_font_scale') || 'md');
 
   useEffect(() => {
     localStorage.setItem('money_tracker_theme', theme);
     document.documentElement.setAttribute('data-theme', theme);
   }, [theme]);
+
+  useEffect(() => {
+    localStorage.setItem('money_tracker_font_scale', fontScale);
+    document.documentElement.style.fontSize = FONT_SIZE_MAP[fontScale] || '16px';
+  }, [fontScale]);
 
   const toggleTheme = () => {
     setTheme(prev => prev === 'dark' ? 'light' : 'dark');
@@ -55,7 +68,7 @@ export const ThemeProvider = ({ children }) => {
   `;
 
   return (
-    <ThemeContext.Provider value={{ theme, toggleTheme }}>
+    <ThemeContext.Provider value={{ theme, toggleTheme, fontScale, setFontScale }}>
       <style>{themeStyles}</style>
       {children}
     </ThemeContext.Provider>
