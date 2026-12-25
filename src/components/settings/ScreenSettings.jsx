@@ -142,7 +142,7 @@ const ScreenSettings = ({ showNotification, requestConfirm }) => {
         </div>
       </div>
 
-      {showCategoryManager && <CategoryManager onClose={() => setShowCategoryManager(false)} requestConfirm={requestConfirm} />}
+      {showCategoryManager && <CategoryManager onClose={() => setShowCategoryManager(false)} requestConfirm={requestConfirm} showNotification={showNotification} />}
       {showWalletManager && <WalletManager onClose={() => setShowWalletManager(false)} requestConfirm={requestConfirm} />}
       {showTransferModal && <TransferModal onClose={() => setShowTransferModal(false)} showNotification={showNotification} />}
       {showExportModal && <ExportModal isOpen={showExportModal} onClose={() => setShowExportModal(false)} />}

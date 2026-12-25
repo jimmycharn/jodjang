@@ -60,6 +60,7 @@ export const AuthProvider = ({ children }) => {
         username: email,
         email,
         name,
+        password_hash: '[supabase-auth]',
         role: 'user'
       })
       .select(USER_PROFILE_COLUMNS)
@@ -70,6 +71,10 @@ export const AuthProvider = ({ children }) => {
       loadedUserIdRef.current = created.id;
       setUser(created);
       return created;
+    }
+
+    if (insertError) {
+      console.error('Create user profile error:', insertError.message);
     }
 
     // Fallback to authUser metadata if profile fetch failed

@@ -3,7 +3,7 @@ import { useData } from '../../context/DataContext';
 import { generateId } from '../../lib/utils';
 import { Icons } from '../ui/Icons';
 
-const CategoryManager = ({ onClose, requestConfirm }) => {
+const CategoryManager = ({ onClose, requestConfirm, showNotification }) => {
   const { categories, setCategories, wallets, updateCategories, deleteCategory } = useData();
   const [tab, setTab] = useState('expense');
   const [selectedWalletFilter, setSelectedWalletFilter] = useState('all'); // 'all' | 'shared' | wallet.id
@@ -53,8 +53,13 @@ const CategoryManager = ({ onClose, requestConfirm }) => {
         walletId: normalizedWalletId
       });
     }
+    const res = await updateCategories(newCats);
+    if (!res?.success) {
+      showNotification?.('บันทึกหมวดหมู่ไม่สำเร็จ: ' + (res?.error || 'เกิดข้อผิดพลาด'), 'error');
+      return;
+    }
     setCategories(newCats);
-    await updateCategories(newCats);
+    showNotification?.('บันทึกหมวดหมู่เรียบร้อย', 'success');
     setIsModalOpen(false);
   };
 
