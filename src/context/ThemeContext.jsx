@@ -46,7 +46,7 @@ export const ThemeProvider = ({ children }) => {
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 6px 18px -4px rgba(245, 208, 97, 0.45);
     }
     .text-gray-500, .text-gray-600, .text-gray-400 { color: var(--text-secondary) !important; }
-    .text-white { color: var(--text-primary) !important; }
+    .text-white, .text-gray-300 { color: var(--text-primary) !important; }
     .bg-\\[\\#1a1a1a\\] { background-color: var(--bg-secondary) !important; }
     .border-\\[\\#0a0a0a\\] { border-color: var(--bg-primary) !important; }
     .bg-\\[\\#0a0a0a\\] { background-color: var(--bg-primary) !important; }

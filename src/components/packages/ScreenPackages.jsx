@@ -532,8 +532,8 @@ const ScreenPackages = ({ onClose, showNotification }) => {
                 {featureList.map(feat => {
                   const enabled = feat.key === 'max_wallets' ? (features.max_wallets > 1) : !!features[feat.key];
                   return (
-                    <div key={feat.key} className={`flex items-center gap-3 text-xs font-bold ${enabled ? 'text-gray-300' : 'text-gray-600 line-through'}`}>
-                      <span className={enabled ? 'text-green-400' : 'text-gray-600'}>
+                    <div key={feat.key} className={`flex items-center gap-3 text-xs font-bold ${enabled ? 'text-white' : 'text-gray-500 opacity-60 line-through'}`}>
+                      <span className={enabled ? 'text-green-500' : 'text-gray-500'}>
                         {enabled ? <Icons.Check size={14} /> : <Icons.X size={14} />}
                       </span>
                       <span>{feat.label}</span>
