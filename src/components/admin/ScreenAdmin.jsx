@@ -88,11 +88,24 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
     setOpenRouterLoading(true);
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      const resp = await fetch('/api/openrouter-usage', {
-        headers: { Authorization: `Bearer ${session?.access_token || ''}` }
-      });
-      const json = await resp.json().catch(() => ({}));
-      if (resp.ok) setOpenRouterUsage(json);
+      const [orResp, aiLogsRes, aiSetRes] = await Promise.all([
+        fetch('/api/openrouter-usage', {
+          headers: { Authorization: `Bearer ${session?.access_token || ''}` }
+        }),
+        fetchAllRows(() =>
+          supabase
+            .from('ai_logs')
+            .select('*')
+            .order('created_at', { ascending: false })
+            .order('id', { ascending: false })
+        ),
+        supabase.from('app_settings').select('value').eq('key', 'ai_provider').maybeSingle()
+      ]);
+
+      const json = await orResp.json().catch(() => ({}));
+      if (orResp.ok) setOpenRouterUsage(json);
+      if (aiLogsRes.data && !aiLogsRes.error) setAiLogs(aiLogsRes.data);
+      if (aiSetRes.data?.value && !aiSetRes.error) setAiProvider(aiSetRes.data.value);
     } catch {
       // ignore
     } finally {
@@ -1298,93 +1311,6 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
               </div>
             )}
           </div>
-
-          {/* Performance Summary Stats */}
-          {(() => {
-            const grouped = aiLogs.reduce((acc, row) => {
-              const key = row.provider || 'unknown';
-              if (!acc[key]) acc[key] = { count: 0, ok: 0, totalMs: 0, confSum: 0, confCount: 0 };
-              acc[key].count++;
-              if (row.success) acc[key].ok++;
-              acc[key].totalMs += Number(row.latency_ms) || 0;
-              if (row.confidence != null) {
-                acc[key].confSum += Number(row.confidence);
-                acc[key].confCount++;
-              }
-              return acc;
-            }, {});
-            const entries = Object.entries(grouped);
-
-            return (
-              <div className="glass-dark p-5 rounded-2xl border border-white/10 space-y-3">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-black text-white">สถิติประสิทธิภาพจริง ({aiLogs.length} ครั้งล่าสุด)</h3>
-                  {aiLogs.length > 0 && (
-                    <button
-                      onClick={() => openConfirm({
-                        title: 'ล้างประวัติ AI Logs?',
-                        message: 'ยืนยันลบข้อมูลสถิติ AI ทั้งหมดเพื่อเริ่มเก็บใหม่?',
-                        type: 'warning',
-                        confirmText: 'ล้างประวัติ',
-                        onConfirm: async () => {
-                          await supabase.from('ai_logs').delete().neq('id', '');
-                          setAiLogs([]);
-                          showNotification?.('ล้างประวัติ AI Logs แล้ว', 'success');
-                        }
-                      })}
-                      className="text-[11px] font-black text-red-400"
-                    >
-                      ล้าง log
-                    </button>
-                  )}
-                </div>
-
-                {entries.length === 0 ? (
-                  <div className="text-center py-6 text-xs text-gray-500 font-bold">
-                    ยังไม่มีประวัติการเรียกใช้งาน AI (จะบันทึกอัตโนมัติเมื่อมีการวิเคราะห์ข้อความ)
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-2 gap-2.5">
-                    {entries.map(([prov, st]) => (
-                      <div key={prov} className="p-3.5 rounded-xl bg-white/5 border border-white/10 space-y-1">
-                        <div className="text-xs font-black gold-text uppercase">{prov}</div>
-                        <div className="text-[11px] font-bold text-white">
-                          สำเร็จ {Math.round((st.ok / st.count) * 100)}% ({st.ok}/{st.count})
-                        </div>
-                        <div className="text-[10px] font-bold text-gray-400">
-                          เฉลี่ย {Math.round(st.totalMs / st.count)} ms
-                          {st.confCount > 0 && ` • มั่นใจ ${Math.round((st.confSum / st.confCount) * 100)}%`}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {aiLogs.length > 0 && (
-                  <div className="space-y-2 pt-2 border-t border-white/5 max-h-72 overflow-y-auto">
-                    {aiLogs.slice(0, 15).map(log => (
-                      <div key={log.id} className="p-3 rounded-xl bg-white/[0.02] border border-white/5 flex items-start justify-between gap-2">
-                        <div className="min-w-0 flex-1">
-                          <div className="text-xs font-bold text-white truncate">{log.input_text}</div>
-                          <div className="text-[10px] text-gray-500 font-bold mt-0.5 truncate">
-                            {log.provider} • {log.latency_ms}ms
-                            {log.result?.categoryName ? ` • ${log.result.categoryName}` : ''}
-                            {log.confidence != null ? ` (${Math.round(log.confidence * 100)}%)` : ''}
-                          </div>
-                          {!log.success && log.error_message && (
-                            <div className="text-[10px] text-red-400 font-bold truncate mt-0.5">{log.error_message}</div>
-                          )}
-                        </div>
-                        <span className={`px-2 py-0.5 rounded-md text-[9px] font-black shrink-0 ${log.success ? 'bg-green-500/15 text-green-500' : 'bg-red-500/15 text-red-500'}`}>
-                          {log.success ? 'OK' : 'ERR'}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            );
-          })()}
         </div>
       )}
 
