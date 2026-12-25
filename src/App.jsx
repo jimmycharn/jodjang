@@ -17,7 +17,7 @@ import { readSlipWithAI } from './lib/slipReader';
 import { generateId, toLocalDateString, filterCategoriesForWallet } from './lib/utils';
 
 function App() {
-  const { user, loading: authLoading, isAdmin } = useAuth();
+  const { user, loading: authLoading, isAdmin, logout } = useAuth();
   const { categories, wallets, transactions, setTransactions, saveTransaction, loading: dataLoading } = useData();
   const { features: pkgFeatures, isPremium } = usePackage();
   
@@ -314,6 +314,28 @@ function App() {
 
   if (!user) {
     return <ScreenAuth />;
+  }
+
+  if (user.is_blocked) {
+    return (
+      <div className="min-h-screen bg-[#0a0a0a] text-white flex items-center justify-center p-6">
+        <div className="max-w-sm w-full glass-dark border border-red-500/30 rounded-2xl p-8 text-center shadow-2xl">
+          <div className="w-16 h-16 mx-auto mb-5 rounded-full bg-red-500/15 border border-red-500/30 flex items-center justify-center text-red-500">
+            <Icons.Ban size={32} />
+          </div>
+          <h1 className="text-xl font-black mb-2">บัญชีถูกระงับการใช้งาน</h1>
+          <p className="text-xs text-gray-400 font-bold mb-6 leading-relaxed">
+            บัญชีของคุณถูกระงับการใช้งานชั่วคราว กรุณาติดต่อผู้ดูแลระบบเพื่อสอบถามรายละเอียดเพิ่มเติม
+          </p>
+          <button
+            onClick={logout}
+            className="w-full py-3.5 rounded-xl bg-red-500/20 border border-red-500/30 text-red-400 font-black text-sm active:scale-95 transition-all"
+          >
+            ออกจากระบบ
+          </button>
+        </div>
+      </div>
+    );
   }
 
   if (showAdmin && isAdmin) {

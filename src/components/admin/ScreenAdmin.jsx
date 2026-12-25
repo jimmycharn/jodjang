@@ -36,6 +36,7 @@ const ScreenAdmin = ({ onBack }) => {
   const [editingBank, setEditingBank] = useState(null);
   const [bankForm, setBankForm] = useState({ bank_name: 'PromptPay', account_name: '', account_no: '', account_type: 'promptpay', is_active: true });
   const [bankSaving, setBankSaving] = useState(false);
+  const [userActionLoading, setUserActionLoading] = useState(false);
   const [assigningUser, setAssigningUser] = useState(null);
   const [assignPkgId, setAssignPkgId] = useState('');
   const [assignDays, setAssignDays] = useState('');
@@ -51,7 +52,7 @@ const ScreenAdmin = ({ onBack }) => {
         fetchAllRows(() =>
           supabase
             .from('users')
-            .select('id, username, name, email, role, created_at')
+            .select('*')
             .order('created_at', { ascending: false })
             .order('id', { ascending: false })
         ),
@@ -76,7 +77,7 @@ const ScreenAdmin = ({ onBack }) => {
         supabase.from('payment_requests').select('*, packages(name, duration_days)').order('created_at', { ascending: false }).limit(100)
       ]);
 
-      if (usersRes.data) setUsers(usersRes.data);
+      if (usersRes.data) setUsers(usersRes.data.map(({ password_hash, ...u }) => u));
       if (txRes.data) setAllTransactions(txRes.data);
       if (catRes.data) setAllCategories(catRes.data);
       if (walRes.data) setAllWallets(walRes.data);
@@ -88,6 +89,41 @@ const ScreenAdmin = ({ onBack }) => {
       console.error('Admin fetch error:', error);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleAdminUserAction = async (action, targetUser, extra = {}) => {
+    if (action === 'delete') {
+      const ok = confirm(
+        `ยืนยันลบผู้ใช้ "${targetUser.name || targetUser.email || targetUser.username}" ถาวร?\nข้อมูลรายการ กระเป๋า หมวดหมู่ และบัญชีทั้งหมดของผู้ใช้นี้จะถูกลบและไม่สามารถกู้คืนได้`
+      );
+      if (!ok) return;
+    }
+
+    setUserActionLoading(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const resp = await fetch('/api/admin-users', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session?.access_token || ''}`
+        },
+        body: JSON.stringify({ action, targetUserId: targetUser.id, ...extra })
+      });
+      const result = await resp.json().catch(() => ({}));
+      if (!resp.ok || !result.success) {
+        alert(result.error || 'ดำเนินการไม่สำเร็จ');
+      } else {
+        if (action === 'delete') {
+          setSelectedUser(null);
+        }
+        await fetchAdminData();
+      }
+    } catch (err) {
+      alert('เกิดข้อผิดพลาด: ' + err.message);
+    } finally {
+      setUserActionLoading(false);
     }
   };
 
@@ -310,52 +346,58 @@ const ScreenAdmin = ({ onBack }) => {
       {/* Users List */}
       {activeView === 'users' && !selectedUser && (
         <div className="space-y-3">
-          {userStats.map(u => (
-            <button
-              key={u.id}
-              onClick={() => setSelectedUser(u.id)}
-              className="w-full glass-dark p-5 rounded-xl border border-white/10 text-left hover:border-gold-primary/30 transition-all active:scale-[0.98]"
-            >
-              <div className="flex items-center gap-4">
-                <div className="w-12 h-12 rounded-2xl bg-white/5 flex items-center justify-center">
-                  {u.role === 'admin' ? (
-                    <Icons.Shield size={20} className="text-gold-primary" />
-                  ) : (
-                    <Icons.User size={20} className="text-gray-400" />
-                  )}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-black text-white truncate">{u.name || u.username}</span>
-                    {u.role === 'admin' && (
-                      <span className="px-2 py-0.5 rounded-lg gold-bg text-black text-[10px] font-black">ADMIN</span>
+          {userStats.map(u => {
+            const activeSub = allSubscriptions.find(s => s.user_id === u.id && s.status === 'active');
+            const pkgName = activeSub?.packages?.name || 'ฟรี';
+            return (
+              <button
+                key={u.id}
+                onClick={() => setSelectedUser(u.id)}
+                className="w-full glass-dark p-4 rounded-2xl border border-white/10 text-left hover:border-gold-primary/30 transition-all active:scale-[0.99]"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 shrink-0 rounded-xl bg-white/5 flex items-center justify-center">
+                    {u.role === 'admin' ? (
+                      <Icons.Shield size={18} className="text-gold-primary" />
+                    ) : (
+                      <Icons.User size={18} className="text-gray-400" />
                     )}
                   </div>
-                  <div className="text-xs text-gray-500 font-bold">@{u.username}</div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="text-sm font-black text-white truncate max-w-[160px]">{u.name || u.username}</span>
+                      {u.role === 'admin' && (
+                        <span className="px-1.5 py-0.5 rounded-md gold-bg text-black text-[9px] font-black shrink-0">ADMIN</span>
+                      )}
+                      {u.is_blocked && (
+                        <span className="px-1.5 py-0.5 rounded-md bg-red-500/20 text-red-500 text-[9px] font-black shrink-0">ถูกบล็อก</span>
+                      )}
+                      <span className="px-1.5 py-0.5 rounded-md bg-white/5 text-gray-400 text-[9px] font-bold shrink-0">
+                        {pkgName}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-gray-500 font-bold truncate mt-0.5">{u.email || u.username}</div>
+                  </div>
+                  <Icons.ChevronRight size={16} className="text-gray-500 shrink-0" />
                 </div>
-                <div className="text-right">
-                  <div className="text-xs font-black text-white">{u.monthTx} รายการ</div>
-                  <div className="text-[10px] text-gray-500 font-bold">เดือนนี้</div>
-                </div>
-                <Icons.ChevronRight size={16} className="text-gray-600" />
-              </div>
 
-              <div className="grid grid-cols-3 gap-3 mt-4 pt-4 border-t border-white/5">
-                <div>
-                  <div className="text-[10px] text-gray-500 font-bold">รายจ่าย</div>
-                  <div className="text-xs font-black text-red-400 dark:text-red-400 text-red-600">{formatCurrency(u.expense)}</div>
+                <div className="grid grid-cols-3 gap-2 mt-3.5 pt-3 border-t border-white/5">
+                  <div className="min-w-0">
+                    <div className="text-[10px] text-gray-500 font-bold">รายจ่าย</div>
+                    <div className="text-xs font-black text-red-500 truncate mt-0.5">{formatCurrency(u.expense)}</div>
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-[10px] text-gray-500 font-bold">รายรับ</div>
+                    <div className="text-xs font-black text-green-500 truncate mt-0.5">{formatCurrency(u.income)}</div>
+                  </div>
+                  <div className="text-right min-w-0">
+                    <div className="text-[10px] text-gray-500 font-bold">เดือนนี้</div>
+                    <div className="text-xs font-black text-white truncate mt-0.5">{u.monthTx} รายการ</div>
+                  </div>
                 </div>
-                <div>
-                  <div className="text-[10px] text-gray-500 font-bold">รายรับ</div>
-                  <div className="text-xs font-black text-green-400 dark:text-green-400 text-green-600">{formatCurrency(u.income)}</div>
-                </div>
-                <div>
-                  <div className="text-[10px] text-gray-500 font-bold">กระเป๋า</div>
-                  <div className="text-xs font-black text-gray-300">{u.walletCount}</div>
-                </div>
-              </div>
-            </button>
-          ))}
+              </button>
+            );
+          })}
         </div>
       )}
 
@@ -364,19 +406,48 @@ const ScreenAdmin = ({ onBack }) => {
         <div className="space-y-6">
           {/* Back & User Info */}
           <div className="flex items-center gap-3 mb-2">
-            <button onClick={() => setSelectedUser(null)} className="p-2 text-gray-400 hover:text-white transition-colors">
+            <button onClick={() => setSelectedUser(null)} className="p-2 text-gray-400 hover:text-white transition-colors shrink-0">
               <Icons.ArrowLeft size={20} />
             </button>
-            <div className="flex-1">
+            <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2">
-                <span className="text-lg font-black text-white">{selectedUserData.name || selectedUserData.username}</span>
+                <span className="text-lg font-black text-white truncate">{selectedUserData.name || selectedUserData.username}</span>
                 {selectedUserData.role === 'admin' && (
-                  <span className="px-2 py-0.5 rounded-lg gold-bg text-black text-[10px] font-black">ADMIN</span>
+                  <span className="px-2 py-0.5 rounded-lg gold-bg text-black text-[10px] font-black shrink-0">ADMIN</span>
+                )}
+                {selectedUserData.is_blocked && (
+                  <span className="px-2 py-0.5 rounded-lg bg-red-500/20 text-red-500 text-[10px] font-black shrink-0">ถูกบล็อก</span>
                 )}
               </div>
-              <div className="text-xs text-gray-500 font-bold">@{selectedUserData.username} • {selectedUserData.email || 'ไม่มีอีเมล'}</div>
+              <div className="text-xs text-gray-500 font-bold truncate">{selectedUserData.email || selectedUserData.username}</div>
             </div>
           </div>
+
+          {/* Block / Delete Account Controls (hidden for self and other admins) */}
+          {selectedUserData.id !== user?.id && selectedUserData.role !== 'admin' && (
+            <div className="glass-dark p-4 rounded-2xl border border-white/10 flex gap-2.5">
+              <button
+                disabled={userActionLoading}
+                onClick={() => handleAdminUserAction('toggle-block', selectedUserData, { blocked: !selectedUserData.is_blocked })}
+                className={`flex-1 py-2.5 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-all active:scale-95 disabled:opacity-50 ${
+                  selectedUserData.is_blocked
+                    ? 'bg-green-500/15 text-green-500 border border-green-500/30'
+                    : 'bg-amber-500/15 text-amber-500 border border-amber-500/30'
+                }`}
+              >
+                <Icons.Ban size={14} />
+                <span>{selectedUserData.is_blocked ? 'ปลดบล็อกผู้ใช้' : 'บล็อกผู้ใช้'}</span>
+              </button>
+              <button
+                disabled={userActionLoading}
+                onClick={() => handleAdminUserAction('delete', selectedUserData)}
+                className="flex-1 py-2.5 px-3 rounded-xl bg-red-500/15 text-red-500 border border-red-500/30 text-xs font-black flex items-center justify-center gap-1.5 transition-all active:scale-95 disabled:opacity-50"
+              >
+                <Icons.Trash2 size={14} />
+                <span>ลบผู้ใช้ถาวร</span>
+              </button>
+            </div>
+          )}
 
           {/* Current Package & Assign */}
           {(() => {
@@ -676,28 +747,42 @@ const ScreenAdmin = ({ onBack }) => {
             </div>
           ) : (
             bankAccounts.map(acc => (
-              <div key={acc.id} className={`glass-dark p-5 rounded-2xl border transition-all ${acc.is_active ? 'border-white/10' : 'border-white/5 opacity-50'}`}>
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 mb-1">
-                      <span className={`px-2 py-0.5 rounded-lg text-[10px] font-black ${acc.account_type === 'promptpay' ? 'gold-bg text-black' : 'bg-blue-500/20 text-blue-400'}`}>
-                        {acc.account_type === 'promptpay' ? 'PromptPay QR' : 'โอนธนาคาร'}
-                      </span>
-                      <span className="text-xs font-black text-white">{acc.bank_name}</span>
-                    </div>
-                    <div className="text-sm font-black text-gold-primary tracking-wide">{acc.account_no}</div>
-                    <div className="text-xs text-gray-400 font-bold mt-0.5">{acc.account_name}</div>
+              <div key={acc.id} className={`glass-dark p-5 rounded-2xl border transition-all ${acc.is_active ? 'border-white/10' : 'border-white/5 opacity-60'}`}>
+                {/* Top Row: Channel Badge & Status */}
+                <div className="flex items-center justify-between gap-2 mb-3">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className={`px-2.5 py-0.5 rounded-lg text-[10px] font-black shrink-0 ${acc.account_type === 'promptpay' ? 'gold-bg text-black' : 'bg-blue-500/20 text-blue-500'}`}>
+                      {acc.account_type === 'promptpay' ? 'PromptPay QR' : 'โอนธนาคาร'}
+                    </span>
+                    <span className="text-xs font-black text-white truncate">{acc.bank_name}</span>
                   </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      onClick={async () => {
-                        await supabase.from('admin_bank_accounts').update({ is_active: !acc.is_active }).eq('id', acc.id);
-                        fetchAdminData();
-                      }}
-                      className={`px-2.5 py-1 rounded-lg text-[10px] font-black ${acc.is_active ? 'bg-green-500/20 text-green-400' : 'bg-white/5 text-gray-500'}`}
-                    >
-                      {acc.is_active ? 'เปิดใช้' : 'ปิดไว้'}
-                    </button>
+                  <span className={`px-2 py-0.5 rounded-lg text-[10px] font-black shrink-0 ${acc.is_active ? 'bg-green-500/15 text-green-500' : 'bg-white/5 text-gray-500'}`}>
+                    {acc.is_active ? 'เปิดใช้งาน' : 'ปิดไว้'}
+                  </span>
+                </div>
+
+                {/* Middle: Account Number & Account Name (full width, no overlap) */}
+                <div className="space-y-1">
+                  <div className="text-lg font-black gold-text tracking-wider break-all leading-snug">
+                    {acc.account_no}
+                  </div>
+                  <div className="text-xs text-gray-400 font-bold truncate">
+                    {acc.account_name}
+                  </div>
+                </div>
+
+                {/* Bottom Action Bar */}
+                <div className="flex items-center justify-between gap-2 mt-4 pt-3 border-t border-white/5">
+                  <button
+                    onClick={async () => {
+                      await supabase.from('admin_bank_accounts').update({ is_active: !acc.is_active }).eq('id', acc.id);
+                      fetchAdminData();
+                    }}
+                    className={`px-3 py-1.5 rounded-xl text-[11px] font-black transition-all active:scale-95 ${acc.is_active ? 'bg-white/5 text-gray-400 hover:text-white' : 'bg-green-500/15 text-green-500'}`}
+                  >
+                    {acc.is_active ? 'ปิดการใช้งาน' : 'เปิดใช้งาน'}
+                  </button>
+                  <div className="flex items-center gap-1.5">
                     <button
                       onClick={() => {
                         setEditingBank(acc.id);
@@ -709,9 +794,10 @@ const ScreenAdmin = ({ onBack }) => {
                           is_active: acc.is_active !== false
                         });
                       }}
-                      className="p-2 text-gray-400 hover:text-white"
+                      className="px-3 py-1.5 rounded-xl bg-white/5 text-xs font-bold text-gray-400 hover:text-white flex items-center gap-1 transition-all active:scale-95"
                     >
-                      <Icons.Edit size={16} />
+                      <Icons.Edit size={13} />
+                      <span>แก้ไข</span>
                     </button>
                     <button
                       onClick={async () => {
@@ -719,9 +805,10 @@ const ScreenAdmin = ({ onBack }) => {
                         await supabase.from('admin_bank_accounts').delete().eq('id', acc.id);
                         fetchAdminData();
                       }}
-                      className="p-2 text-gray-500 hover:text-red-400"
+                      className="p-2 rounded-xl bg-red-500/10 text-red-500 hover:bg-red-500/20 transition-all active:scale-95"
+                      title="ลบบัญชี"
                     >
-                      <Icons.Trash2 size={16} />
+                      <Icons.Trash2 size={14} />
                     </button>
                   </div>
                 </div>

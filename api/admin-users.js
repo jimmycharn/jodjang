@@ -1,0 +1,104 @@
+import { createClient } from '@supabase/supabase-js';
+
+export default async function handler(req, res) {
+  if (req.method !== 'POST') {
+    return res.status(405).json({ success: false, error: 'Method not allowed' });
+  }
+
+  const supabaseUrl = process.env.SUPABASE_URL;
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+  if (!supabaseUrl || !serviceRoleKey) {
+    return res.status(500).json({ success: false, error: 'เซิร์ฟเวอร์ยังไม่ได้ตั้งค่า SUPABASE_SERVICE_ROLE_KEY' });
+  }
+
+  const authHeader = req.headers.authorization || '';
+  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  if (!token) {
+    return res.status(401).json({ success: false, error: 'Unauthorized' });
+  }
+
+  const { action, targetUserId, blocked } = req.body || {};
+  if (!action || !targetUserId) {
+    return res.status(400).json({ success: false, error: 'ข้อมูลไม่ครบถ้วน' });
+  }
+
+  const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey, {
+    auth: { autoRefreshToken: false, persistSession: false }
+  });
+
+  // 1. Verify caller JWT and confirm caller is an Admin
+  const { data: callerAuth, error: authErr } = await supabaseAdmin.auth.getUser(token);
+  if (authErr || !callerAuth?.user) {
+    return res.status(401).json({ success: false, error: 'Session หมดอายุ กรุณาเข้าสู่ระบบใหม่' });
+  }
+
+  const { data: callerProfile } = await supabaseAdmin
+    .from('users')
+    .select('id, role')
+    .eq('id', callerAuth.user.id)
+    .maybeSingle();
+
+  if (!callerProfile || callerProfile.role !== 'admin') {
+    return res.status(403).json({ success: false, error: 'เฉพาะ Admin เท่านั้นที่ทำรายการนี้ได้' });
+  }
+
+  if (targetUserId === callerProfile.id) {
+    return res.status(400).json({ success: false, error: 'ไม่สามารถบล็อกหรือลบบัญชีตัวเองได้' });
+  }
+
+  // 2. Check target user is not an admin
+  const { data: targetUser } = await supabaseAdmin
+    .from('users')
+    .select('id, role')
+    .eq('id', targetUserId)
+    .maybeSingle();
+
+  if (targetUser?.role === 'admin') {
+    return res.status(400).json({ success: false, error: 'ไม่สามารถบล็อกหรือลบบัญชี Admin ได้' });
+  }
+
+  try {
+    if (action === 'toggle-block') {
+      const nextBlocked = Boolean(blocked);
+      const { error: updateErr } = await supabaseAdmin
+        .from('users')
+        .update({ is_blocked: nextBlocked })
+        .eq('id', targetUserId);
+
+      if (updateErr) {
+        return res.status(500).json({ success: false, error: updateErr.message });
+      }
+
+      return res.status(200).json({ success: true, is_blocked: nextBlocked });
+    }
+
+    if (action === 'delete') {
+      // Delete tables that reference public.users without ON DELETE CASCADE first
+      await supabaseAdmin.from('user_subscriptions').delete().eq('user_id', targetUserId);
+
+      // Delete from public.users (cascades transactions, categories, wallets, savings_goals, settings, recurring, payments)
+      const { error: pubDelErr } = await supabaseAdmin
+        .from('users')
+        .delete()
+        .eq('id', targetUserId);
+
+      if (pubDelErr) {
+        return res.status(500).json({ success: false, error: 'ลบข้อมูลผู้ใช้ไม่สำเร็จ: ' + pubDelErr.message });
+      }
+
+      // Also delete from Supabase auth.users (ignore if legacy user never migrated to auth.users)
+      const { error: authDelErr } = await supabaseAdmin.auth.admin.deleteUser(targetUserId);
+      if (authDelErr && !String(authDelErr.message || '').toLowerCase().includes('not found')) {
+        console.warn('auth.admin.deleteUser warning:', authDelErr.message);
+      }
+
+      return res.status(200).json({ success: true, deleted: true });
+    }
+
+    return res.status(400).json({ success: false, error: 'Unknown action' });
+  } catch (error) {
+    console.error('Admin users API error:', error.message);
+    return res.status(500).json({ success: false, error: error.message });
+  }
+}

@@ -29,6 +29,7 @@ const localApiPlugin = (env) => ({
       '/api/read-slip': () => import('./api/read-slip.js'),
       '/api/auth-migrate': () => import('./api/auth-migrate.js'),
       '/api/verify-slip': () => import('./api/verify-slip.js'),
+      '/api/admin-users': () => import('./api/admin-users.js'),
     };
 
     server.middlewares.use(async (req, res, next) => {

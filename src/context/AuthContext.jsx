@@ -3,7 +3,11 @@ import { supabase } from '../lib/supabase';
 
 const AuthContext = createContext();
 
-const USER_PROFILE_COLUMNS = 'id, username, name, email, role, created_at';
+const sanitizeProfile = (row) => {
+  if (!row) return null;
+  const { password_hash, ...safe } = row;
+  return safe;
+};
 
 const seedDefaultUserData = async (userId) => {
   // Check existing wallets & categories so we only seed what is missing (idempotent)
@@ -58,16 +62,19 @@ export const AuthProvider = ({ children }) => {
     const promise = (async () => {
       const { data: profile, error } = await supabase
         .from('users')
-        .select(USER_PROFILE_COLUMNS)
+        .select('*')
         .eq('id', authUser.id)
         .maybeSingle();
 
       if (profile && !error) {
+        const safeProfile = sanitizeProfile(profile);
         // Ensure existing/newly-confirmed users always have at least the default wallet & categories
-        await seedDefaultUserData(authUser.id);
-        loadedUserIdRef.current = profile.id;
-        setUser(profile);
-        return profile;
+        if (!safeProfile.is_blocked) {
+          await seedDefaultUserData(authUser.id);
+        }
+        loadedUserIdRef.current = safeProfile.id;
+        setUser(safeProfile);
+        return safeProfile;
       }
 
       // First login after email confirmation (or missing profile row): create profile + defaults
@@ -84,14 +91,15 @@ export const AuthProvider = ({ children }) => {
           password_hash: '[supabase-auth]',
           role: 'user'
         }, { onConflict: 'id' })
-        .select(USER_PROFILE_COLUMNS)
+        .select('*')
         .single();
 
       if (created && !insertError) {
+        const safeCreated = sanitizeProfile(created);
         await seedDefaultUserData(authUser.id);
-        loadedUserIdRef.current = created.id;
-        setUser(created);
-        return created;
+        loadedUserIdRef.current = safeCreated.id;
+        setUser(safeCreated);
+        return safeCreated;
       }
 
       if (insertError) {
