@@ -37,6 +37,12 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
   const [benchText, setBenchText] = useState('ซื้อไก่ทอด 50 บาทเมื่อวาน');
   const [benchLoading, setBenchLoading] = useState(false);
   const [benchResult, setBenchResult] = useState(null);
+  const [openRouterUsage, setOpenRouterUsage] = useState(null);
+  const [openRouterLoading, setOpenRouterLoading] = useState(false);
+  const [aiCostMonth, setAiCostMonth] = useState(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  });
   const [loading, setLoading] = useState(true);
   const [selectedUser, setSelectedUser] = useState(null);
   const [activeView, setActiveView] = useState('overview');
@@ -75,7 +81,24 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
 
   useEffect(() => {
     fetchAdminData();
+    fetchOpenRouterUsage();
   }, []);
+
+  const fetchOpenRouterUsage = async () => {
+    setOpenRouterLoading(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const resp = await fetch('/api/openrouter-usage', {
+        headers: { Authorization: `Bearer ${session?.access_token || ''}` }
+      });
+      const json = await resp.json().catch(() => ({}));
+      if (resp.ok) setOpenRouterUsage(json);
+    } catch {
+      // ignore
+    } finally {
+      setOpenRouterLoading(false);
+    }
+  };
 
   const fetchAdminData = async () => {
     setLoading(true);
@@ -108,7 +131,13 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
         supabase.from('admin_bank_accounts').select('*').order('sort_order').order('created_at', { ascending: false }),
         supabase.from('payment_requests').select('*, packages(name, duration_days)').order('created_at', { ascending: false }).limit(100),
         supabase.from('app_settings').select('value').eq('key', 'ai_provider').maybeSingle(),
-        supabase.from('ai_logs').select('*').order('created_at', { ascending: false }).limit(200)
+        fetchAllRows(() =>
+          supabase
+            .from('ai_logs')
+            .select('*')
+            .order('created_at', { ascending: false })
+            .order('id', { ascending: false })
+        )
       ]);
 
       if (usersRes.data) setUsers(usersRes.data.map(({ password_hash, ...u }) => u));
@@ -980,6 +1009,154 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
       {/* AI Engine Settings & Benchmark View */}
       {activeView === 'ai' && (
         <div className="space-y-5">
+          {/* OpenRouter Credits & App Key Usage */}
+          <div className="glass-dark p-5 rounded-2xl border border-white/10 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-black text-white">เครดิตและค่าใช้จ่าย OpenRouter (Jev)</h3>
+                <p className="text-[11px] text-gray-500 font-bold">ดึงข้อมูลสดจาก OpenRouter API (~35 ฿/USD)</p>
+              </div>
+              <button
+                type="button"
+                disabled={openRouterLoading}
+                onClick={fetchOpenRouterUsage}
+                className="px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 text-[11px] font-black text-gray-300 hover:text-white active:scale-95 transition-all disabled:opacity-50"
+              >
+                {openRouterLoading ? '...' : 'รีเฟรช'}
+              </button>
+            </div>
+
+            {!openRouterUsage ? (
+              <div className="text-xs text-gray-500 font-bold py-2">กำลังโหลดยอด OpenRouter...</div>
+            ) : !openRouterUsage.success ? (
+              <div className="text-xs text-amber-400 font-bold py-2">
+                {openRouterUsage.error || 'ไม่สามารถดึงข้อมูล OpenRouter ได้'}
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-2.5">
+                <div className="p-3.5 rounded-xl bg-white/5 border border-white/10">
+                  <div className="text-[10px] text-gray-500 font-bold">ใช้ไปทั้งหมด (Key แอปนี้)</div>
+                  <div className="text-sm font-black gold-text mt-0.5">
+                    ${openRouterUsage.key.usage.toFixed(5)}
+                  </div>
+                  <div className="text-[10px] text-gray-400 font-bold">
+                    ~฿{(openRouterUsage.key.usage * 35).toFixed(4)}
+                  </div>
+                </div>
+                <div className="p-3.5 rounded-xl bg-white/5 border border-white/10">
+                  <div className="text-[10px] text-gray-500 font-bold">ใช้ไปวันนี้ / เดือนนี้</div>
+                  <div className="text-sm font-black text-white mt-0.5">
+                    ${openRouterUsage.key.usageDaily.toFixed(5)}
+                  </div>
+                  <div className="text-[10px] text-gray-400 font-bold">
+                    เดือนนี้ ${openRouterUsage.key.usageMonthly.toFixed(5)}
+                  </div>
+                </div>
+                <div className="p-3.5 rounded-xl bg-white/5 border border-white/10">
+                  <div className="text-[10px] text-gray-500 font-bold">เครดิตคงเหลือ (บัญชี)</div>
+                  <div className="text-sm font-black text-green-500 mt-0.5">
+                    ${openRouterUsage.credits.remaining.toFixed(2)}
+                  </div>
+                  <div className="text-[10px] text-gray-400 font-bold">
+                    ~฿{(openRouterUsage.credits.remaining * 35).toFixed(0)}
+                  </div>
+                </div>
+                <div className="p-3.5 rounded-xl bg-white/5 border border-white/10">
+                  <div className="text-[10px] text-gray-500 font-bold">ยอดใช้รวมทั้งบัญชี</div>
+                  <div className="text-sm font-black text-white mt-0.5">
+                    ${openRouterUsage.credits.totalUsage.toFixed(2)}
+                  </div>
+                  <div className="text-[10px] text-gray-400 font-bold">
+                    จากเครดิต ${openRouterUsage.credits.totalCredits.toFixed(2)}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Per-User Monthly Jev AI Cost Breakdown */}
+          {(() => {
+            const monthOpts = [{ value: 'all', label: 'ทุกเดือน (สะสม)' }];
+            const now = new Date();
+            for (let i = 0; i < 12; i++) {
+              const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+              const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+              const label = d.toLocaleDateString('th-TH', { month: 'long', year: 'numeric' });
+              monthOpts.push({ value: ym, label });
+            }
+
+            const monthFilteredLogs = aiLogs.filter(row => {
+              if (aiCostMonth === 'all') return true;
+              if (!row.created_at) return false;
+              const d = new Date(row.created_at);
+              const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+              return ym === aiCostMonth;
+            });
+
+            const monthTotalCost = monthFilteredLogs.reduce((s, r) => s + (Number(r.cost_usd) || 0), 0);
+            const monthJevCalls = monthFilteredLogs.filter(r => r.provider === 'jev_only' || r.provider === 'hybrid_jev').length;
+
+            const byUser = monthFilteredLogs.reduce((acc, row) => {
+              const uid = row.user_id || 'anonymous';
+              if (!acc[uid]) acc[uid] = { uid, calls: 0, jevCalls: 0, tokens: 0, costUsd: 0 };
+              acc[uid].calls++;
+              if (row.provider === 'jev_only' || row.provider === 'hybrid_jev') acc[uid].jevCalls++;
+              acc[uid].tokens += Number(row.input_tokens) || 0;
+              acc[uid].costUsd += Number(row.cost_usd) || 0;
+              return acc;
+            }, {});
+            const userList = Object.values(byUser).sort((a, b) => b.costUsd - a.costUsd || b.calls - a.calls);
+
+            return (
+              <div className="glass-dark p-5 rounded-2xl border border-white/10 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-black text-white">ค่าใช้จ่าย Jev AI แยกรายบุคคล</h3>
+                    <p className="text-[11px] text-gray-500 font-bold">
+                      รวม {monthJevCalls} ครั้ง • ${monthTotalCost.toFixed(6)} (~฿{(monthTotalCost * 35).toFixed(4)})
+                    </p>
+                  </div>
+                  <select
+                    value={aiCostMonth}
+                    onChange={e => setAiCostMonth(e.target.value)}
+                    className="bg-white/5 border border-white/10 rounded-xl px-3 py-1.5 text-[11px] font-bold text-white outline-none shrink-0"
+                  >
+                    {monthOpts.map(opt => (
+                      <option key={opt.value} value={opt.value}>{opt.label}</option>
+                    ))}
+                  </select>
+                </div>
+
+                {userList.length === 0 ? (
+                  <div className="text-center py-5 text-xs text-gray-500 font-bold">
+                    ยังไม่มีการใช้งาน AI ในเดือนที่เลือก
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {userList.map(item => {
+                      const u = users.find(x => x.id === item.uid);
+                      const displayName = u ? (u.name || u.email || u.username) : (item.uid === 'anonymous' ? 'ไม่ระบุผู้ใช้ (ก่อนอัปเดต)' : item.uid.slice(0, 8));
+                      return (
+                        <div key={item.uid} className="p-3.5 rounded-xl bg-white/5 border border-white/5 flex items-center justify-between gap-2">
+                          <div className="min-w-0 flex-1">
+                            <div className="text-xs font-black text-white truncate">{displayName}</div>
+                            <div className="text-[10px] text-gray-400 font-bold mt-0.5">
+                              Jev {item.jevCalls} ครั้ง (รวม {item.calls}) {item.tokens > 0 ? `• ${item.tokens.toLocaleString()} tokens` : ''}
+                            </div>
+                          </div>
+                          <div className="text-right shrink-0">
+                            <div className="text-xs font-black gold-text">${item.costUsd.toFixed(6)}</div>
+                            <div className="text-[10px] text-gray-400 font-bold">~฿{(item.costUsd * 35).toFixed(4)}</div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+
           {/* Provider Selector */}
           <div className="glass-dark p-5 rounded-2xl border border-white/10 space-y-3">
             <div className="flex items-center justify-between">

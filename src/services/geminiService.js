@@ -1,4 +1,5 @@
 import { toLocalDateString } from '../lib/utils';
+import { supabase } from '../lib/supabase';
 
 const buildSystemPrompt = (categories) => {
   let catsString = "อื่นๆ";
@@ -54,9 +55,15 @@ export const processWithGemini = async (text, categories, options = {}) => {
   const todayDate = toLocalDateString(new Date());
 
   try {
+    const { data: { session } } = await supabase.auth.getSession();
+    const headers = { 'Content-Type': 'application/json' };
+    if (session?.access_token) {
+      headers.Authorization = `Bearer ${session.access_token}`;
+    }
+
     const response = await fetch('/api/ai-parse', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify({
         text,
         systemPrompt,

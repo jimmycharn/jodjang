@@ -115,6 +115,30 @@ const callJevClassify = async (text, categories, openRouterKey) => {
     allCategoryCriteria['อื่นๆ'] = 'หมวดหมู่อื่นๆ';
   }
 
+  const requestBody = {
+    model: 'typesafe/jev-1.13',
+    state: {
+      user_text: text,
+      expense_categories: expenseCats.map(c => c.name),
+      income_categories: incomeCats.map(c => c.name)
+    },
+    questions: {
+      tx_type: {
+        type: 'choice',
+        instructions: 'ข้อความนี้เป็นรายจ่าย (expense) หรือรายรับ (income)?',
+        criteria: {
+          expense: 'การจ่ายเงิน ซื้อของ ค่าอาหาร ค่ารถ ให้เงินคนอื่น โอนออก ชำระค่าบริการ',
+          income: 'การรับเงิน เงินเดือน โบนัส ขายของได้ รับจ้าง รายได้ โอนเข้า'
+        }
+      },
+      category: {
+        type: 'choice',
+        instructions: 'เลือกหมวดหมู่ที่เหมาะสมที่สุดจากรายการที่มีให้ตรงกับบริบทข้อความภาษาไทย',
+        criteria: allCategoryCriteria
+      }
+    }
+  };
+
   const response = await fetch('https://openrouter.ai/api/alpha/decisions', {
     method: 'POST',
     headers: {
@@ -123,29 +147,7 @@ const callJevClassify = async (text, categories, openRouterKey) => {
       'HTTP-Referer': 'https://jodjang.vercel.app',
       'X-OpenRouter-Title': 'Jodjang'
     },
-    body: JSON.stringify({
-      model: 'typesafe/jev-1.13',
-      state: {
-        user_text: text,
-        expense_categories: expenseCats.map(c => c.name),
-        income_categories: incomeCats.map(c => c.name)
-      },
-      questions: {
-        tx_type: {
-          type: 'choice',
-          instructions: 'ข้อความนี้เป็นรายจ่าย (expense) หรือรายรับ (income)?',
-          criteria: {
-            expense: 'การจ่ายเงิน ซื้อของ ค่าอาหาร ค่ารถ ให้เงินคนอื่น โอนออก ชำระค่าบริการ',
-            income: 'การรับเงิน เงินเดือน โบนัส ขายของได้ รับจ้าง รายได้ โอนเข้า'
-          }
-        },
-        category: {
-          type: 'choice',
-          instructions: 'เลือกหมวดหมู่ที่เหมาะสมที่สุดจากรายการที่มีให้ตรงกับบริบทข้อความภาษาไทย',
-          criteria: allCategoryCriteria
-        }
-      }
-    })
+    body: JSON.stringify(requestBody)
   });
 
   const result = await response.json().catch(() => ({}));
@@ -164,10 +166,19 @@ const callJevClassify = async (text, categories, openRouterKey) => {
     ? Number(((typeProb + catProb) / 2).toFixed(4))
     : (catProb ?? typeProb ?? null);
 
+  // Extract token count & USD cost (TypeSafe Jev 1.13 = $0.042 / 1M input tokens, output = $0)
+  const usage = result.usage || {};
+  const inputTokens = Number(usage.prompt_tokens ?? usage.input_tokens) || Math.ceil(JSON.stringify(requestBody).length / 3);
+  const costUsd = usage.cost !== undefined && usage.cost !== null
+    ? Number(usage.cost)
+    : Number(((inputTokens * 0.042) / 1_000_000).toFixed(8));
+
   return {
     type: chosenType,
     categoryName: chosenCategory,
     confidence,
+    inputTokens,
+    costUsd,
     probabilities: {
       type: txTypeAns.probabilities || null,
       category: catAns.probabilities || null
@@ -261,10 +272,25 @@ export default async function handler(req, res) {
   const provider = overrideProvider || (await getConfiguredProvider(supabaseAdmin));
   const startedAt = Date.now();
 
+  // Resolve caller user_id from Supabase JWT (for per-user AI cost tracking)
+  let callerUserId = null;
+  const authHeader = req.headers.authorization || '';
+  const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  if (supabaseAdmin && bearerToken) {
+    try {
+      const { data: authData } = await supabaseAdmin.auth.getUser(bearerToken);
+      callerUserId = authData?.user?.id || null;
+    } catch {
+      // ignore invalid token for logging
+    }
+  }
+
   try {
     let finalData = null;
     let usedEngine = provider;
     let confidence = null;
+    let inputTokens = null;
+    let costUsd = 0;
 
     if (provider === 'jev_only') {
       if (!openRouterKey) {
@@ -281,6 +307,8 @@ export default async function handler(req, res) {
       };
       usedEngine = 'jev_only';
       confidence = jevRes.confidence;
+      inputTokens = jevRes.inputTokens;
+      costUsd = jevRes.costUsd;
     } else if (provider === 'hybrid_jev') {
       if (!openRouterKey) {
         throw Object.assign(new Error('ยังไม่ได้ตั้งค่า OPENROUTER_API_KEY บนเซิร์ฟเวอร์'), { status: 500 });
@@ -294,8 +322,10 @@ export default async function handler(req, res) {
         type: jevRes.type,
         categoryName: jevRes.categoryName
       };
-      usedEngine = `hybrid_jev`;
+      usedEngine = 'hybrid_jev';
       confidence = jevRes.confidence;
+      inputTokens = jevRes.inputTokens;
+      costUsd = jevRes.costUsd;
     } else {
       const llmRes = await runGeminiOrGroq(text, systemPrompt, geminiApiKey, groqApiKey);
       finalData = llmRes.data;
@@ -306,11 +336,14 @@ export default async function handler(req, res) {
 
     if (!skipLog) {
       await logAiRun(supabaseAdmin, {
+        user_id: callerUserId,
         provider: usedEngine,
         input_text: text.slice(0, 200),
         result: finalData,
         latency_ms: latencyMs,
         confidence,
+        input_tokens: inputTokens,
+        cost_usd: costUsd,
         success: true
       });
     }
@@ -318,17 +351,20 @@ export default async function handler(req, res) {
     return res.status(200).json({
       success: true,
       data: finalData,
-      meta: { provider: usedEngine, latencyMs, confidence }
+      meta: { provider: usedEngine, latencyMs, confidence, inputTokens, costUsd }
     });
   } catch (error) {
     const latencyMs = Date.now() - startedAt;
     if (!skipLog) {
       await logAiRun(supabaseAdmin, {
+        user_id: callerUserId,
         provider,
         input_text: text.slice(0, 200),
         result: null,
         latency_ms: latencyMs,
         confidence: null,
+        input_tokens: null,
+        cost_usd: 0,
         success: false,
         error_message: error.message
       });
