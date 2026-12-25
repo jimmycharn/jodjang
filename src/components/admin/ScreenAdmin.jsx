@@ -47,7 +47,24 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
   const [selectedUser, setSelectedUser] = useState(null);
   const [activeView, setActiveView] = useState('overview');
   const [editingPkg, setEditingPkg] = useState(null);
-  const [pkgForm, setPkgForm] = useState({ name: '', slug: '', price: '', duration_days: '', description: '', user_visible: true, features: { voice: true, max_wallets: 999, wallet_edit: true, csv_export: true, transfer: true } });
+  const [pkgForm, setPkgForm] = useState({
+    name: '',
+    slug: '',
+    price: '',
+    duration_days: '',
+    description: '',
+    user_visible: true,
+    is_default: false,
+    features: {
+      voice: true,
+      slip_reader: true,
+      max_wallets: 999,
+      wallet_edit: true,
+      csv_export: true,
+      transfer: true,
+      feature_days: {}
+    }
+  });
   const [editingBank, setEditingBank] = useState(null);
   const [bankForm, setBankForm] = useState({ bank_name: 'PromptPay', account_name: '', account_no: '', account_type: 'promptpay', is_active: true });
   const [bankSaving, setBankSaving] = useState(false);
@@ -157,7 +174,15 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
       if (txRes.data) setAllTransactions(txRes.data);
       if (catRes.data) setAllCategories(catRes.data);
       if (walRes.data) setAllWallets(walRes.data);
-      if (pkgRes.data) setAllPackages(pkgRes.data);
+      if (pkgRes.data) {
+        const sortedPkgs = [...pkgRes.data].sort((a, b) => {
+          const aDef = a.is_default ? 1 : 0;
+          const bDef = b.is_default ? 1 : 0;
+          if (aDef !== bDef) return bDef - aDef;
+          return (a.sort_order ?? 999) - (b.sort_order ?? 999);
+        });
+        setAllPackages(sortedPkgs);
+      }
       if (subRes.data) setAllSubscriptions(subRes.data);
       if (bankRes.data && !bankRes.error) setBankAccounts(bankRes.data);
       if (payRes.data && !payRes.error) setPaymentRequests(payRes.data);
@@ -658,7 +683,24 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
           <button
             onClick={() => {
               setEditingPkg('new');
-              setPkgForm({ name: '', slug: '', price: '', duration_days: '', description: '', user_visible: true, features: { voice: true, max_wallets: 999, wallet_edit: true, csv_export: true, transfer: true } });
+              setPkgForm({
+                name: '',
+                slug: '',
+                price: '',
+                duration_days: '',
+                description: '',
+                user_visible: true,
+                is_default: false,
+                features: {
+                  voice: true,
+                  slip_reader: true,
+                  max_wallets: 999,
+                  wallet_edit: true,
+                  csv_export: true,
+                  transfer: true,
+                  feature_days: {}
+                }
+              });
             }}
             className="w-full py-4 rounded-xl font-black text-black gold-bg shadow-xl shadow-gold-900/30 active:scale-[0.98] transition-all"
           >
@@ -671,18 +713,19 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
             return (
               <div key={pkg.id} className="glass-dark p-5 rounded-xl border border-white/10">
                 <div className="flex items-center gap-4 mb-3">
-                  <div className={`w-12 h-12 rounded-2xl flex items-center justify-center ${pkg.slug === 'free' ? 'bg-gray-500/20 text-gray-400' : pkg.slug === 'yearly' ? 'bg-gold-primary/20 text-gold-primary' : 'bg-blue-500/20 text-blue-400'}`}>
+                  <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${pkg.slug === 'free' ? 'bg-gray-500/20 text-gray-400' : pkg.slug === 'yearly' ? 'bg-gold-primary/20 text-gold-primary' : 'bg-blue-500/20 text-blue-400'}`}>
                     {pkg.slug === 'yearly' ? <Icons.Crown size={24} /> : pkg.slug === 'monthly' ? <Icons.Zap size={24} /> : <Icons.Package size={24} />}
                   </div>
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2">
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-1.5 flex-wrap">
                       <span className="text-sm font-black text-white">{pkg.name}</span>
+                      {pkg.is_default && <span className="px-2 py-0.5 rounded-lg gold-bg text-black text-[10px] font-black">เริ่มต้น</span>}
                       {!pkg.is_active && <span className="px-2 py-0.5 rounded-lg bg-red-500/20 text-red-400 text-[10px] font-black">ปิดใช้งาน</span>}
                       {pkg.user_visible === false && <span className="px-2 py-0.5 rounded-lg bg-yellow-500/20 text-yellow-400 text-[10px] font-black">ซ่อนจาก User</span>}
                     </div>
-                    <div className="text-xs text-gray-500 font-bold">{pkg.description}</div>
+                    <div className="text-xs text-gray-500 font-bold truncate">{pkg.description}</div>
                   </div>
-                  <div className="text-right">
+                  <div className="text-right shrink-0">
                     <div className="text-sm font-black text-white">{pkg.price === 0 ? 'ฟรี' : formatCurrency(pkg.price)}</div>
                     <div className="text-[10px] text-gray-500 font-bold">{subCount} สมาชิก</div>
                   </div>
@@ -691,6 +734,7 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
                 <div className="flex gap-2 mt-3 pt-3 border-t border-white/5">
                   <button
                     onClick={() => {
+                      const rawFeatures = pkg.features || {};
                       setEditingPkg(pkg.id);
                       setPkgForm({
                         name: pkg.name,
@@ -699,7 +743,12 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
                         duration_days: String(pkg.duration_days),
                         description: pkg.description || '',
                         user_visible: pkg.user_visible !== false,
-                        features: pkg.features || {}
+                        is_default: Boolean(pkg.is_default),
+                        features: {
+                          ...rawFeatures,
+                          slip_reader: rawFeatures.slip_reader !== undefined ? Boolean(rawFeatures.slip_reader) : Boolean(rawFeatures.voice),
+                          feature_days: rawFeatures.feature_days || {}
+                        }
                       });
                     }}
                     className="flex-1 py-2 bg-white/5 rounded-xl text-xs font-black text-gray-300 hover:bg-white/10 transition-all"
@@ -744,25 +793,53 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
                     <input value={pkgForm.name} onChange={e => setPkgForm({ ...pkgForm, name: e.target.value })} className="w-full p-4 bg-white/5 border border-white/10 rounded-2xl outline-none font-black text-white focus:border-gold-primary/30 transition-all" placeholder="เช่น รายเดือน" />
                   </div>
                   <div>
-                    <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-1 block">Slug (ภาษาอังกฤษ)</label>
-                    <input value={pkgForm.slug} onChange={e => setPkgForm({ ...pkgForm, slug: e.target.value })} className="w-full p-4 bg-white/5 border border-white/10 rounded-2xl outline-none font-black text-white focus:border-gold-primary/30 transition-all" placeholder="เช่น monthly" />
+                    <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-1 block">Slug (ภาษาอังกฤษ ห้ามซ้ำกับแพ็คเกจอื่น)</label>
+                    <input value={pkgForm.slug} onChange={e => setPkgForm({ ...pkgForm, slug: e.target.value })} className="w-full p-4 bg-white/5 border border-white/10 rounded-2xl outline-none font-black text-white focus:border-gold-primary/30 transition-all" placeholder="เช่น free-ai-30d" />
                   </div>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-1 block">ราคา (บาท)</label>
-                      <input type="number" value={pkgForm.price} onChange={e => setPkgForm({ ...pkgForm, price: e.target.value })} className="w-full p-4 bg-white/5 border border-white/10 rounded-2xl outline-none font-black text-white focus:border-gold-primary/30 transition-all" placeholder="0" />
-                    </div>
-                    <div>
-                      <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-1 block">ระยะเวลา (วัน)</label>
-                      <input type="number" value={pkgForm.duration_days} onChange={e => setPkgForm({ ...pkgForm, duration_days: e.target.value })} className="w-full p-4 bg-white/5 border border-white/10 rounded-2xl outline-none font-black text-white focus:border-gold-primary/30 transition-all" placeholder="30" />
+                  <div>
+                    <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-1 block">ราคา (บาท)</label>
+                    <input type="number" value={pkgForm.price} onChange={e => setPkgForm({ ...pkgForm, price: e.target.value })} className="w-full p-4 bg-white/5 border border-white/10 rounded-2xl outline-none font-black text-white focus:border-gold-primary/30 transition-all" placeholder="0" />
+                  </div>
+                  <div className="p-3.5 rounded-2xl bg-white/[0.03] border border-white/10 space-y-2.5">
+                    <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest block">ระยะเวลาแพ็คเกจ</label>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setPkgForm({ ...pkgForm, duration_days: '0' })}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all ${(parseInt(pkgForm.duration_days, 10) || 0) <= 0 ? 'gold-bg text-black' : 'bg-white/5 text-gray-400'}`}
+                        >
+                          ไม่หมดอายุ
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPkgForm({ ...pkgForm, duration_days: (parseInt(pkgForm.duration_days, 10) || 0) > 0 ? pkgForm.duration_days : '30' })}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all ${(parseInt(pkgForm.duration_days, 10) || 0) > 0 ? 'gold-bg text-black' : 'bg-white/5 text-gray-400'}`}
+                        >
+                          กำหนดวัน
+                        </button>
+                      </div>
+                      {(parseInt(pkgForm.duration_days, 10) || 0) > 0 && (
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="number"
+                            min={1}
+                            value={pkgForm.duration_days}
+                            onChange={e => setPkgForm({ ...pkgForm, duration_days: e.target.value })}
+                            className="w-20 px-2.5 py-1.5 bg-white/5 border border-white/10 rounded-xl text-center text-sm font-black text-white outline-none"
+                            placeholder="30"
+                          />
+                          <span className="text-xs font-bold text-gray-400">วัน</span>
+                        </div>
+                      )}
                     </div>
                   </div>
                   <div>
                     <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-1 block">คำอธิบาย</label>
                     <input value={pkgForm.description} onChange={e => setPkgForm({ ...pkgForm, description: e.target.value })} className="w-full p-4 bg-white/5 border border-white/10 rounded-2xl outline-none font-black text-white focus:border-gold-primary/30 transition-all" placeholder="คำอธิบายแพ็คเกจ" />
                   </div>
-                  <div>
-                    <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-3 block">การแสดงผล</label>
+                  <div className="space-y-3">
+                    <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest block">การแสดงผล & ค่าเริ่มต้น</label>
                     <div className="flex items-center justify-between">
                       <span className="text-sm text-white font-black">แสดงให้ User เห็น</span>
                       <div
@@ -772,46 +849,155 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
                         <div className={`w-4 h-4 rounded-full bg-white shadow-sm transition-transform ${pkgForm.user_visible ? 'translate-x-5' : 'translate-x-0'}`}></div>
                       </div>
                     </div>
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <span className="text-sm text-white font-black block">แพ็คเกจเริ่มต้น (สมัครใหม่)</span>
+                        <span className="text-[10px] text-gray-500 font-bold">กำหนดให้ผู้ใช้ที่สมัครใหม่ได้รับแพ็คเกจนี้ทันที</span>
+                      </div>
+                      <div
+                        onClick={() => setPkgForm({ ...pkgForm, is_default: !pkgForm.is_default })}
+                        className={`w-10 h-5 rounded-full p-0.5 cursor-pointer transition-colors shrink-0 ${pkgForm.is_default ? 'bg-green-500' : 'bg-gray-700'}`}
+                      >
+                        <div className={`w-4 h-4 rounded-full bg-white shadow-sm transition-transform ${pkgForm.is_default ? 'translate-x-5' : 'translate-x-0'}`}></div>
+                      </div>
+                    </div>
                   </div>
                   <div>
-                    <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-3 block">ฟีเจอร์</label>
+                    <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-3 block">ฟีเจอร์ & วันหมดอายุรายฟีเจอร์</label>
                     <div className="space-y-3">
                       {[
                         { key: 'voice', label: 'สั่งงานด้วยเสียง' },
+                        { key: 'slip_reader', label: 'อ่านสลิป AI' },
                         { key: 'wallet_edit', label: 'จัดการกระเป๋าเงิน' },
                         { key: 'csv_export', label: 'ส่งออก CSV' },
                         { key: 'transfer', label: 'โอนเงินระหว่างกระเป๋า' },
-                      ].map(f => (
-                        <div key={f.key} className="flex items-center justify-between">
-                          <span className="text-sm text-white font-black">{f.label}</span>
-                          <div
-                            onClick={() => setPkgForm({ ...pkgForm, features: { ...pkgForm.features, [f.key]: !pkgForm.features[f.key] } })}
-                            className={`w-10 h-5 rounded-full p-0.5 cursor-pointer transition-colors ${pkgForm.features[f.key] ? 'bg-green-500' : 'bg-gray-700'}`}
-                          >
-                            <div className={`w-4 h-4 rounded-full bg-white shadow-sm transition-transform ${pkgForm.features[f.key] ? 'translate-x-5' : 'translate-x-0'}`}></div>
+                      ].map(f => {
+                        const isOn = Boolean(pkgForm.features[f.key]);
+                        const featureDays = pkgForm.features.feature_days || {};
+                        const daysVal = Number(featureDays[f.key]) || 0;
+                        const hasExpiry = daysVal > 0;
+
+                        const setDays = (val) => {
+                          setPkgForm({
+                            ...pkgForm,
+                            features: {
+                              ...pkgForm.features,
+                              feature_days: {
+                                ...featureDays,
+                                [f.key]: val
+                              }
+                            }
+                          });
+                        };
+
+                        return (
+                          <div key={f.key} className="p-3 rounded-2xl bg-white/[0.03] border border-white/5 space-y-2.5">
+                            <div className="flex items-center justify-between">
+                              <span className="text-sm text-white font-black">{f.label}</span>
+                              <div
+                                onClick={() => setPkgForm({ ...pkgForm, features: { ...pkgForm.features, [f.key]: !isOn } })}
+                                className={`w-10 h-5 rounded-full p-0.5 cursor-pointer transition-colors ${isOn ? 'bg-green-500' : 'bg-gray-700'}`}
+                              >
+                                <div className={`w-4 h-4 rounded-full bg-white shadow-sm transition-transform ${isOn ? 'translate-x-5' : 'translate-x-0'}`}></div>
+                              </div>
+                            </div>
+
+                            {isOn && (
+                              <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/5">
+                                <div className="flex gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => setDays(0)}
+                                    className={`px-2.5 py-1 rounded-lg text-[10px] font-black transition-all ${!hasExpiry ? 'gold-bg text-black' : 'bg-white/5 text-gray-400'}`}
+                                  >
+                                    ไม่หมดอายุ
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setDays(daysVal > 0 ? daysVal : 7)}
+                                    className={`px-2.5 py-1 rounded-lg text-[10px] font-black transition-all ${hasExpiry ? 'gold-bg text-black' : 'bg-white/5 text-gray-400'}`}
+                                  >
+                                    กำหนดวัน
+                                  </button>
+                                </div>
+
+                                {hasExpiry && (
+                                  <div className="flex items-center gap-1.5">
+                                    <input
+                                      type="number"
+                                      min={1}
+                                      value={daysVal}
+                                      onChange={e => setDays(Math.max(1, parseInt(e.target.value, 10) || 1))}
+                                      className="w-16 px-2 py-1 bg-white/5 border border-white/10 rounded-lg text-center text-xs font-black text-white outline-none"
+                                    />
+                                    <span className="text-[11px] font-bold text-gray-400">วัน</span>
+                                  </div>
+                                )}
+                              </div>
+                            )}
                           </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   </div>
                   <div className="pt-4 space-y-3">
                     <button
                       onClick={async () => {
+                        const cleanName = (pkgForm.name || '').trim();
+                        const cleanSlug = (pkgForm.slug || '').trim().toLowerCase().replace(/\s+/g, '-');
+                        if (!cleanName) {
+                          showNotification?.('กรุณากรอกชื่อแพ็คเกจ', 'error');
+                          return;
+                        }
+                        if (!cleanSlug) {
+                          showNotification?.('กรุณากรอก Slug (ภาษาอังกฤษ เช่น free-ai-30d)', 'error');
+                          return;
+                        }
+                        const isDuplicateSlug = allPackages.some(
+                          p => (p.slug || '').toLowerCase() === cleanSlug && p.id !== editingPkg
+                        );
+                        if (isDuplicateSlug) {
+                          showNotification?.(`Slug "${cleanSlug}" ถูกใช้งานแล้ว กรุณาตั้งชื่อใหม่ที่ไม่ซ้ำ (เช่น free-ai-30d)`, 'error');
+                          return;
+                        }
+
+                        const normalizedFeatures = {
+                          ...pkgForm.features,
+                          max_wallets: pkgForm.features.wallet_edit ? 999 : 1
+                        };
                         const pkgData = {
-                          name: pkgForm.name,
-                          slug: pkgForm.slug,
+                          name: cleanName,
+                          slug: cleanSlug,
                           price: parseFloat(pkgForm.price) || 0,
                           duration_days: parseInt(pkgForm.duration_days) || 0,
                           description: pkgForm.description,
                           user_visible: pkgForm.user_visible,
-                          features: pkgForm.features,
+                          is_default: Boolean(pkgForm.is_default),
+                          features: normalizedFeatures,
                           sort_order: allPackages.length + 1
                         };
-                        if (editingPkg === 'new') {
-                          await supabase.from('packages').insert(pkgData);
-                        } else {
-                          await supabase.from('packages').update(pkgData).eq('id', editingPkg);
+
+                        // Ensure only one default package exists
+                        if (pkgData.is_default) {
+                          await supabase.from('packages').update({ is_default: false }).neq('id', editingPkg === 'new' ? '' : editingPkg);
                         }
+
+                        const res = editingPkg === 'new'
+                          ? await supabase.from('packages').insert(pkgData)
+                          : await supabase.from('packages').update(pkgData).eq('id', editingPkg);
+
+                        if (res.error) {
+                          const msg = res.error.message || '';
+                          if (res.error.code === '23505' || msg.includes('packages_slug_key')) {
+                            showNotification?.(`Slug "${cleanSlug}" ถูกใช้งานแล้ว กรุณาตั้งชื่อใหม่ที่ไม่ซ้ำ`, 'error');
+                          } else if (msg.includes('is_default')) {
+                            showNotification?.('กรุณารันไฟล์ supabase_package_features.sql ใน Supabase ก่อนบันทึก', 'error');
+                          } else {
+                            showNotification?.('บันทึกไม่สำเร็จ: ' + msg, 'error');
+                          }
+                          return;
+                        }
+                        showNotification?.('บันทึกแพ็คเกจเรียบร้อยแล้ว', 'success');
                         setEditingPkg(null);
                         fetchAdminData();
                       }}
@@ -970,9 +1156,8 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
                       <button
                         onClick={async () => {
                           const now = new Date();
-                          const days = req.packages?.duration_days || 30;
-                          const expiresAt = new Date(now);
-                          expiresAt.setDate(expiresAt.getDate() + days);
+                          const days = Number(req.packages?.duration_days) || 0;
+                          const expiresAt = days > 0 ? new Date(now.getTime() + days * 24 * 60 * 60 * 1000).toISOString() : null;
 
                           await supabase.from('user_subscriptions')
                             .update({ status: 'cancelled' })
@@ -984,7 +1169,7 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
                             package_id: req.package_id,
                             status: 'active',
                             started_at: now.toISOString(),
-                            expires_at: expiresAt.toISOString(),
+                            expires_at: expiresAt,
                             payment_amount: req.amount,
                             payment_method: 'manual_approved'
                           });
@@ -1477,16 +1662,15 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
 
                     if (pkg.slug !== 'free') {
                       const now = new Date();
-                      const days = parseInt(assignDays) || pkg.duration_days;
-                      const expiresAt = new Date(now);
-                      expiresAt.setDate(expiresAt.getDate() + days);
+                      const days = assignDays !== '' ? (parseInt(assignDays, 10) || 0) : (Number(pkg.duration_days) || 0);
+                      const expiresAt = days > 0 ? new Date(now.getTime() + days * 24 * 60 * 60 * 1000).toISOString() : null;
 
                       await supabase.from('user_subscriptions').insert({
                         user_id: assigningUser,
                         package_id: assignPkgId,
                         status: 'active',
                         started_at: now.toISOString(),
-                        expires_at: expiresAt.toISOString(),
+                        expires_at: expiresAt,
                         payment_amount: 0,
                         payment_method: 'admin_assigned'
                       });

@@ -142,8 +142,10 @@ export default async function handler(req, res) {
     }
 
     const now = new Date();
-    const expiresAt = new Date(now);
-    expiresAt.setDate(expiresAt.getDate() + (Number(pkg.duration_days) || 30));
+    const durationDays = Number(pkg.duration_days) || 0;
+    const expiresAtIso = durationDays > 0
+      ? new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000).toISOString()
+      : null;
 
     // 3. Record approved payment request
     const { error: reqErr } = await supabaseAdmin.from('payment_requests').insert({
@@ -189,7 +191,7 @@ export default async function handler(req, res) {
         package_id: pkg.id,
         status: 'active',
         started_at: now.toISOString(),
-        expires_at: expiresAt.toISOString(),
+        expires_at: expiresAtIso,
         payment_amount: verifiedAmount,
         payment_method: 'slipok'
       })

@@ -191,7 +191,8 @@ const ScreenPackages = ({ onClose, showNotification }) => {
   };
 
   const featureList = [
-    { key: 'voice', label: 'สั่งงานด้วยเสียง + อ่านสลิป AI', icon: <Icons.Mic size={16} /> },
+    { key: 'voice', label: 'สั่งงานด้วยเสียง', icon: <Icons.Mic size={16} /> },
+    { key: 'slip_reader', label: 'อ่านสลิป AI', icon: <Icons.ImageIcon size={16} /> },
     { key: 'max_wallets', label: 'กระเป๋าเงินไม่จำกัด', icon: <Icons.Wallet size={16} /> },
     { key: 'wallet_edit', label: 'เพิ่ม/ลบ/แก้ไขกระเป๋า', icon: <Icons.Settings size={16} /> },
     { key: 'csv_export', label: 'ส่งออกข้อมูล CSV', icon: <Icons.Download size={16} /> },
@@ -363,12 +364,12 @@ const ScreenPackages = ({ onClose, showNotification }) => {
                 {selectedPkg.price === 0 ? 'ฟรี' : formatCurrency(selectedPkg.price)}
               </span>
             </div>
-            {selectedPkg.duration_days > 0 && (
-              <div className="flex justify-between items-center mt-2">
-                <span className="text-sm text-gray-400 font-bold">ระยะเวลา</span>
-                <span className="text-sm font-black text-gold-primary">{selectedPkg.duration_days} วัน</span>
-              </div>
-            )}
+            <div className="flex justify-between items-center mt-2">
+              <span className="text-sm text-gray-400 font-bold">ระยะเวลา</span>
+              <span className="text-sm font-black text-gold-primary">
+                {selectedPkg.duration_days > 0 ? `${selectedPkg.duration_days} วัน` : 'ไม่หมดอายุ'}
+              </span>
+            </div>
           </div>
 
           {selectedPkg.slug === 'free' ? (
@@ -571,7 +572,7 @@ const ScreenPackages = ({ onClose, showNotification }) => {
                 </span>
                 {pkg.price > 0 && (
                   <span className="text-sm text-gray-500 font-bold ml-1">
-                    บาท / {pkg.duration_days === 30 ? 'เดือน' : pkg.duration_days === 365 ? 'ปี' : `${pkg.duration_days} วัน`}
+                    บาท / {pkg.duration_days === 30 ? 'เดือน' : pkg.duration_days === 365 ? 'ปี' : pkg.duration_days > 0 ? `${pkg.duration_days} วัน` : 'ไม่หมดอายุ'}
                   </span>
                 )}
               </div>
@@ -579,13 +580,24 @@ const ScreenPackages = ({ onClose, showNotification }) => {
               {/* Features */}
               <div className="space-y-2 border-t border-white/5 pt-4">
                 {featureList.map(feat => {
-                  const enabled = feat.key === 'max_wallets' ? (features.max_wallets > 1) : !!features[feat.key];
+                  const enabled =
+                    feat.key === 'max_wallets'
+                      ? (features.max_wallets > 1)
+                      : feat.key === 'slip_reader'
+                      ? (features.slip_reader !== undefined ? Boolean(features.slip_reader) : Boolean(features.voice))
+                      : Boolean(features[feat.key]);
+                  const limitDays = Number(features.feature_days?.[feat.key]) || 0;
                   return (
                     <div key={feat.key} className={`flex items-center gap-3 text-xs font-bold ${enabled ? 'text-white' : 'text-gray-500 opacity-60 line-through'}`}>
                       <span className={enabled ? 'text-green-500' : 'text-gray-500'}>
                         {enabled ? <Icons.Check size={14} /> : <Icons.X size={14} />}
                       </span>
-                      <span>{feat.label}</span>
+                      <span>
+                        {feat.label}
+                        {enabled && limitDays > 0 && (
+                          <span className="ml-1.5 text-[10px] font-black text-amber-400">({limitDays} วัน)</span>
+                        )}
+                      </span>
                     </div>
                   );
                 })}

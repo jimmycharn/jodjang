@@ -555,7 +555,7 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
                   <Icons.Mic size={20} />
                 </button>
               )}
-              {isPremium && (
+              {pkgFeatures.slip_reader && (
                 <>
                   <button
                     onClick={() => fileInputRef.current?.click()}

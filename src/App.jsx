@@ -536,7 +536,7 @@ function App() {
         {activeTab !== 'add' && !historySelectMode && (
           <div className="fixed bottom-24 left-0 right-0 mx-auto max-w-md px-4 flex justify-between items-center pointer-events-none z-50">
             <div>
-              {isPremium && (
+              {pkgFeatures.slip_reader && (
                 <>
                   <button
                     onClick={() => globalSlipInputRef.current?.click()}
