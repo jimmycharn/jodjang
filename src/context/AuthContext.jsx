@@ -6,29 +6,42 @@ const AuthContext = createContext();
 const USER_PROFILE_COLUMNS = 'id, username, name, email, role, created_at';
 
 const seedDefaultUserData = async (userId) => {
-  const now = Date.now();
-  const defaultCategories = [
-    { id: `c1_${now}`, name: 'อาหาร', type: 'expense', budget: 6000, color: '#FF6B6B', user_id: userId },
-    { id: `c2_${now}`, name: 'เดินทาง', type: 'expense', budget: 3000, color: '#4ECDC4', user_id: userId },
-    { id: `c3_${now}`, name: 'ช้อปปิ้ง', type: 'expense', budget: 2000, color: '#FFE66D', user_id: userId },
-    { id: `c4_${now}`, name: 'อื่นๆ', type: 'expense', budget: 1000, color: '#A0AEC0', user_id: userId },
-    { id: `c5_${now}`, name: 'เงินเดือน', type: 'income', budget: 0, color: '#95D5B2', user_id: userId }
-  ];
-
-  const defaultWallets = [
-    { id: `w1_${now}`, name: 'เงินสด', type: 'cash', initial_balance: 0, color: '#4A5568', user_id: userId }
-  ];
-
-  await Promise.all([
-    supabase.from('categories').insert(defaultCategories),
-    supabase.from('wallets').insert(defaultWallets)
+  // Check existing wallets & categories so we only seed what is missing (idempotent)
+  const [walCheck, catCheck] = await Promise.all([
+    supabase.from('wallets').select('id').eq('user_id', userId).limit(1),
+    supabase.from('categories').select('id').eq('user_id', userId).limit(1)
   ]);
+
+  const tasks = [];
+
+  if (!catCheck.error && (!catCheck.data || catCheck.data.length === 0)) {
+    const defaultCategories = [
+      { id: `c1_${userId}`, name: 'อาหาร', type: 'expense', budget: 6000, color: '#FF6B6B', user_id: userId },
+      { id: `c2_${userId}`, name: 'เดินทาง', type: 'expense', budget: 3000, color: '#4ECDC4', user_id: userId },
+      { id: `c3_${userId}`, name: 'ช้อปปิ้ง', type: 'expense', budget: 2000, color: '#FFE66D', user_id: userId },
+      { id: `c4_${userId}`, name: 'อื่นๆ', type: 'expense', budget: 1000, color: '#A0AEC0', user_id: userId },
+      { id: `c5_${userId}`, name: 'เงินเดือน', type: 'income', budget: 0, color: '#95D5B2', user_id: userId }
+    ];
+    tasks.push(supabase.from('categories').upsert(defaultCategories, { onConflict: 'id', ignoreDuplicates: true }));
+  }
+
+  if (!walCheck.error && (!walCheck.data || walCheck.data.length === 0)) {
+    const defaultWallets = [
+      { id: `w1_${userId}`, name: 'เงินสด', type: 'cash', initial_balance: 0, color: '#4A5568', user_id: userId }
+    ];
+    tasks.push(supabase.from('wallets').upsert(defaultWallets, { onConflict: 'id', ignoreDuplicates: true }));
+  }
+
+  if (tasks.length > 0) {
+    await Promise.all(tasks);
+  }
 };
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const loadedUserIdRef = useRef(null);
+  const inFlightProfileRef = useRef(null);
 
   const loadOrCreateProfile = useCallback(async (authUser) => {
     if (!authUser) {
@@ -37,51 +50,69 @@ export const AuthProvider = ({ children }) => {
       return null;
     }
 
-    const { data: profile, error } = await supabase
-      .from('users')
-      .select(USER_PROFILE_COLUMNS)
-      .eq('id', authUser.id)
-      .maybeSingle();
-
-    if (profile && !error) {
-      loadedUserIdRef.current = profile.id;
-      setUser(profile);
-      return profile;
+    // Deduplicate concurrent calls (e.g. getSession + onAuthStateChange firing together)
+    if (inFlightProfileRef.current?.id === authUser.id) {
+      return inFlightProfileRef.current.promise;
     }
 
-    // First login after email confirmation (or missing profile row): create profile + defaults
-    const email = (authUser.email || '').trim().toLowerCase();
-    const name = authUser.user_metadata?.name || email.split('@')[0] || 'ผู้ใช้';
+    const promise = (async () => {
+      const { data: profile, error } = await supabase
+        .from('users')
+        .select(USER_PROFILE_COLUMNS)
+        .eq('id', authUser.id)
+        .maybeSingle();
 
-    const { data: created, error: insertError } = await supabase
-      .from('users')
-      .insert({
-        id: authUser.id,
-        username: email,
-        email,
-        name,
-        password_hash: '[supabase-auth]',
-        role: 'user'
-      })
-      .select(USER_PROFILE_COLUMNS)
-      .single();
+      if (profile && !error) {
+        // Ensure existing/newly-confirmed users always have at least the default wallet & categories
+        await seedDefaultUserData(authUser.id);
+        loadedUserIdRef.current = profile.id;
+        setUser(profile);
+        return profile;
+      }
 
-    if (created && !insertError) {
-      await seedDefaultUserData(authUser.id);
-      loadedUserIdRef.current = created.id;
-      setUser(created);
-      return created;
+      // First login after email confirmation (or missing profile row): create profile + defaults
+      const email = (authUser.email || '').trim().toLowerCase();
+      const name = authUser.user_metadata?.name || email.split('@')[0] || 'ผู้ใช้';
+
+      const { data: created, error: insertError } = await supabase
+        .from('users')
+        .upsert({
+          id: authUser.id,
+          username: email,
+          email,
+          name,
+          password_hash: '[supabase-auth]',
+          role: 'user'
+        }, { onConflict: 'id' })
+        .select(USER_PROFILE_COLUMNS)
+        .single();
+
+      if (created && !insertError) {
+        await seedDefaultUserData(authUser.id);
+        loadedUserIdRef.current = created.id;
+        setUser(created);
+        return created;
+      }
+
+      if (insertError) {
+        console.error('Create user profile error:', insertError.message);
+      }
+
+      // Fallback to authUser metadata if profile fetch failed
+      const fallback = { id: authUser.id, username: email, email, name, role: 'user' };
+      loadedUserIdRef.current = fallback.id;
+      setUser(fallback);
+      return fallback;
+    })();
+
+    inFlightProfileRef.current = { id: authUser.id, promise };
+    try {
+      return await promise;
+    } finally {
+      if (inFlightProfileRef.current?.promise === promise) {
+        inFlightProfileRef.current = null;
+      }
     }
-
-    if (insertError) {
-      console.error('Create user profile error:', insertError.message);
-    }
-
-    // Fallback to authUser metadata if profile fetch failed
-    const fallback = { id: authUser.id, username: email, email, name, role: 'user' };
-    loadedUserIdRef.current = fallback.id;
-    setUser(fallback);
-    return fallback;
   }, []);
 
   useEffect(() => {
