@@ -80,7 +80,7 @@ const CategoryManager = ({ onClose, requestConfirm, showNotification }) => {
 
   return (
     <div className="fixed inset-0 bg-[#0a0a0a] z-[60] flex flex-col max-w-md mx-auto w-full animate-slide-up">
-      <div className="p-6 border-b border-white/10 flex justify-between items-center px-8">
+      <div className="py-5 px-4 border-b border-white/10 flex justify-between items-center">
         <button onClick={onClose} className="text-gray-500 hover:text-white transition-colors">
           <Icons.X />
         </button>
@@ -88,7 +88,7 @@ const CategoryManager = ({ onClose, requestConfirm, showNotification }) => {
         <div className="w-6" />
       </div>
 
-      <div className="p-6 flex-1 overflow-y-auto bg-[#0a0a0a] pb-32">
+      <div className="px-4 py-5 flex-1 overflow-y-auto bg-[#0a0a0a] pb-32">
         {/* Wallet Filter Pills */}
         <div className="flex items-center gap-2 overflow-x-auto hide-scroll pb-2 mb-4">
           <button
@@ -151,7 +151,7 @@ const CategoryManager = ({ onClose, requestConfirm, showNotification }) => {
               <div
                 key={c.id}
                 onClick={() => openEditor(c)}
-                className="glass-dark p-5 rounded-xl flex items-center justify-between border border-white/10 hover:border-gold-primary/30 transition-all cursor-pointer group"
+                className="glass-dark p-4 rounded-2xl flex items-center justify-between border border-white/10 hover:border-gold-primary/30 transition-all cursor-pointer group"
               >
                 <div className="flex items-center gap-4 min-w-0">
                   <div

@@ -25,7 +25,7 @@ const ScreenMe = ({ onOpenAdmin, showNotification }) => {
   };
 
   return (
-    <div className="p-10 pt-20 bg-[#0a0a0a] min-h-screen flex flex-col items-center max-w-md mx-auto w-full">
+    <div className="px-5 pt-16 bg-[#0a0a0a] min-h-screen flex flex-col items-center max-w-md mx-auto w-full">
       <div className="relative mb-8">
         <div className="w-32 h-32 gold-bg rounded-2xl flex items-center justify-center text-black shadow-2xl shadow-gold-900/40 animate-pulse-slow">
           <Icons.User size={64} />

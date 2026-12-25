@@ -135,7 +135,7 @@ const RecurringManager = ({ onClose, showNotification, requestConfirm }) => {
 
   return (
     <div className="fixed inset-0 bg-[#0a0a0a] z-[60] flex flex-col max-w-md mx-auto w-full animate-slide-up">
-      <div className="p-6 border-b border-white/10 flex justify-between items-center px-8">
+      <div className="py-5 px-4 border-b border-white/10 flex justify-between items-center">
         <button onClick={onClose} className="text-gray-500 hover:text-white transition-colors">
           <Icons.X />
         </button>
@@ -148,7 +148,7 @@ const RecurringManager = ({ onClose, showNotification, requestConfirm }) => {
         </button>
       </div>
 
-      <div className="p-6 flex-1 overflow-y-auto bg-[#0a0a0a] pb-32">
+      <div className="px-4 py-5 flex-1 overflow-y-auto bg-[#0a0a0a] pb-32">
         <p className="text-xs text-gray-500 font-bold mb-5 px-1">
           ระบบจะสร้างรายการให้อัตโนมัติเดือนละ 1 ครั้งเมื่อถึงวันที่กำหนด (เดือนที่มีวันน้อยกว่าจะใช้วันสิ้นเดือนแทน)
         </p>
@@ -177,7 +177,7 @@ const RecurringManager = ({ onClose, showNotification, requestConfirm }) => {
               return (
                 <div
                   key={item.id}
-                  className={`p-5 glass-dark rounded-2xl border transition-all ${item.isActive ? 'border-white/10' : 'border-white/5 opacity-50'}`}
+                  className={`p-4 glass-dark rounded-2xl border transition-all ${item.isActive ? 'border-white/10' : 'border-white/5 opacity-50'}`}
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex-1 min-w-0" onClick={() => openEditor(item)}>

@@ -79,7 +79,7 @@ const WalletManager = ({ onClose, requestConfirm }) => {
 
   return (
     <div className="fixed inset-0 bg-[#0a0a0a] z-[60] flex flex-col max-w-md mx-auto w-full animate-slide-up">
-      <div className="p-6 border-b border-white/10 flex justify-between items-center px-8">
+      <div className="py-5 px-4 border-b border-white/10 flex justify-between items-center">
         <button onClick={onClose} className="text-gray-500 hover:text-white transition-colors">
           <Icons.X />
         </button>
@@ -87,7 +87,7 @@ const WalletManager = ({ onClose, requestConfirm }) => {
         <div className="w-6" />
       </div>
 
-      <div className="p-6 flex-1 overflow-y-auto bg-[#0a0a0a] pb-32">
+      <div className="px-4 py-5 flex-1 overflow-y-auto bg-[#0a0a0a] pb-32">
         {/* Add Button at Top */}
         <button
           onClick={() => openEditor(null)}
@@ -106,7 +106,7 @@ const WalletManager = ({ onClose, requestConfirm }) => {
               onDragOver={(e) => onDragOver(e, index)}
               onDragEnd={onDragEnd}
               onClick={() => openEditor(w)}
-              className={`glass-dark p-5 rounded-xl flex justify-between items-center border border-white/10 hover:border-gold-primary/30 transition-all cursor-pointer group select-none ${draggedItem === w ? 'opacity-50 scale-95 border-gold-primary border-dashed' : ''}`}
+              className={`glass-dark p-4 rounded-2xl flex justify-between items-center border border-white/10 hover:border-gold-primary/30 transition-all cursor-pointer group select-none ${draggedItem === w ? 'opacity-50 scale-95 border-gold-primary border-dashed' : ''}`}
             >
               <div className="flex items-center gap-5 pointer-events-none">
                 <div
