@@ -25,13 +25,16 @@ const ScreenPackages = ({ onClose, showNotification }) => {
   const [verifiedInfo, setVerifiedInfo] = useState(null);
   const slipInputRef = useRef(null);
 
-  // Android/Browser Back button step-by-step navigation inside Package Checkout
-  useBackHandler(step === 'payment', () => {
-    setStep('list');
-    setSelectedPkg(null);
+  // Android/Browser Back button step-by-step navigation inside Package Checkout (cumulative layers)
+  useBackHandler(step !== 'list', () => {
+    if (step === 'success' || step === 'pending') {
+      onClose();
+    } else {
+      setStep('list');
+      setSelectedPkg(null);
+    }
   });
   useBackHandler(step === 'slip', () => setStep('payment'));
-  useBackHandler(step === 'success' || step === 'pending', () => onClose());
 
   useEffect(() => {
     const loadAdminBanks = async () => {

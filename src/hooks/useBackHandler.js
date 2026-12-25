@@ -1,9 +1,11 @@
 import { useEffect, useRef } from 'react';
 
-// Global LIFO stack so Android/browser Back closes only the topmost active layer
+// Global LIFO stack + race-free browser History depth manager
 const backStack = [];
 let listenerAttached = false;
 let suppressNextPop = 0;
+let pendingBacks = 0;
+let flushScheduled = false;
 let seq = 0;
 
 const ensurePopstateListener = () => {
@@ -20,6 +22,22 @@ const ensurePopstateListener = () => {
     if (top) {
       top.poppedByBrowser = true;
       top.onBackRef.current?.();
+    }
+  });
+};
+
+const scheduleHistoryFlush = () => {
+  if (flushScheduled) return;
+  flushScheduled = true;
+
+  // Flush after React finishes committing all mount/unmount effects in the same tick
+  Promise.resolve().then(() => {
+    flushScheduled = false;
+    if (pendingBacks > 0) {
+      const steps = pendingBacks;
+      pendingBacks = 0;
+      suppressNextPop++;
+      window.history.go(-steps);
     }
   });
 };
@@ -44,7 +62,13 @@ export const useBackHandler = (isActive, onBack) => {
     };
 
     backStack.push(entry);
-    window.history.pushState({ jodjangLayer: entry.id }, '');
+
+    // If an old layer unmounted in the same render tick, reuse its history slot instead of racing back()+pushState()
+    if (pendingBacks > 0) {
+      pendingBacks--;
+    } else {
+      window.history.pushState({ jodjangLayer: entry.id }, '');
+    }
 
     return () => {
       const idx = backStack.findIndex(item => item.id === entry.id);
@@ -52,10 +76,10 @@ export const useBackHandler = (isActive, onBack) => {
         backStack.splice(idx, 1);
       }
 
-      // If closed via UI button (not hardware Back), pop our pushed history entry silently
+      // If closed via UI button (not hardware Back), batch history unwind after commit
       if (!entry.poppedByBrowser) {
-        suppressNextPop++;
-        window.history.back();
+        pendingBacks++;
+        scheduleHistoryFlush();
       }
     };
   }, [isActive]);
