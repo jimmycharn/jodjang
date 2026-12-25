@@ -16,6 +16,7 @@ const ScreenPackages = ({ onClose, showNotification }) => {
   const [bankAccounts, setBankAccounts] = useState([]);
   const [selectedBankId, setSelectedBankId] = useState('');
   const [qrUrl, setQrUrl] = useState(null);
+  const [copiedId, setCopiedId] = useState(null);
 
   // SlipOK upload state
   const [slipFile, setSlipFile] = useState(null);
@@ -151,9 +152,12 @@ const ScreenPackages = ({ onClose, showNotification }) => {
     }
   };
 
-  const handleCopyAccount = (text) => {
-    navigator.clipboard?.writeText(text);
-    showNotification?.('คัดลอกเลขบัญชีแล้ว', 'success');
+  const handleCopyAccount = (text, id = 'detail') => {
+    const cleanNumber = String(text || '').replace(/[^0-9]/g, '') || text;
+    navigator.clipboard?.writeText(cleanNumber);
+    setCopiedId(id);
+    setTimeout(() => setCopiedId(prev => (prev === id ? null : prev)), 2000);
+    showNotification?.(`คัดลอกเลขบัญชี ${cleanNumber} แล้ว`, 'success');
   };
 
   const getPackageIcon = (slug) => {
@@ -396,6 +400,24 @@ const ScreenPackages = ({ onClose, showNotification }) => {
                             <div className="text-[11px] text-gray-400 font-bold truncate">{acc.account_name}</div>
                             <div className="text-[11px] text-gray-500 font-bold">{acc.account_no}</div>
                           </div>
+                          {acc.account_type !== 'promptpay' && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSelectedBankId(acc.id);
+                                handleCopyAccount(acc.account_no, acc.id);
+                              }}
+                              className={`px-3 py-1.5 rounded-xl text-[11px] font-black flex items-center gap-1.5 shrink-0 transition-all active:scale-95 ${
+                                copiedId === acc.id
+                                  ? 'bg-green-500 text-white'
+                                  : 'gold-bg text-black'
+                              }`}
+                            >
+                              {copiedId === acc.id ? <Icons.Check size={13} /> : <Icons.Copy size={13} />}
+                              <span>{copiedId === acc.id ? 'คัดลอกแล้ว' : 'คัดลอก'}</span>
+                            </button>
+                          )}
                           <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${isSel ? 'border-gold-primary' : 'border-gray-600'}`}>
                             {isSel && <div className="w-2.5 h-2.5 rounded-full gold-bg"></div>}
                           </div>
@@ -433,10 +455,15 @@ const ScreenPackages = ({ onClose, showNotification }) => {
 
                   <button
                     type="button"
-                    onClick={() => handleCopyAccount(selectedBank.account_no)}
-                    className="px-5 py-2.5 rounded-xl bg-white/5 border border-white/10 text-xs font-black text-white hover:border-gold-primary/40 active:scale-95 transition-all"
+                    onClick={() => handleCopyAccount(selectedBank.account_no, 'detail')}
+                    className={`w-full py-3.5 px-5 rounded-xl text-sm font-black flex items-center justify-center gap-2 active:scale-95 transition-all shadow-md ${
+                      copiedId === 'detail'
+                        ? 'bg-green-500 text-white'
+                        : 'gold-bg text-black'
+                    }`}
                   >
-                    คัดลอกหมายเลขบัญชี
+                    {copiedId === 'detail' ? <Icons.Check size={18} /> : <Icons.Copy size={18} />}
+                    <span>{copiedId === 'detail' ? 'คัดลอกเลขบัญชีแล้ว!' : `คัดลอกเลขบัญชี (${selectedBank.account_no})`}</span>
                   </button>
                 </div>
               )}
