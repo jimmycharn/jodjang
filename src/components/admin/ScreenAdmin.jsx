@@ -3,6 +3,20 @@ import { supabase, fetchAllRows } from '../../lib/supabase';
 import { useAuth } from '../../context/AuthContext';
 import { Icons } from '../ui/Icons';
 import { formatCurrency, toLocalDateString, generateId } from '../../lib/utils';
+import { isPromptPayId } from '../../lib/promptpay';
+
+const THAI_BANKS = [
+  'PromptPay',
+  'กสิกรไทย (KBANK)',
+  'ไทยพาณิชย์ (SCB)',
+  'กรุงเทพ (BBL)',
+  'กรุงไทย (KTB)',
+  'กรุงศรี (BAY)',
+  'ทีทีบี (TTB)',
+  'ออมสิน (GSB)',
+  'ธ.ก.ส. (BAAC)',
+  'อื่นๆ'
+];
 
 const ScreenAdmin = ({ onBack }) => {
   const { user } = useAuth();
@@ -12,11 +26,16 @@ const ScreenAdmin = ({ onBack }) => {
   const [allWallets, setAllWallets] = useState([]);
   const [allPackages, setAllPackages] = useState([]);
   const [allSubscriptions, setAllSubscriptions] = useState([]);
+  const [bankAccounts, setBankAccounts] = useState([]);
+  const [paymentRequests, setPaymentRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedUser, setSelectedUser] = useState(null);
   const [activeView, setActiveView] = useState('overview');
   const [editingPkg, setEditingPkg] = useState(null);
   const [pkgForm, setPkgForm] = useState({ name: '', slug: '', price: '', duration_days: '', description: '', user_visible: true, features: { voice: true, max_wallets: 999, wallet_edit: true, csv_export: true, transfer: true } });
+  const [editingBank, setEditingBank] = useState(null);
+  const [bankForm, setBankForm] = useState({ bank_name: 'PromptPay', account_name: '', account_no: '', account_type: 'promptpay', is_active: true });
+  const [bankSaving, setBankSaving] = useState(false);
   const [assigningUser, setAssigningUser] = useState(null);
   const [assignPkgId, setAssignPkgId] = useState('');
   const [assignDays, setAssignDays] = useState('');
@@ -28,7 +47,7 @@ const ScreenAdmin = ({ onBack }) => {
   const fetchAdminData = async () => {
     setLoading(true);
     try {
-      const [usersRes, txRes, catRes, walRes, pkgRes, subRes] = await Promise.all([
+      const [usersRes, txRes, catRes, walRes, pkgRes, subRes, bankRes, payRes] = await Promise.all([
         fetchAllRows(() =>
           supabase
             .from('users')
@@ -52,7 +71,9 @@ const ScreenAdmin = ({ onBack }) => {
             .select('*, packages(name, slug)')
             .eq('status', 'active')
             .order('id', { ascending: true })
-        )
+        ),
+        supabase.from('admin_bank_accounts').select('*').order('sort_order').order('created_at', { ascending: false }),
+        supabase.from('payment_requests').select('*, packages(name, duration_days)').order('created_at', { ascending: false }).limit(100)
       ]);
 
       if (usersRes.data) setUsers(usersRes.data);
@@ -61,6 +82,8 @@ const ScreenAdmin = ({ onBack }) => {
       if (walRes.data) setAllWallets(walRes.data);
       if (pkgRes.data) setAllPackages(pkgRes.data);
       if (subRes.data) setAllSubscriptions(subRes.data);
+      if (bankRes.data && !bankRes.error) setBankAccounts(bankRes.data);
+      if (payRes.data && !payRes.error) setPaymentRequests(payRes.data);
     } catch (error) {
       console.error('Admin fetch error:', error);
     } finally {
@@ -169,14 +192,26 @@ const ScreenAdmin = ({ onBack }) => {
           { id: 'overview', label: 'ภาพรวม', icon: <Icons.BarChart3 size={16} /> },
           { id: 'users', label: 'ผู้ใช้', icon: <Icons.Users size={16} /> },
           { id: 'packages', label: 'แพ็คเกจ', icon: <Icons.Package size={16} /> },
+          { id: 'banks', label: 'บัญชีรับเงิน', icon: <Icons.CreditCard size={16} /> },
+          {
+            id: 'payments',
+            label: 'ตรวจสลิป',
+            icon: <Icons.Check size={16} />,
+            badge: paymentRequests.filter(p => p.status === 'pending').length
+          },
         ].map(tab => (
           <button
             key={tab.id}
             onClick={() => { setActiveView(tab.id); setSelectedUser(null); }}
-            className={`flex items-center gap-2 px-5 py-3 rounded-2xl font-black text-xs whitespace-nowrap transition-all border ${activeView === tab.id ? 'gold-bg text-black border-gold-primary shadow-lg shadow-gold-900/20' : 'bg-white/5 text-gray-500 border-white/5'}`}
+            className={`relative flex items-center gap-2 px-5 py-3 rounded-2xl font-black text-xs whitespace-nowrap transition-all border ${activeView === tab.id ? 'gold-bg text-black border-gold-primary shadow-lg shadow-gold-900/20' : 'bg-white/5 text-gray-500 border-white/5'}`}
           >
             {tab.icon}
             {tab.label}
+            {tab.badge > 0 && (
+              <span className="ml-1 px-1.5 py-0.5 rounded-full bg-red-500 text-white text-[10px] font-black leading-none">
+                {tab.badge}
+              </span>
+            )}
           </button>
         ))}
       </div>
@@ -619,6 +654,271 @@ const ScreenAdmin = ({ onBack }) => {
               </div>
             </div>
           )}
+        </div>
+      )}
+
+      {/* Admin Bank / PromptPay Accounts View */}
+      {activeView === 'banks' && (
+        <div className="space-y-4">
+          <button
+            onClick={() => {
+              setEditingBank('new');
+              setBankForm({ bank_name: 'PromptPay', account_name: '', account_no: '', account_type: 'promptpay', is_active: true });
+            }}
+            className="w-full py-4 rounded-xl font-black text-black gold-bg shadow-xl shadow-gold-900/20 active:scale-[0.98] transition-all"
+          >
+            + เพิ่มบัญชีรับเงิน / PromptPay
+          </button>
+
+          {bankAccounts.length === 0 ? (
+            <div className="glass-dark p-8 rounded-2xl border border-white/10 text-center text-xs text-gray-500 font-bold">
+              ยังไม่มีบัญชีรับเงิน กด "+ เพิ่มบัญชีรับเงิน / PromptPay" เพื่อเปิดให้สมาชิกชำระเงิน
+            </div>
+          ) : (
+            bankAccounts.map(acc => (
+              <div key={acc.id} className={`glass-dark p-5 rounded-2xl border transition-all ${acc.is_active ? 'border-white/10' : 'border-white/5 opacity-50'}`}>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 mb-1">
+                      <span className={`px-2 py-0.5 rounded-lg text-[10px] font-black ${acc.account_type === 'promptpay' ? 'gold-bg text-black' : 'bg-blue-500/20 text-blue-400'}`}>
+                        {acc.account_type === 'promptpay' ? 'PromptPay QR' : 'โอนธนาคาร'}
+                      </span>
+                      <span className="text-xs font-black text-white">{acc.bank_name}</span>
+                    </div>
+                    <div className="text-sm font-black text-gold-primary tracking-wide">{acc.account_no}</div>
+                    <div className="text-xs text-gray-400 font-bold mt-0.5">{acc.account_name}</div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      onClick={async () => {
+                        await supabase.from('admin_bank_accounts').update({ is_active: !acc.is_active }).eq('id', acc.id);
+                        fetchAdminData();
+                      }}
+                      className={`px-2.5 py-1 rounded-lg text-[10px] font-black ${acc.is_active ? 'bg-green-500/20 text-green-400' : 'bg-white/5 text-gray-500'}`}
+                    >
+                      {acc.is_active ? 'เปิดใช้' : 'ปิดไว้'}
+                    </button>
+                    <button
+                      onClick={() => {
+                        setEditingBank(acc.id);
+                        setBankForm({
+                          bank_name: acc.bank_name,
+                          account_name: acc.account_name,
+                          account_no: acc.account_no,
+                          account_type: acc.account_type,
+                          is_active: acc.is_active !== false
+                        });
+                      }}
+                      className="p-2 text-gray-400 hover:text-white"
+                    >
+                      <Icons.Edit size={16} />
+                    </button>
+                    <button
+                      onClick={async () => {
+                        if (!confirm(`ยืนยันลบบัญชี ${acc.bank_name} (${acc.account_no})?`)) return;
+                        await supabase.from('admin_bank_accounts').delete().eq('id', acc.id);
+                        fetchAdminData();
+                      }}
+                      className="p-2 text-gray-500 hover:text-red-400"
+                    >
+                      <Icons.Trash2 size={16} />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      )}
+
+      {/* Payment Requests & Slip Approval View */}
+      {activeView === 'payments' && (
+        <div className="space-y-4">
+          {paymentRequests.length === 0 ? (
+            <div className="glass-dark p-8 rounded-2xl border border-white/10 text-center text-xs text-gray-500 font-bold">
+              ยังไม่มีประวัติการส่งสลิปชำระเงิน
+            </div>
+          ) : (
+            paymentRequests.map(req => {
+              const reqUser = users.find(u => u.id === req.user_id);
+              return (
+                <div key={req.id} className="glass-dark p-5 rounded-2xl border border-white/10 space-y-3">
+                  <div className="flex justify-between items-start gap-2">
+                    <div>
+                      <div className="font-black text-white text-sm">{reqUser?.name || reqUser?.email || req.user_id.slice(0, 8)}</div>
+                      <div className="text-xs text-gray-400 font-bold">
+                        แพ็คเกจ: {req.packages?.name || req.package_id} • {formatCurrency(req.amount)}
+                      </div>
+                      {req.trans_ref && (
+                        <div className="text-[10px] text-gray-500 font-bold mt-0.5 break-all">Ref: {req.trans_ref}</div>
+                      )}
+                      {req.sender_name && (
+                        <div className="text-[10px] text-gray-400 font-bold">ผู้โอน: {req.sender_name}</div>
+                      )}
+                      {req.rejection_reason && req.status !== 'approved' && (
+                        <div className="text-[10px] text-amber-400 font-bold mt-1">หมายเหตุ: {req.rejection_reason}</div>
+                      )}
+                    </div>
+                    <span className={`px-2.5 py-1 rounded-lg text-[10px] font-black shrink-0 ${
+                      req.status === 'approved' ? 'bg-green-500/20 text-green-400'
+                        : req.status === 'rejected' ? 'bg-red-500/20 text-red-400'
+                        : 'bg-amber-500/20 text-amber-400'
+                    }`}>
+                      {req.status === 'approved' ? 'อนุมัติแล้ว' : req.status === 'rejected' ? 'ปฏิเสธ' : 'รอตรวจ'}
+                    </span>
+                  </div>
+
+                  {req.status === 'pending' && (
+                    <div className="flex gap-2 pt-2 border-t border-white/5">
+                      <button
+                        onClick={async () => {
+                          const now = new Date();
+                          const days = req.packages?.duration_days || 30;
+                          const expiresAt = new Date(now);
+                          expiresAt.setDate(expiresAt.getDate() + days);
+
+                          await supabase.from('user_subscriptions')
+                            .update({ status: 'cancelled' })
+                            .eq('user_id', req.user_id)
+                            .eq('status', 'active');
+
+                          await supabase.from('user_subscriptions').insert({
+                            user_id: req.user_id,
+                            package_id: req.package_id,
+                            status: 'active',
+                            started_at: now.toISOString(),
+                            expires_at: expiresAt.toISOString(),
+                            payment_amount: req.amount,
+                            payment_method: 'manual_approved'
+                          });
+
+                          await supabase.from('payment_requests')
+                            .update({ status: 'approved', verified_at: now.toISOString() })
+                            .eq('id', req.id);
+
+                          fetchAdminData();
+                        }}
+                        className="flex-1 py-2.5 gold-bg text-black rounded-xl font-black text-xs active:scale-95 transition-all"
+                      >
+                        อนุมัติ & เปิดแพ็คเกจ
+                      </button>
+                      <button
+                        onClick={async () => {
+                          await supabase.from('payment_requests')
+                            .update({ status: 'rejected', rejection_reason: 'Admin ปฏิเสธรายการ' })
+                            .eq('id', req.id);
+                          fetchAdminData();
+                        }}
+                        className="px-4 py-2.5 bg-red-500/15 text-red-400 border border-red-500/30 rounded-xl font-black text-xs active:scale-95 transition-all"
+                      >
+                        ปฏิเสธ
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
+      )}
+
+      {/* Bank Account Add/Edit Modal */}
+      {editingBank && (
+        <div className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setEditingBank(null)}>
+          <div className="glass-dark w-full max-w-sm rounded-2xl p-6 border border-white/10 shadow-2xl space-y-4" onClick={e => e.stopPropagation()}>
+            <h3 className="text-lg font-black text-white">
+              {editingBank === 'new' ? 'เพิ่มบัญชีรับเงิน' : 'แก้ไขบัญชีรับเงิน'}
+            </h3>
+
+            <div className="flex gap-2 bg-white/5 p-1 rounded-xl border border-white/10">
+              <button
+                type="button"
+                onClick={() => setBankForm({ ...bankForm, account_type: 'promptpay', bank_name: 'PromptPay' })}
+                className={`flex-1 py-2.5 rounded-lg font-black text-xs transition-all ${bankForm.account_type === 'promptpay' ? 'gold-bg text-black' : 'text-gray-400'}`}
+              >
+                PromptPay QR
+              </button>
+              <button
+                type="button"
+                onClick={() => setBankForm({ ...bankForm, account_type: 'bank', bank_name: bankForm.bank_name === 'PromptPay' ? 'กสิกรไทย (KBANK)' : bankForm.bank_name })}
+                className={`flex-1 py-2.5 rounded-lg font-black text-xs transition-all ${bankForm.account_type === 'bank' ? 'gold-bg text-black' : 'text-gray-400'}`}
+              >
+                บัญชีธนาคาร
+              </button>
+            </div>
+
+            <div>
+              <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest">ธนาคาร / ช่องทาง</label>
+              <select
+                value={bankForm.bank_name}
+                onChange={e => setBankForm({ ...bankForm, bank_name: e.target.value })}
+                className="w-full mt-1 p-3.5 bg-white/5 border border-white/10 rounded-xl text-white font-bold text-sm outline-none"
+              >
+                {THAI_BANKS.map(b => (
+                  <option key={b} value={b} className="bg-[#1a1a1a]">{b}</option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest">ชื่อบัญชี</label>
+              <input
+                type="text"
+                value={bankForm.account_name}
+                onChange={e => setBankForm({ ...bankForm, account_name: e.target.value })}
+                placeholder="เช่น นายสมชาย ใจดี"
+                className="w-full mt-1 p-3.5 bg-white/5 border border-white/10 rounded-xl text-white font-bold text-sm outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest">
+                {bankForm.account_type === 'promptpay' ? 'เบอร์โทร 10 หลัก / เลขบัตร 13 หลัก / e-Wallet 15 หลัก' : 'เลขที่บัญชี'}
+              </label>
+              <input
+                type="text"
+                value={bankForm.account_no}
+                onChange={e => setBankForm({ ...bankForm, account_no: e.target.value })}
+                placeholder={bankForm.account_type === 'promptpay' ? '0812345678' : '123-4-56789-0'}
+                className="w-full mt-1 p-3.5 bg-white/5 border border-white/10 rounded-xl text-white font-black text-sm outline-none"
+              />
+              {bankForm.account_type === 'promptpay' && bankForm.account_no && !isPromptPayId(bankForm.account_no) && (
+                <p className="text-[10px] text-amber-400 font-bold mt-1">
+                  รูปแบบ PromptPay ต้องเป็นเบอร์โทร 10 หลัก (ขึ้นต้นด้วย 0), เลขบัตร 13 หลัก หรือ e-Wallet 15 หลัก
+                </p>
+              )}
+            </div>
+
+            <div className="pt-2 space-y-2">
+              <button
+                disabled={bankSaving || !bankForm.account_name.trim() || !bankForm.account_no.trim()}
+                onClick={async () => {
+                  setBankSaving(true);
+                  const payload = {
+                    bank_name: bankForm.bank_name,
+                    account_name: bankForm.account_name.trim(),
+                    account_no: bankForm.account_no.trim(),
+                    account_type: bankForm.account_type,
+                    is_active: bankForm.is_active
+                  };
+                  if (editingBank === 'new') {
+                    await supabase.from('admin_bank_accounts').insert({ id: 'bank_' + generateId(), ...payload });
+                  } else {
+                    await supabase.from('admin_bank_accounts').update(payload).eq('id', editingBank);
+                  }
+                  setBankSaving(false);
+                  setEditingBank(null);
+                  fetchAdminData();
+                }}
+                className="w-full py-3.5 gold-bg text-black rounded-xl font-black text-sm disabled:opacity-50"
+              >
+                {bankSaving ? 'กำลังบันทึก...' : 'บันทึกบัญชี'}
+              </button>
+              <button onClick={() => setEditingBank(null)} className="w-full py-2.5 text-gray-500 font-black text-xs hover:text-white">
+                ยกเลิก
+              </button>
+            </div>
+          </div>
         </div>
       )}
 

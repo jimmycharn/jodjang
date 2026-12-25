@@ -216,6 +216,24 @@ export const AuthProvider = ({ children }) => {
         return { success: false, message: 'รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร' };
       }
 
+      // Guard against legacy users accidentally signing up again with an existing email
+      try {
+        const checkResp = await fetch('/api/auth-migrate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'check-email', email: normalizedEmail })
+        });
+        const checkData = await checkResp.json().catch(() => ({}));
+        if (checkResp.ok && checkData.exists) {
+          return {
+            success: false,
+            message: 'อีเมลนี้มีบัญชีอยู่แล้ว กรุณากด "เข้าสู่ระบบ" ด้วยรหัสผ่านเดิม'
+          };
+        }
+      } catch (checkErr) {
+        console.warn('Pre-signup email check failed:', checkErr.message);
+      }
+
       const { data, error } = await supabase.auth.signUp({
         email: normalizedEmail,
         password,

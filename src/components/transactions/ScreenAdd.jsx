@@ -47,7 +47,7 @@ const saveLastPrefs = (prefs) => {
 const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, showNotification, requestConfirm, setActiveWalletId }) => {
   const { user } = useAuth();
   const { categories, wallets, transactions, setTransactions, saveTransaction, deleteTransaction } = useData();
-  const { features: pkgFeatures } = usePackage();
+  const { features: pkgFeatures, isPremium } = usePackage();
   
   const savedDraft = !editTx && !prefillTx ? readDraft() : null;
   const lastPrefs = !editTx && !prefillTx && !savedDraft ? readLastPrefs() : null;
@@ -534,22 +534,26 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
                   <Icons.Mic size={20} />
                 </button>
               )}
-              <button
-                onClick={() => fileInputRef.current?.click()}
-                disabled={slipLoading}
-                className={`p-2 rounded-xl transition-all ${slipLoading ? 'text-gold-primary animate-pulse' : 'text-gray-400 hover:text-white'}`}
-                title="อัพโหลดรูปสลิป"
-              >
-                <Icons.ImageIcon size={20} />
-              </button>
-              <input 
-                type="file" 
-                ref={fileInputRef} 
-                onChange={handleSlipUpload} 
-                accept="image/*" 
-                multiple
-                className="hidden" 
-              />
+              {isPremium && (
+                <>
+                  <button
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={slipLoading}
+                    className={`p-2 rounded-xl transition-all ${slipLoading ? 'text-gold-primary animate-pulse' : 'text-gray-400 hover:text-white'}`}
+                    title="อัพโหลดรูปสลิป"
+                  >
+                    <Icons.ImageIcon size={20} />
+                  </button>
+                  <input 
+                    type="file" 
+                    ref={fileInputRef} 
+                    onChange={handleSlipUpload} 
+                    accept="image/*" 
+                    multiple
+                    className="hidden" 
+                  />
+                </>
+              )}
             </div>
           </div>
           <button

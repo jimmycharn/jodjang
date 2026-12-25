@@ -19,7 +19,7 @@ import { generateId, toLocalDateString, filterCategoriesForWallet } from './lib/
 function App() {
   const { user, loading: authLoading, isAdmin } = useAuth();
   const { categories, wallets, transactions, setTransactions, saveTransaction, loading: dataLoading } = useData();
-  const { features: pkgFeatures } = usePackage();
+  const { features: pkgFeatures, isPremium } = usePackage();
   
   const [activeTab, setActiveTab] = useState(() => {
     // Read initial tab from URL parameter for LIFF
@@ -445,37 +445,43 @@ function App() {
           </div>
         )}
 
-        {/* Quick Slip Upload Button (Left) */}
+        {/* Quick Action Floating Buttons (Slip Left + Voice Right) - Aligned with navbar */}
         {activeTab !== 'add' && !historySelectMode && (
-          <>
-            <button
-              onClick={() => globalSlipInputRef.current?.click()}
-              disabled={globalSlipLoading}
-              title="เพิ่มรายการจากสลิป"
-              className={`fixed bottom-24 left-5 w-12 h-12 rounded-full flex items-center justify-center shadow-xl z-50 transition-all active:scale-90 ${globalSlipLoading ? 'bg-amber-400 text-black animate-pulse shadow-amber-400/40' : 'gold-bg text-black'}`}
-            >
-              <Icons.ImageIcon size={20} />
-            </button>
-            <input
-              type="file"
-              ref={globalSlipInputRef}
-              onChange={handleGlobalSlipUpload}
-              accept="image/*"
-              multiple
-              className="hidden"
-            />
-          </>
-        )}
-
-        {/* Voice Button (Right) */}
-        {activeTab !== 'add' && !historySelectMode && !/Line/i.test(navigator.userAgent) && pkgFeatures.voice && (
-          <button
-            onClick={handleGlobalVoiceAdd}
-            title="เพิ่มรายการด้วยเสียง"
-            className={`fixed bottom-24 right-5 w-12 h-12 rounded-full flex items-center justify-center shadow-xl z-50 transition-all active:scale-90 ${isGlobalListening ? 'bg-red-500 text-white animate-pulse shadow-red-500/40' : 'gold-bg text-black'}`}
-          >
-            <Icons.Mic size={20} />
-          </button>
+          <div className="fixed bottom-24 left-0 right-0 mx-auto max-w-md px-4 flex justify-between items-center pointer-events-none z-50">
+            <div>
+              {isPremium && (
+                <>
+                  <button
+                    onClick={() => globalSlipInputRef.current?.click()}
+                    disabled={globalSlipLoading}
+                    title="เพิ่มรายการจากสลิป"
+                    className={`pointer-events-auto w-12 h-12 rounded-full flex items-center justify-center shadow-xl transition-all active:scale-90 ${globalSlipLoading ? 'bg-amber-400 text-black animate-pulse shadow-amber-400/40' : 'gold-bg text-black'}`}
+                  >
+                    <Icons.ImageIcon size={20} />
+                  </button>
+                  <input
+                    type="file"
+                    ref={globalSlipInputRef}
+                    onChange={handleGlobalSlipUpload}
+                    accept="image/*"
+                    multiple
+                    className="hidden"
+                  />
+                </>
+              )}
+            </div>
+            <div>
+              {!/Line/i.test(navigator.userAgent) && pkgFeatures.voice && (
+                <button
+                  onClick={handleGlobalVoiceAdd}
+                  title="เพิ่มรายการด้วยเสียง"
+                  className={`pointer-events-auto w-12 h-12 rounded-full flex items-center justify-center shadow-xl transition-all active:scale-90 ${isGlobalListening ? 'bg-red-500 text-white animate-pulse shadow-red-500/40' : 'gold-bg text-black'}`}
+                >
+                  <Icons.Mic size={20} />
+                </button>
+              )}
+            </div>
+          </div>
         )}
 
         {/* Confirm Modal */}

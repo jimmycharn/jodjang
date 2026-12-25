@@ -1,47 +1,159 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import QRCode from 'qrcode';
 import { usePackage } from '../../context/PackageContext';
+import { supabase } from '../../lib/supabase';
 import { Icons } from '../ui/Icons';
 import { formatCurrency } from '../../lib/utils';
+import { generatePromptPayPayload, isPromptPayId } from '../../lib/promptpay';
 
 const ScreenPackages = ({ onClose, showNotification }) => {
-  const { userVisiblePackages, currentPackage, subscription, subscribe, isPremium } = usePackage();
+  const { userVisiblePackages, currentPackage, subscription, subscribe, fetchSubscription } = usePackage();
   const [selectedPkg, setSelectedPkg] = useState(null);
-  const [showPayment, setShowPayment] = useState(false);
+  const [step, setStep] = useState('list'); // 'list' | 'payment' | 'slip' | 'success' | 'pending'
   const [processing, setProcessing] = useState(false);
-  const [paymentSuccess, setPaymentSuccess] = useState(false);
+
+  // Admin bank accounts & PromptPay QR
+  const [bankAccounts, setBankAccounts] = useState([]);
+  const [selectedBankId, setSelectedBankId] = useState('');
+  const [qrUrl, setQrUrl] = useState(null);
+
+  // SlipOK upload state
+  const [slipFile, setSlipFile] = useState(null);
+  const [slipPreview, setSlipPreview] = useState(null);
+  const [verifiedInfo, setVerifiedInfo] = useState(null);
+  const slipInputRef = useRef(null);
+
+  useEffect(() => {
+    const loadAdminBanks = async () => {
+      const { data, error } = await supabase
+        .from('admin_bank_accounts')
+        .select('*')
+        .eq('is_active', true)
+        .order('sort_order')
+        .order('created_at', { ascending: false });
+      if (!error && data && data.length > 0) {
+        setBankAccounts(data);
+        setSelectedBankId(data[0].id);
+      }
+    };
+    loadAdminBanks();
+  }, []);
+
+  const selectedBank = bankAccounts.find(b => b.id === selectedBankId) || null;
+  const canGenerateQr = Boolean(
+    selectedBank &&
+    (selectedBank.account_type === 'promptpay' || isPromptPayId(selectedBank.account_no)) &&
+    isPromptPayId(selectedBank.account_no)
+  );
+
+  // Generate real EMVCo PromptPay QR whenever selected bank or package price changes
+  useEffect(() => {
+    if (!canGenerateQr || !selectedPkg || selectedPkg.price <= 0) {
+      setQrUrl(null);
+      return;
+    }
+    const payload = generatePromptPayPayload(selectedBank.account_no, selectedPkg.price);
+    QRCode.toDataURL(payload, { width: 220, margin: 2 })
+      .then(url => setQrUrl(url))
+      .catch(() => setQrUrl(null));
+  }, [canGenerateQr, selectedBank, selectedPkg]);
 
   const handleSelectPackage = (pkg) => {
     if (pkg.slug === 'free') {
-      // ถ้าเลือกฟรี ก็ downgrade เลย
       if (currentPackage?.slug !== 'free') {
         setSelectedPkg(pkg);
-        setShowPayment(true);
+        setStep('payment');
       }
       return;
     }
     if (currentPackage?.id === pkg.id) return;
     setSelectedPkg(pkg);
-    setShowPayment(true);
+    setSlipFile(null);
+    setSlipPreview(null);
+    setStep('payment');
   };
 
-  const handlePayment = async () => {
+  const handleDowngradeToFree = async () => {
     if (!selectedPkg) return;
     setProcessing(true);
-
-    // Simulate payment processing
-    await new Promise(r => setTimeout(r, 2000));
-
-    const result = await subscribe(selectedPkg.id, 'promptpay');
+    const result = await subscribe(selectedPkg.id, 'free');
     setProcessing(false);
 
     if (result.success) {
-      setPaymentSuccess(true);
-      if (showNotification) {
-        showNotification(selectedPkg.slug === 'free' ? 'เปลี่ยนเป็นแพ็คเกจฟรีแล้ว' : `สมัคร${selectedPkg.name}สำเร็จ!`);
-      }
+      setStep('success');
+      showNotification?.('เปลี่ยนเป็นแพ็คเกจฟรีแล้ว', 'success');
     } else {
-      if (showNotification) showNotification(result.message || 'เกิดข้อผิดพลาด', 'error');
+      showNotification?.(result.message || 'เกิดข้อผิดพลาด', 'error');
     }
+  };
+
+  const handleSlipFileChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const validTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+    if (!validTypes.includes(file.type)) {
+      showNotification?.('รองรับเฉพาะไฟล์ JPG, PNG, WEBP', 'error');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      showNotification?.('ไฟล์ต้องมีขนาดไม่เกิน 5MB', 'error');
+      return;
+    }
+    setSlipFile(file);
+    const reader = new FileReader();
+    reader.onloadend = () => setSlipPreview(reader.result);
+    reader.readAsDataURL(file);
+  };
+
+  const handleVerifySlipSubmit = async () => {
+    if (!selectedPkg || !slipPreview) {
+      showNotification?.('กรุณาแนบรูปสลิปการโอนเงิน', 'error');
+      return;
+    }
+
+    setProcessing(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const response = await fetch('/api/verify-slip', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session?.access_token || ''}`
+        },
+        body: JSON.stringify({
+          base64Image: slipPreview,
+          fileName: slipFile?.name || 'slip.jpg',
+          packageId: selectedPkg.id,
+          bankAccountId: selectedBank?.id || null
+        })
+      });
+
+      const result = await response.json().catch(() => ({}));
+      setProcessing(false);
+
+      if (!response.ok || !result.success) {
+        showNotification?.(result.error || 'ตรวจสอบสลิปไม่สำเร็จ', 'error');
+        return;
+      }
+
+      if (result.approved) {
+        setVerifiedInfo(result.slipData || null);
+        await fetchSubscription();
+        setStep('success');
+        showNotification?.(`ยืนยันสลิปสำเร็จ! เปิดใช้งาน ${selectedPkg.name} แล้ว`, 'success');
+      } else if (result.pending) {
+        setStep('pending');
+        showNotification?.(result.message || 'ส่งสลิปเรียบร้อย รอ Admin ตรวจสอบ', 'warning');
+      }
+    } catch (err) {
+      setProcessing(false);
+      showNotification?.('เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ: ' + err.message, 'error');
+    }
+  };
+
+  const handleCopyAccount = (text) => {
+    navigator.clipboard?.writeText(text);
+    showNotification?.('คัดลอกเลขบัญชีแล้ว', 'success');
   };
 
   const getPackageIcon = (slug) => {
@@ -63,18 +175,18 @@ const ScreenPackages = ({ onClose, showNotification }) => {
   };
 
   const featureList = [
-    { key: 'voice', label: 'สั่งงานด้วยเสียง', icon: <Icons.Mic size={16} /> },
+    { key: 'voice', label: 'สั่งงานด้วยเสียง + อ่านสลิป AI', icon: <Icons.Mic size={16} /> },
     { key: 'max_wallets', label: 'กระเป๋าเงินไม่จำกัด', icon: <Icons.Wallet size={16} /> },
     { key: 'wallet_edit', label: 'เพิ่ม/ลบ/แก้ไขกระเป๋า', icon: <Icons.Settings size={16} /> },
     { key: 'csv_export', label: 'ส่งออกข้อมูล CSV', icon: <Icons.Download size={16} /> },
     { key: 'transfer', label: 'โอนเงินระหว่างกระเป๋า', icon: <Icons.TrendingUp size={16} /> },
   ];
 
-  // Payment Success Screen
-  if (paymentSuccess && selectedPkg) {
+  // 1. Success Screen
+  if (step === 'success' && selectedPkg) {
     const expiresAt = subscription?.expires_at ? new Date(subscription.expires_at) : null;
     return (
-      <div className="fixed inset-0 bg-[#0a0a0a] z-50 flex flex-col items-center justify-center max-w-md mx-auto w-full animate-scale-in p-8">
+      <div className="fixed inset-0 bg-[#0a0a0a] z-[60] flex flex-col items-center justify-center max-w-md mx-auto w-full animate-scale-in p-8">
         <div className="w-24 h-24 rounded-full bg-green-500/20 flex items-center justify-center mb-8 animate-pulse">
           <Icons.Check size={48} className="text-green-400" />
         </div>
@@ -84,7 +196,12 @@ const ScreenPackages = ({ onClose, showNotification }) => {
         <p className="text-gray-400 text-sm font-bold mb-2">แพ็คเกจ: {selectedPkg.name}</p>
         {selectedPkg.slug !== 'free' && (
           <>
-            <p className="text-gold-primary text-lg font-black mb-1">{formatCurrency(selectedPkg.price)}</p>
+            <p className="text-gold-primary text-lg font-black mb-1">
+              {formatCurrency(verifiedInfo?.amount || selectedPkg.price)}
+            </p>
+            {verifiedInfo?.transRef && (
+              <p className="text-gray-500 text-xs font-bold mb-1">Ref: {verifiedInfo.transRef}</p>
+            )}
             {expiresAt && (
               <p className="text-gray-500 text-xs font-bold">
                 หมดอายุ: {expiresAt.toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric' })}
@@ -102,12 +219,109 @@ const ScreenPackages = ({ onClose, showNotification }) => {
     );
   }
 
-  // Payment Screen
-  if (showPayment && selectedPkg) {
+  // 2. Pending Manual Review Screen (when SlipOK cannot auto-verify)
+  if (step === 'pending' && selectedPkg) {
     return (
-      <div className="fixed inset-0 bg-[#0a0a0a] z-50 flex flex-col max-w-md mx-auto w-full animate-slide-up">
+      <div className="fixed inset-0 bg-[#0a0a0a] z-[60] flex flex-col items-center justify-center max-w-md mx-auto w-full animate-scale-in p-8 text-center">
+        <div className="w-24 h-24 rounded-full bg-amber-500/20 flex items-center justify-center mb-8">
+          <Icons.Clock size={48} className="text-amber-400" />
+        </div>
+        <h2 className="text-2xl font-black text-white mb-2">ส่งสลิปเรียบร้อยแล้ว</h2>
+        <p className="text-gray-400 text-sm font-bold mb-2">แพ็คเกจ: {selectedPkg.name} ({formatCurrency(selectedPkg.price)})</p>
+        <p className="text-gray-500 text-xs font-bold leading-relaxed max-w-xs">
+          ระบบส่งคำขอชำระเงินให้ Admin ตรวจสอบแล้ว แพ็คเกจของคุณจะเปิดใช้งานทันทีเมื่ออนุมัติ
+        </p>
+        <button
+          onClick={onClose}
+          className="mt-10 w-full py-4 gold-bg text-black rounded-2xl font-black text-lg shadow-xl shadow-gold-900/20 active:scale-95 transition-all"
+        >
+          กลับหน้าหลัก
+        </button>
+      </div>
+    );
+  }
+
+  // 3. Slip Upload & SlipOK Verification Screen
+  if (step === 'slip' && selectedPkg) {
+    return (
+      <div className="fixed inset-0 bg-[#0a0a0a] z-[60] flex flex-col max-w-md mx-auto w-full animate-slide-up">
         <div className="p-6 border-b border-white/10 flex items-center gap-4 px-8">
-          <button onClick={() => { setShowPayment(false); setSelectedPkg(null); }} className="text-gray-500 hover:text-white transition-colors">
+          <button onClick={() => setStep('payment')} className="text-gray-500 hover:text-white transition-colors">
+            <Icons.ArrowLeft size={24} />
+          </button>
+          <div>
+            <h2 className="text-xl font-black text-white tracking-tight">ยืนยันด้วยสลิป</h2>
+            <p className="text-[11px] text-gray-500 font-bold">ตรวจสอบอัตโนมัติผ่าน SlipOK</p>
+          </div>
+        </div>
+
+        <div className="flex-1 overflow-y-auto p-6 space-y-5">
+          {/* Summary Banner */}
+          <div className="glass-dark p-4 rounded-xl border border-white/10 flex justify-between items-center">
+            <div>
+              <div className="text-xs text-gray-500 font-bold">แพ็คเกจที่เลือก</div>
+              <div className="text-sm font-black text-white">{selectedPkg.name} ({selectedPkg.duration_days} วัน)</div>
+            </div>
+            <div className="text-xl font-black gold-text">{formatCurrency(selectedPkg.price)}</div>
+          </div>
+
+          {/* Upload Area */}
+          <div
+            onClick={() => slipInputRef.current?.click()}
+            className="glass-dark rounded-2xl border-2 border-dashed border-gold-primary/40 p-6 text-center cursor-pointer hover:border-gold-primary transition-all"
+          >
+            {slipPreview ? (
+              <div className="space-y-3">
+                <img
+                  src={slipPreview}
+                  alt="Slip Preview"
+                  className="max-h-72 mx-auto rounded-xl object-contain shadow-lg"
+                />
+                <p className="text-xs text-gold-primary font-bold">แตะที่รูปเพื่อเปลี่ยนสลิป</p>
+              </div>
+            ) : (
+              <div className="py-10 space-y-3">
+                <div className="w-16 h-16 mx-auto rounded-2xl bg-gold-primary/15 text-gold-primary flex items-center justify-center">
+                  <Icons.Upload size={32} />
+                </div>
+                <div className="text-sm font-black text-white">แตะเพื่อเลือกรูปสลิปโอนเงิน</div>
+                <div className="text-xs text-gray-500 font-bold">รองรับ JPG, PNG, WEBP (ไม่เกิน 5MB)</div>
+              </div>
+            )}
+            <input
+              ref={slipInputRef}
+              type="file"
+              accept="image/jpeg,image/jpg,image/png,image/webp"
+              onChange={handleSlipFileChange}
+              className="hidden"
+            />
+          </div>
+        </div>
+
+        <div className="p-6 border-t border-white/10">
+          <button
+            onClick={handleVerifySlipSubmit}
+            disabled={processing || !slipPreview}
+            className="w-full py-5 gold-bg text-black rounded-2xl font-black text-base shadow-xl shadow-gold-900/20 active:scale-95 transition-all disabled:opacity-40"
+          >
+            {processing ? (
+              <span className="flex items-center justify-center gap-2">
+                <div className="w-5 h-5 border-2 border-black border-t-transparent rounded-full animate-spin"></div>
+                กำลังตรวจสอบสลิป...
+              </span>
+            ) : 'ตรวจสอบสลิปและเปิดใช้งาน'}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // 4. Payment Channel & PromptPay QR Screen
+  if (step === 'payment' && selectedPkg) {
+    return (
+      <div className="fixed inset-0 bg-[#0a0a0a] z-[60] flex flex-col max-w-md mx-auto w-full animate-slide-up">
+        <div className="p-6 border-b border-white/10 flex items-center gap-4 px-8">
+          <button onClick={() => { setStep('list'); setSelectedPkg(null); }} className="text-gray-500 hover:text-white transition-colors">
             <Icons.ArrowLeft size={24} />
           </button>
           <h2 className="text-xl font-black text-white tracking-tight">
@@ -148,52 +362,99 @@ const ScreenPackages = ({ onClose, showNotification }) => {
                 <h3 className="text-sm font-black text-red-400">คำเตือน</h3>
               </div>
               <p className="text-xs text-gray-400 font-bold leading-relaxed">
-                การเปลี่ยนเป็นแพ็คเกจฟรีจะทำให้คุณไม่สามารถใช้ฟีเจอร์พรีเมียมได้ 
-                เช่น สั่งงานด้วยเสียง, จัดการกระเป๋าเงิน, ส่งออก CSV 
-                แต่ข้อมูลทั้งหมดจะยังคงอยู่ คุณสามารถดูรายการของกระเป๋าอื่นได้ แต่ไม่สามารถเพิ่มหรือแก้ไขได้
+                การเปลี่ยนเป็นแพ็คเกจฟรีจะทำให้คุณไม่สามารถใช้ฟีเจอร์พรีเมียมได้
+                เช่น สั่งงานด้วยเสียง, อ่านสลิป AI, จัดการกระเป๋าเงิน, ส่งออก CSV
+                แต่ข้อมูลทั้งหมดจะยังคงอยู่
               </p>
             </div>
           ) : (
             <>
-              {/* Payment Method */}
+              {/* Payment Channels from SuperAdmin */}
               <div className="glass-dark p-6 rounded-xl border border-white/10">
                 <h3 className="text-sm font-black text-gray-400 uppercase tracking-widest mb-4">ช่องทางชำระเงิน</h3>
-                <div className="space-y-3">
-                  <div className="flex items-center gap-4 p-4 bg-white/5 rounded-2xl border border-gold-primary/30">
-                    <div className="w-10 h-10 rounded-xl bg-blue-500/20 flex items-center justify-center">
-                      <Icons.CreditCard size={20} className="text-blue-400" />
-                    </div>
-                    <div className="flex-1">
-                      <div className="text-sm font-black text-white">PromptPay / QR Code</div>
-                      <div className="text-[10px] text-gray-500 font-bold">สแกนจ่ายผ่าน Mobile Banking</div>
-                    </div>
-                    <div className="w-5 h-5 rounded-full border-2 border-gold-primary flex items-center justify-center">
-                      <div className="w-2.5 h-2.5 rounded-full gold-bg"></div>
-                    </div>
+                {bankAccounts.length === 0 ? (
+                  <div className="text-center py-6 text-xs text-amber-400 font-bold">
+                    ยังไม่ได้ตั้งค่าบัญชีรับเงิน กรุณาติดต่อ Admin เพื่อเพิ่มบัญชีในหน้า Admin Dashboard
                   </div>
-                </div>
+                ) : (
+                  <div className="space-y-3">
+                    {bankAccounts.map(acc => {
+                      const isSel = acc.id === selectedBankId;
+                      return (
+                        <div
+                          key={acc.id}
+                          onClick={() => setSelectedBankId(acc.id)}
+                          className={`flex items-center gap-4 p-4 rounded-2xl border cursor-pointer transition-all ${isSel ? 'bg-white/5 border-gold-primary/50' : 'bg-white/[0.02] border-white/5 hover:border-white/15'}`}
+                        >
+                          <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${acc.account_type === 'promptpay' ? 'bg-gold-primary/20 text-gold-primary' : 'bg-blue-500/20 text-blue-400'}`}>
+                            <Icons.CreditCard size={20} />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <div className="text-sm font-black text-white truncate">
+                              {acc.account_type === 'promptpay' ? 'PromptPay / QR Code' : acc.bank_name}
+                            </div>
+                            <div className="text-[11px] text-gray-400 font-bold truncate">{acc.account_name}</div>
+                            <div className="text-[11px] text-gray-500 font-bold">{acc.account_no}</div>
+                          </div>
+                          <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${isSel ? 'border-gold-primary' : 'border-gray-600'}`}>
+                            {isSel && <div className="w-2.5 h-2.5 rounded-full gold-bg"></div>}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
-              {/* QR Code Placeholder */}
-              <div className="glass-dark p-6 rounded-xl border border-white/10 text-center">
-                <div className="w-48 h-48 mx-auto bg-white rounded-2xl flex items-center justify-center mb-4">
-                  <div className="text-center">
-                    <Icons.CreditCard size={48} className="text-gray-400 mx-auto mb-2" />
-                    <p className="text-xs text-gray-500 font-bold">QR Code</p>
-                    <p className="text-lg font-black text-black">{formatCurrency(selectedPkg.price)}</p>
-                  </div>
+              {/* PromptPay QR or Bank Transfer Details */}
+              {selectedBank && (
+                <div className="glass-dark p-6 rounded-xl border border-white/10 text-center space-y-4">
+                  {canGenerateQr && qrUrl ? (
+                    <>
+                      <div className="inline-block p-3 bg-white rounded-2xl shadow-lg">
+                        <img src={qrUrl} alt="PromptPay QR" className="w-52 h-52 object-contain" />
+                      </div>
+                      <div>
+                        <p className="text-sm font-black text-white">{selectedBank.account_name}</p>
+                        <p className="text-xs text-gray-400 font-bold mt-0.5">
+                          PromptPay: {selectedBank.account_no} • ยอด {formatCurrency(selectedPkg.price)}
+                        </p>
+                      </div>
+                      <p className="text-xs text-gray-500 font-bold">สแกน QR Code ด้วยแอปธนาคารเพื่อชำระเงิน</p>
+                    </>
+                  ) : (
+                    <div className="space-y-3 py-2">
+                      <div className="text-xs font-black text-gray-400 uppercase tracking-widest">{selectedBank.bank_name}</div>
+                      <div className="text-2xl font-black gold-text tracking-wider">{selectedBank.account_no}</div>
+                      <div className="text-sm font-bold text-white">{selectedBank.account_name}</div>
+                      <div className="text-xs text-gray-400 font-bold">ยอดโอน: {formatCurrency(selectedPkg.price)}</div>
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => handleCopyAccount(selectedBank.account_no)}
+                    className="px-5 py-2.5 rounded-xl bg-white/5 border border-white/10 text-xs font-black text-white hover:border-gold-primary/40 active:scale-95 transition-all"
+                  >
+                    คัดลอกหมายเลขบัญชี
+                  </button>
                 </div>
-                <p className="text-xs text-gray-500 font-bold">สแกน QR Code เพื่อชำระเงิน</p>
-              </div>
+              )}
             </>
           )}
         </div>
 
-        {/* Confirm Button */}
+        {/* Confirm / Next Button */}
         <div className="p-6 border-t border-white/10">
           <button
-            onClick={handlePayment}
-            disabled={processing}
+            onClick={() => {
+              if (selectedPkg.slug === 'free') {
+                handleDowngradeToFree();
+              } else {
+                setStep('slip');
+              }
+            }}
+            disabled={processing || (selectedPkg.slug !== 'free' && bankAccounts.length === 0)}
             className="w-full py-5 gold-bg text-black rounded-2xl font-black text-lg shadow-xl shadow-gold-900/20 active:scale-95 transition-all disabled:opacity-50"
           >
             {processing ? (
@@ -201,16 +462,18 @@ const ScreenPackages = ({ onClose, showNotification }) => {
                 <div className="w-5 h-5 border-2 border-black border-t-transparent rounded-full animate-spin"></div>
                 กำลังดำเนินการ...
               </span>
-            ) : selectedPkg.slug === 'free' ? 'ยืนยันเปลี่ยนแพ็คเกจ' : `ยืนยันชำระ ${formatCurrency(selectedPkg.price)}`}
+            ) : selectedPkg.slug === 'free'
+              ? 'ยืนยันเปลี่ยนแพ็คเกจ'
+              : `ยืนยันชำระ ${formatCurrency(selectedPkg.price)} (แนบสลิป)`}
           </button>
         </div>
       </div>
     );
   }
 
-  // Package List Screen
+  // 5. Package List Screen
   return (
-    <div className="fixed inset-0 bg-[#0a0a0a] z-50 flex flex-col max-w-md mx-auto w-full animate-slide-up">
+    <div className="fixed inset-0 bg-[#0a0a0a] z-[60] flex flex-col max-w-md mx-auto w-full animate-slide-up">
       <div className="p-6 border-b border-white/10 flex items-center gap-4 px-8">
         <button onClick={onClose} className="text-gray-500 hover:text-white transition-colors">
           <Icons.ArrowLeft size={24} />
@@ -258,43 +521,26 @@ const ScreenPackages = ({ onClose, showNotification }) => {
                   {pkg.price === 0 ? 'ฟรี' : formatCurrency(pkg.price).replace('฿', '')}
                 </span>
                 {pkg.price > 0 && (
-                  <>
-                    <span className="text-lg font-black text-gold-primary ml-1">฿</span>
-                    <span className="text-sm text-gray-500 font-bold ml-2">
-                      / {pkg.duration_days === 30 ? 'เดือน' : pkg.duration_days === 365 ? 'ปี' : `${pkg.duration_days} วัน`}
-                    </span>
-                  </>
-                )}
-                {pkg.slug === 'yearly' && (
-                  <div className="text-xs text-green-400 font-bold mt-1">ประหยัด {formatCurrency(60 * 12 - 365)} ต่อปี</div>
+                  <span className="text-sm text-gray-500 font-bold ml-1">
+                    บาท / {pkg.duration_days === 30 ? 'เดือน' : pkg.duration_days === 365 ? 'ปี' : `${pkg.duration_days} วัน`}
+                  </span>
                 )}
               </div>
 
               {/* Features */}
               <div className="space-y-2 border-t border-white/5 pt-4">
-                {featureList.map(f => {
-                  const enabled = f.key === 'max_wallets' ? (features[f.key] || 1) > 1 : features[f.key];
+                {featureList.map(feat => {
+                  const enabled = feat.key === 'max_wallets' ? (features.max_wallets > 1) : !!features[feat.key];
                   return (
-                    <div key={f.key} className="flex items-center gap-3">
-                      {enabled ? (
-                        <Icons.Check size={14} className="text-green-400" />
-                      ) : (
-                        <Icons.X size={14} className="text-red-400/50" />
-                      )}
-                      <span className={`text-xs font-bold ${enabled ? 'text-gray-300' : 'text-gray-600 line-through'}`}>
-                        {f.label}
+                    <div key={feat.key} className={`flex items-center gap-3 text-xs font-bold ${enabled ? 'text-gray-300' : 'text-gray-600 line-through'}`}>
+                      <span className={enabled ? 'text-green-400' : 'text-gray-600'}>
+                        {enabled ? <Icons.Check size={14} /> : <Icons.X size={14} />}
                       </span>
+                      <span>{feat.label}</span>
                     </div>
                   );
                 })}
               </div>
-
-              {/* CTA */}
-              {!isCurrent && (
-                <button className={`w-full mt-4 py-3 rounded-2xl font-black text-sm transition-all ${pkg.slug === 'free' ? 'bg-white/5 text-gray-400 border border-white/10' : 'gold-bg text-black shadow-lg shadow-gold-900/20'}`}>
-                  {pkg.slug === 'free' ? 'เปลี่ยนเป็นฟรี' : `สมัคร ${pkg.name}`}
-                </button>
-              )}
             </div>
           );
         })}

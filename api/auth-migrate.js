@@ -17,9 +17,9 @@ export default async function handler(req, res) {
     return res.status(500).json({ success: false, error: 'เซิร์ฟเวอร์ยังไม่ได้ตั้งค่า SUPABASE_SERVICE_ROLE_KEY' });
   }
 
-  const { email, password } = req.body || {};
-  if (!email || typeof email !== 'string' || !password || typeof password !== 'string') {
-    return res.status(400).json({ success: false, error: 'กรุณากรอกอีเมลและรหัสผ่าน' });
+  const { action, email, password } = req.body || {};
+  if (!email || typeof email !== 'string') {
+    return res.status(400).json({ success: false, error: 'กรุณากรอกอีเมล' });
   }
 
   const normalizedEmail = email.trim().toLowerCase();
@@ -45,6 +45,18 @@ export default async function handler(req, res) {
         .maybeSingle();
       legacyUser = byEmail.data;
       lookupError = byEmail.error;
+    }
+
+    // Signup guard: check if email already exists in legacy public.users
+    if (action === 'check-email') {
+      if (lookupError) {
+        return res.status(500).json({ success: false, error: 'ไม่สามารถตรวจสอบอีเมลได้' });
+      }
+      return res.status(200).json({ success: true, exists: Boolean(legacyUser) });
+    }
+
+    if (!password || typeof password !== 'string') {
+      return res.status(400).json({ success: false, error: 'กรุณากรอกอีเมลและรหัสผ่าน' });
     }
 
     if (lookupError || !legacyUser || !legacyUser.password_hash || legacyUser.password_hash === '[migrated]') {

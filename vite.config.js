@@ -17,11 +17,18 @@ const localApiPlugin = (env) => ({
     if (env.SUPABASE_SERVICE_ROLE_KEY && !process.env.SUPABASE_SERVICE_ROLE_KEY) {
       process.env.SUPABASE_SERVICE_ROLE_KEY = env.SUPABASE_SERVICE_ROLE_KEY;
     }
+    if (env.SLIPOK_URL && !process.env.SLIPOK_URL) {
+      process.env.SLIPOK_URL = env.SLIPOK_URL;
+    }
+    if (env.SLIPOK_API_KEY && !process.env.SLIPOK_API_KEY) {
+      process.env.SLIPOK_API_KEY = env.SLIPOK_API_KEY;
+    }
 
     const routes = {
       '/api/ai-parse': () => import('./api/ai-parse.js'),
       '/api/read-slip': () => import('./api/read-slip.js'),
       '/api/auth-migrate': () => import('./api/auth-migrate.js'),
+      '/api/verify-slip': () => import('./api/verify-slip.js'),
     };
 
     server.middlewares.use(async (req, res, next) => {
