@@ -44,6 +44,9 @@ const seedDefaultUserData = async (userId) => {
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [isPasswordRecovery, setIsPasswordRecovery] = useState(() =>
+    typeof window !== 'undefined' && window.location.hash.includes('type=recovery')
+  );
   const loadedUserIdRef = useRef(null);
   const inFlightProfileRef = useRef(null);
 
@@ -149,9 +152,17 @@ export const AuthProvider = ({ children }) => {
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (!mounted) return;
+      if (event === 'PASSWORD_RECOVERY') {
+        setIsPasswordRecovery(true);
+        if (session?.user && loadedUserIdRef.current !== session.user.id) {
+          loadOrCreateProfile(session.user);
+        }
+        return;
+      }
       if (event === 'SIGNED_OUT' || !session?.user) {
         loadedUserIdRef.current = null;
         setUser(null);
+        setIsPasswordRecovery(false);
         return;
       }
       // Ignore TOKEN_REFRESHED or redundant SIGNED_IN on tab focus when same user is already loaded
@@ -275,9 +286,86 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  const updateProfileName = async (newName) => {
+    if (!user) return { success: false, message: 'กรุณาเข้าสู่ระบบ' };
+    const cleanName = String(newName || '').trim();
+    if (!cleanName) return { success: false, message: 'กรุณากรอกชื่อที่ต้องการเปลี่ยน' };
+    try {
+      const { error: dbErr } = await supabase
+        .from('users')
+        .update({ name: cleanName })
+        .eq('id', user.id);
+      if (dbErr) return { success: false, message: dbErr.message };
+
+      await supabase.auth.updateUser({ data: { name: cleanName } }).catch(() => {});
+      setUser(prev => (prev ? { ...prev, name: cleanName } : prev));
+      return { success: true };
+    } catch (error) {
+      return { success: false, message: error.message };
+    }
+  };
+
+  const changePassword = async (currentPassword, newPassword, { skipCurrentCheck = false } = {}) => {
+    if (!newPassword || newPassword.length < 6) {
+      return { success: false, message: 'รหัสผ่านใหม่ต้องมีอย่างน้อย 6 ตัวอักษร' };
+    }
+    try {
+      if (!skipCurrentCheck) {
+        const userEmail = (user?.email || '').trim().toLowerCase();
+        if (!currentPassword) {
+          return { success: false, message: 'กรุณากรอกรหัสผ่านปัจจุบัน' };
+        }
+        const { error: verifyErr } = await supabase.auth.signInWithPassword({
+          email: userEmail,
+          password: currentPassword
+        });
+        if (verifyErr) {
+          return { success: false, message: 'รหัสผ่านปัจจุบันไม่ถูกต้อง' };
+        }
+      }
+
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) {
+        return { success: false, message: error.message };
+      }
+      return { success: true };
+    } catch (error) {
+      return { success: false, message: error.message };
+    }
+  };
+
+  const sendPasswordResetEmail = async (targetEmail) => {
+    const normalizedEmail = String(targetEmail || user?.email || '').trim().toLowerCase();
+    if (!normalizedEmail) {
+      return { success: false, message: 'กรุณากรอกอีเมล' };
+    }
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(normalizedEmail, {
+        redirectTo: window.location.origin
+      });
+      if (error) {
+        return { success: false, message: error.message };
+      }
+      return {
+        success: true,
+        message: `ส่งลิงก์ตั้งรหัสผ่านใหม่ไปที่ ${normalizedEmail} แล้ว กรุณาตรวจสอบกล่องจดหมาย (หรือโฟลเดอร์สแปม)`
+      };
+    } catch (error) {
+      return { success: false, message: error.message };
+    }
+  };
+
+  const clearPasswordRecovery = () => {
+    setIsPasswordRecovery(false);
+    if (typeof window !== 'undefined' && window.location.hash.includes('type=recovery')) {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
+  };
+
   const logout = async () => {
     localStorage.removeItem('money_tracker_user');
     loadedUserIdRef.current = null;
+    setIsPasswordRecovery(false);
     await supabase.auth.signOut();
     setUser(null);
   };
@@ -285,7 +373,19 @@ export const AuthProvider = ({ children }) => {
   const isAdmin = user?.role === 'admin';
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, signup, logout, isAdmin }}>
+    <AuthContext.Provider value={{
+      user,
+      loading,
+      login,
+      signup,
+      logout,
+      isAdmin,
+      isPasswordRecovery,
+      clearPasswordRecovery,
+      updateProfileName,
+      changePassword,
+      sendPasswordResetEmail
+    }}>
       {children}
     </AuthContext.Provider>
   );

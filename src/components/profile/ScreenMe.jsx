@@ -4,14 +4,17 @@ import { usePackage } from '../../context/PackageContext';
 import { Icons } from '../ui/Icons';
 import { formatThaiDate } from '../../lib/utils';
 import ScreenPackages from '../packages/ScreenPackages';
+import ProfileSettingsModal from './ProfileSettingsModal';
 import { useBackHandler } from '../../hooks/useBackHandler';
 
 const ScreenMe = ({ onOpenAdmin, showNotification }) => {
   const { user, logout, isAdmin } = useAuth();
   const { currentPackage, subscription, isPremium } = usePackage();
   const [showPackages, setShowPackages] = useState(false);
+  const [showProfileSettings, setShowProfileSettings] = useState(false);
 
   useBackHandler(showPackages, () => setShowPackages(false));
+  useBackHandler(showProfileSettings, () => setShowProfileSettings(false));
 
   const expiresAt = subscription?.expires_at ? new Date(subscription.expires_at) : null;
   const daysLeft = expiresAt ? Math.max(0, Math.ceil((expiresAt - new Date()) / (1000 * 60 * 60 * 24))) : null;
@@ -86,7 +89,24 @@ const ScreenMe = ({ onOpenAdmin, showNotification }) => {
         </div>
       </div>
 
-      <div className="w-full space-y-4 pb-32">
+      <div className="w-full space-y-3 pb-32">
+        {/* Profile Settings Button */}
+        <div
+          onClick={() => setShowProfileSettings(true)}
+          className="w-full glass-dark p-4 rounded-2xl border border-white/10 cursor-pointer hover:border-gold-primary/30 transition-all active:scale-[0.98] flex items-center justify-between gap-3"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-11 h-11 rounded-xl bg-gold-primary/15 text-gold-primary flex items-center justify-center shrink-0">
+              <Icons.Settings size={20} />
+            </div>
+            <div className="min-w-0">
+              <div className="text-sm font-black text-white">ตั้งค่าโปรไฟล์</div>
+              <div className="text-xs text-gray-500 font-bold truncate">เปลี่ยนชื่อ, เปลี่ยนรหัสผ่าน</div>
+            </div>
+          </div>
+          <Icons.ChevronRight size={16} className="text-gray-500 shrink-0" />
+        </div>
+
         {/* Upgrade Button for free users */}
         {!isPremium && (
           <button
@@ -117,6 +137,9 @@ const ScreenMe = ({ onOpenAdmin, showNotification }) => {
 
       {showPackages && (
         <ScreenPackages onClose={() => setShowPackages(false)} showNotification={showNotification} />
+      )}
+      {showProfileSettings && (
+        <ProfileSettingsModal onClose={() => setShowProfileSettings(false)} showNotification={showNotification} />
       )}
     </div>
   );

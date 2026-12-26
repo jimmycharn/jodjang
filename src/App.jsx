@@ -18,7 +18,11 @@ import { generateId, toLocalDateString, formatThaiDateLong, filterCategoriesForW
 import { useBackHandler } from './hooks/useBackHandler';
 
 function App() {
-  const { user, loading: authLoading, isAdmin, logout } = useAuth();
+  const { user, loading: authLoading, isAdmin, logout, isPasswordRecovery, clearPasswordRecovery, changePassword } = useAuth();
+  const [recoveryPw, setRecoveryPw] = useState('');
+  const [recoveryConfirm, setRecoveryConfirm] = useState('');
+  const [recoverySaving, setRecoverySaving] = useState(false);
+  const [recoveryError, setRecoveryError] = useState('');
   const { categories, wallets, transactions, setTransactions, saveTransaction, loading: dataLoading } = useData();
   const { features: pkgFeatures, isPremium } = usePackage();
   
@@ -378,6 +382,95 @@ function App() {
 
   if (!user) {
     return <ScreenAuth />;
+  }
+
+  if (isPasswordRecovery) {
+    return (
+      <div className="min-h-screen bg-[#0a0a0a] text-white flex items-center justify-center px-3 py-6">
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setRecoveryError('');
+            if (recoveryPw.length < 6) {
+              setRecoveryError('รหัสผ่านใหม่ต้องมีอย่างน้อย 6 ตัวอักษร');
+              return;
+            }
+            if (recoveryPw !== recoveryConfirm) {
+              setRecoveryError('รหัสผ่านใหม่และยืนยันรหัสผ่านไม่ตรงกัน');
+              return;
+            }
+            setRecoverySaving(true);
+            const res = await changePassword('', recoveryPw, { skipCurrentCheck: true });
+            setRecoverySaving(false);
+            if (!res.success) {
+              setRecoveryError(res.message || 'ตั้งรหัสผ่านใหม่ไม่สำเร็จ');
+              return;
+            }
+            setRecoveryPw('');
+            setRecoveryConfirm('');
+            clearPasswordRecovery();
+            showNotification('ตั้งรหัสผ่านใหม่เรียบร้อยแล้ว', 'success');
+          }}
+          className="max-w-sm w-full glass-dark border border-white/10 rounded-2xl p-5 shadow-2xl space-y-4"
+        >
+          <div className="text-center space-y-2">
+            <div className="w-14 h-14 mx-auto rounded-2xl bg-gold-primary/15 text-gold-primary flex items-center justify-center">
+              <Icons.Lock size={28} />
+            </div>
+            <h1 className="text-xl font-black text-white">ตั้งรหัสผ่านใหม่</h1>
+            <p className="text-xs text-gray-500 font-bold break-all">{user?.email}</p>
+          </div>
+
+          {recoveryError && (
+            <div className="p-3 bg-red-500/10 border border-red-500/25 rounded-xl text-xs text-red-400 font-bold text-center">
+              {recoveryError}
+            </div>
+          )}
+
+          <div className="space-y-1.5">
+            <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest ml-1">รหัสผ่านใหม่</label>
+            <input
+              type="password"
+              value={recoveryPw}
+              onChange={e => setRecoveryPw(e.target.value)}
+              placeholder="อย่างน้อย 6 ตัวอักษร"
+              minLength={6}
+              required
+              className="w-full p-3.5 bg-white/5 border border-white/10 rounded-xl outline-none font-bold text-white text-sm focus:border-gold-primary/40"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest ml-1">ยืนยันรหัสผ่านใหม่</label>
+            <input
+              type="password"
+              value={recoveryConfirm}
+              onChange={e => setRecoveryConfirm(e.target.value)}
+              placeholder="กรอกรหัสผ่านใหม่อีกครั้ง"
+              minLength={6}
+              required
+              className="w-full p-3.5 bg-white/5 border border-white/10 rounded-xl outline-none font-bold text-white text-sm focus:border-gold-primary/40"
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={recoverySaving}
+            className="w-full py-3.5 gold-bg text-black rounded-xl font-black text-sm shadow-lg shadow-gold-900/20 active:scale-[0.98] transition-all disabled:opacity-50"
+          >
+            {recoverySaving ? 'กำลังบันทึก...' : 'บันทึกรหัสผ่านใหม่'}
+          </button>
+
+          <button
+            type="button"
+            onClick={clearPasswordRecovery}
+            className="w-full py-2 text-xs font-bold text-gray-500 hover:text-white transition-colors"
+          >
+            ข้ามไปหน้าหลัก
+          </button>
+        </form>
+      </div>
+    );
   }
 
   if (user.is_blocked) {
