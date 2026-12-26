@@ -70,6 +70,14 @@ export default async function handler(req, res) {
         return res.status(500).json({ success: false, error: updateErr.message });
       }
 
+      // Also ban/unban in Supabase Auth so existing tokens cannot keep hitting Supabase APIs
+      const { error: banErr } = await supabaseAdmin.auth.admin.updateUserById(targetUserId, {
+        ban_duration: nextBlocked ? '876000h' : 'none'
+      });
+      if (banErr && !String(banErr.message || '').toLowerCase().includes('not found')) {
+        console.warn('auth.admin.updateUserById ban warning:', banErr.message);
+      }
+
       return res.status(200).json({ success: true, is_blocked: nextBlocked });
     }
 

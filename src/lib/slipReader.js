@@ -1,22 +1,18 @@
 import { toLocalDateString } from './utils';
+import { supabase } from './supabase';
 
 export const readSlipWithAI = async (base64Image) => {
-  // Prompt to extract information from slip (Thai bank slips)
-  const prompt = `วิเคราะห์รูปสลิปธนาคารนี้และดึงข้อมูลออกมาเป็น JSON:
-{
-  "amount": <number, จำนวนเงินที่โอน>,
-  "date_raw": "<string, วันที่ตามที่เห็นในสลิป คัดลอกมาตรงๆ เช่น '18 ก.พ. 2569' หรือ '18/02/69'>",
-  "type": "<string, 'expense' ถ้าเป็นการโอนออก/จ่ายเงิน, 'income' ถ้าเป็นการรับเงิน โดยปกติสลิปจะเป็น expense>",
-  "note": "<string, ชื่อผู้รับหรือธนาคาร คำอธิบายสั้นๆ>",
-  "ref": "<string, เลขอ้างอิงธุรกรรม ถ้าไม่มีให้ใส่ string ว่าง>"
-}
-ตอบเป็น JSON เท่านั้น ห้ามใส่ markdown หรือข้อความอื่น`;
-
   try {
+    const { data: { session } } = await supabase.auth.getSession();
+    const headers = { 'Content-Type': 'application/json' };
+    if (session?.access_token) {
+      headers.Authorization = `Bearer ${session.access_token}`;
+    }
+
     const response = await fetch('/api/read-slip', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ base64Image, prompt })
+      headers,
+      body: JSON.stringify({ base64Image })
     });
 
     const result = await response.json().catch(() => ({}));

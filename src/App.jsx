@@ -33,6 +33,23 @@ function App() {
   const [editTx, setEditTx] = useState(null);
   const [prefillTx, setPrefillTx] = useState(null);
   const [historyPresetFilter, setHistoryPresetFilter] = useState(null);
+  const getDefaultHistoryFilters = () => ({
+    filterType: 'all',
+    filterCatId: 'all',
+    startDate: toLocalDateString(new Date(new Date().getFullYear(), new Date().getMonth(), 1)),
+    endDate: toLocalDateString(new Date()),
+    searchQuery: '',
+    showSearch: false,
+    showFilters: false
+  });
+  const [historyFilters, setHistoryFilters] = useState(getDefaultHistoryFilters);
+
+  // Preserve History filters while adding/editing transactions; reset when navigating to other tabs
+  useEffect(() => {
+    if (activeTab !== 'history' && activeTab !== 'add') {
+      setHistoryFilters(getDefaultHistoryFilters());
+    }
+  }, [activeTab]);
   const [notification, setNotification] = useState(null);
   const [confirmDialog, setConfirmDialog] = useState({ isOpen: false, title: '', message: '', onConfirm: null });
   const [isGlobalListening, setIsGlobalListening] = useState(false);
@@ -443,7 +460,7 @@ function App() {
             setActiveTab={setActiveTab}
             showNotification={showNotification}
             requestConfirm={requestConfirm}
-            setActiveWalletId={setActiveWalletId}
+            setActiveWalletId={(id) => setActiveWalletId(prev => (prev === 'all' ? 'all' : id))}
           />
         )}
         {activeTab === 'history' && (
@@ -456,6 +473,9 @@ function App() {
             showNotification={showNotification}
             presetFilter={historyPresetFilter}
             onConsumePreset={() => setHistoryPresetFilter(null)}
+            filters={historyFilters}
+            setFilters={setHistoryFilters}
+            onResetFilters={() => setHistoryFilters(getDefaultHistoryFilters())}
           />
         )}
         {activeTab === 'savings' && (

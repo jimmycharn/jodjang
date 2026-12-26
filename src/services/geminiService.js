@@ -51,7 +51,6 @@ const buildSystemPrompt = (categories) => {
 };
 
 export const processWithGemini = async (text, categories, options = {}) => {
-  const systemPrompt = buildSystemPrompt(categories);
   const todayDate = toLocalDateString(new Date());
 
   try {
@@ -66,7 +65,6 @@ export const processWithGemini = async (text, categories, options = {}) => {
       headers,
       body: JSON.stringify({
         text,
-        systemPrompt,
         categories: (categories || []).map(c => ({ name: c.name, type: c.type })),
         todayDate,
         ...options

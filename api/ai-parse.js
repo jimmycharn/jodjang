@@ -1,5 +1,38 @@
 import crypto from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
+import { verifyAiAccess } from './_authPackage.js';
+
+const buildServerSystemPrompt = (categories, todayDate) => {
+  const catsString = (categories && categories.length > 0)
+    ? categories.slice(0, 50).map(c => `${String(c.name || '').slice(0, 40)} (${c.type === 'income' ? 'income' : 'expense'})`).join(', ')
+    : 'อื่นๆ';
+
+  const dateStr = (todayDate && /^\d{4}-\d{2}-\d{2}$/.test(todayDate))
+    ? todayDate
+    : new Date().toISOString().split('T')[0];
+
+  return `คุณคือผู้ช่วยวิเคราะห์รายรับรายจ่ายภาษาไทย ตอบกลับเป็น JSON เท่านั้น ห้ามใช้ Markdown code block
+
+## ข้อมูลสำคัญ
+- วันที่ปัจจุบัน: ${dateStr}
+- หมวดหมู่ที่มี: ${catsString}
+
+## กฎการวิเคราะห์
+1. **ชื่อคน vs สิ่งของ**: หากมีคำที่อาจเป็นชื่อคน (เช่น ข้าวหอม, มะลิ, น้ำผึ้ง) ให้พิจารณาบริบท
+2. **การจัดหมวดหมู่ตามบริบท**: เลือกจากหมวดหมู่ที่มีเท่านั้น ถ้าไม่แน่ใจใช้ "อื่นๆ"
+3. **เกี่ยวกับวันที่**: ไม่มีข้อมูลวันที่ → วันที่ปัจจุบัน, เมื่อวาน → -1 วัน, เมื่อวานซืน → -2 วัน
+4. **note**: ใส่รายละเอียดสั้นๆ ที่เป็นประโยชน์
+5. **จำนวนเงิน (amount)**: หากไม่ได้ระบุจำนวนเงินหรือราคา ห้ามเดาตัวเลข ให้ใส่ 0
+
+## Format JSON (ต้องตอบ JSON เท่านั้น)
+{
+  "amount": number,
+  "type": "expense" | "income",
+  "categoryName": string,
+  "date": "YYYY-MM-DD",
+  "note": string
+}`;
+};
 
 const getSupabaseAdmin = () => {
   const url = process.env.SUPABASE_URL;
@@ -263,27 +296,24 @@ export default async function handler(req, res) {
   const groqApiKey = process.env.GROQ_API_KEY;
   const openRouterKey = process.env.OPENROUTER_API_KEY;
 
-  const { text, systemPrompt, categories = [], todayDate, overrideProvider, skipLog = false } = req.body || {};
-  if (!text || typeof text !== 'string' || !systemPrompt || typeof systemPrompt !== 'string') {
+  const { text, categories = [], todayDate, overrideProvider, skipLog = false } = req.body || {};
+  if (!text || typeof text !== 'string' || !text.trim()) {
     return res.status(400).json({ success: false, error: 'ข้อมูลไม่ครบถ้วน' });
   }
+  const safeText = text.trim().slice(0, 500);
+  const systemPrompt = buildServerSystemPrompt(categories, todayDate);
 
   const supabaseAdmin = getSupabaseAdmin();
-  const provider = overrideProvider || (await getConfiguredProvider(supabaseAdmin));
-  const startedAt = Date.now();
-
-  // Resolve caller user_id from Supabase JWT (for per-user AI cost tracking)
-  let callerUserId = null;
-  const authHeader = req.headers.authorization || '';
-  const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
-  if (supabaseAdmin && bearerToken) {
-    try {
-      const { data: authData } = await supabaseAdmin.auth.getUser(bearerToken);
-      callerUserId = authData?.user?.id || null;
-    } catch {
-      // ignore invalid token for logging
-    }
+  const access = await verifyAiAccess(req, supabaseAdmin, 'voice');
+  if (!access.ok) {
+    return res.status(access.status).json({ success: false, error: access.error });
   }
+
+  const callerUserId = access.userId;
+  // Only Admin can override provider or skip logging (for live benchmark)
+  const provider = (access.isAdmin && overrideProvider) ? overrideProvider : (await getConfiguredProvider(supabaseAdmin));
+  const shouldSkipLog = Boolean(access.isAdmin && skipLog);
+  const startedAt = Date.now();
 
   try {
     let finalData = null;
@@ -296,8 +326,8 @@ export default async function handler(req, res) {
       if (!openRouterKey) {
         throw Object.assign(new Error('ยังไม่ได้ตั้งค่า OPENROUTER_API_KEY บนเซิร์ฟเวอร์'), { status: 500 });
       }
-      const extracted = extractAmountAndDate(text, todayDate);
-      const jevRes = await callJevClassify(text, categories, openRouterKey);
+      const extracted = extractAmountAndDate(safeText, todayDate);
+      const jevRes = await callJevClassify(safeText, categories, openRouterKey);
       finalData = {
         amount: extracted.amount,
         date: extracted.date,
@@ -314,8 +344,8 @@ export default async function handler(req, res) {
         throw Object.assign(new Error('ยังไม่ได้ตั้งค่า OPENROUTER_API_KEY บนเซิร์ฟเวอร์'), { status: 500 });
       }
       const [llmRes, jevRes] = await Promise.all([
-        runGeminiOrGroq(text, systemPrompt, geminiApiKey, groqApiKey),
-        callJevClassify(text, categories, openRouterKey)
+        runGeminiOrGroq(safeText, systemPrompt, geminiApiKey, groqApiKey),
+        callJevClassify(safeText, categories, openRouterKey)
       ]);
       finalData = {
         ...llmRes.data,
@@ -327,18 +357,18 @@ export default async function handler(req, res) {
       inputTokens = jevRes.inputTokens;
       costUsd = jevRes.costUsd;
     } else {
-      const llmRes = await runGeminiOrGroq(text, systemPrompt, geminiApiKey, groqApiKey);
+      const llmRes = await runGeminiOrGroq(safeText, systemPrompt, geminiApiKey, groqApiKey);
       finalData = llmRes.data;
       usedEngine = llmRes.engine;
     }
 
     const latencyMs = Date.now() - startedAt;
 
-    if (!skipLog) {
+    if (!shouldSkipLog) {
       await logAiRun(supabaseAdmin, {
         user_id: callerUserId,
         provider: usedEngine,
-        input_text: text.slice(0, 200),
+        input_text: safeText.slice(0, 200),
         result: finalData,
         latency_ms: latencyMs,
         confidence,
@@ -355,11 +385,11 @@ export default async function handler(req, res) {
     });
   } catch (error) {
     const latencyMs = Date.now() - startedAt;
-    if (!skipLog) {
+    if (!shouldSkipLog) {
       await logAiRun(supabaseAdmin, {
         user_id: callerUserId,
         provider,
-        input_text: text.slice(0, 200),
+        input_text: safeText.slice(0, 200),
         result: null,
         latency_ms: latencyMs,
         confidence: null,

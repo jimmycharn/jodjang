@@ -34,6 +34,7 @@ const localApiPlugin = (env) => ({
       '/api/verify-slip': () => import('./api/verify-slip.js'),
       '/api/admin-users': () => import('./api/admin-users.js'),
       '/api/openrouter-usage': () => import('./api/openrouter-usage.js'),
+      '/api/switch-package': () => import('./api/switch-package.js'),
     };
 
     server.middlewares.use(async (req, res, next) => {

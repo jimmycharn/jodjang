@@ -6,17 +6,45 @@ import ConfirmModal from '../ui/ConfirmModal';
 import ThaiDateInput from '../ui/ThaiDateInput';
 import { useBackHandler } from '../../hooks/useBackHandler';
 
-const ScreenHistory = ({ activeWalletId, setActiveWalletId, setEditTx, setActiveTab, onSelectModeChange, showNotification, presetFilter, onConsumePreset }) => {
+const ScreenHistory = ({
+  activeWalletId,
+  setActiveWalletId,
+  setEditTx,
+  setActiveTab,
+  onSelectModeChange,
+  showNotification,
+  presetFilter,
+  onConsumePreset,
+  filters,
+  setFilters,
+  onResetFilters
+}) => {
   const { transactions, categories, wallets, deleteTransactions, setTransactions } = useData();
   const defaultStartDate = toLocalDateString(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const defaultEndDate = toLocalDateString(new Date());
-  const [filterType, setFilterType] = useState('all');
-  const [filterCatId, setFilterCatId] = useState('all');
-  const [startDate, setStartDate] = useState(defaultStartDate);
-  const [endDate, setEndDate] = useState(defaultEndDate);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [showSearch, setShowSearch] = useState(false);
-  const [showFilters, setShowFilters] = useState(false);
+
+  const filterType = filters?.filterType ?? 'all';
+  const filterCatId = filters?.filterCatId ?? 'all';
+  const startDate = filters?.startDate ?? defaultStartDate;
+  const endDate = filters?.endDate ?? defaultEndDate;
+  const searchQuery = filters?.searchQuery ?? '';
+  const showSearch = filters?.showSearch ?? false;
+  const showFilters = filters?.showFilters ?? false;
+
+  const updateFilter = useCallback((patch) => {
+    setFilters?.(prev => ({
+      ...prev,
+      ...(typeof patch === 'function' ? patch(prev) : patch)
+    }));
+  }, [setFilters]);
+
+  const setFilterType = (val) => updateFilter({ filterType: val });
+  const setFilterCatId = (val) => updateFilter({ filterCatId: val });
+  const setStartDate = (val) => updateFilter({ startDate: val });
+  const setEndDate = (val) => updateFilter({ endDate: val });
+  const setSearchQuery = (val) => updateFilter({ searchQuery: val });
+  const setShowSearch = (val) => updateFilter(prev => ({ showSearch: typeof val === 'function' ? val(prev.showSearch) : val }));
+  const setShowFilters = (val) => updateFilter(prev => ({ showFilters: typeof val === 'function' ? val(prev.showFilters) : val }));
 
   const walletBalances = useMemo(
     () => calculateWalletBalances(wallets, transactions),
@@ -29,10 +57,12 @@ const ScreenHistory = ({ activeWalletId, setActiveWalletId, setEditTx, setActive
     (startDate !== defaultStartDate || endDate !== defaultEndDate ? 1 : 0);
 
   const resetFilters = () => {
-    setFilterType('all');
-    setFilterCatId('all');
-    setStartDate(defaultStartDate);
-    setEndDate(defaultEndDate);
+    updateFilter({
+      filterType: 'all',
+      filterCatId: 'all',
+      startDate: defaultStartDate,
+      endDate: defaultEndDate
+    });
   };
   const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState(new Set());
@@ -43,13 +73,15 @@ const ScreenHistory = ({ activeWalletId, setActiveWalletId, setEditTx, setActive
 
   useEffect(() => {
     if (!presetFilter) return;
-    if (presetFilter.type) setFilterType(presetFilter.type);
-    if (presetFilter.categoryId) setFilterCatId(presetFilter.categoryId);
-    if (presetFilter.startDate) setStartDate(presetFilter.startDate);
-    if (presetFilter.endDate) setEndDate(presetFilter.endDate);
-    setShowFilters(false);
+    updateFilter({
+      ...(presetFilter.type ? { filterType: presetFilter.type } : {}),
+      ...(presetFilter.categoryId ? { filterCatId: presetFilter.categoryId } : {}),
+      ...(presetFilter.startDate ? { startDate: presetFilter.startDate } : {}),
+      ...(presetFilter.endDate ? { endDate: presetFilter.endDate } : {}),
+      showFilters: false
+    });
     onConsumePreset?.();
-  }, [presetFilter, onConsumePreset]);
+  }, [presetFilter, onConsumePreset, updateFilter]);
 
   useEffect(() => {
     if (showSearch && searchInputRef.current) {

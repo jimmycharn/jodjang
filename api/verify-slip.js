@@ -141,6 +141,66 @@ export default async function handler(req, res) {
       });
     }
 
+    // 2.5 Verify receiver matches one of SuperAdmin's active bank/PromptPay accounts
+    const { data: adminBanks } = await supabaseAdmin
+      .from('admin_bank_accounts')
+      .select('id, bank_name, account_name, account_no, account_type')
+      .eq('is_active', true);
+
+    if (adminBanks && adminBanks.length > 0) {
+      const receiver = slipData.receiver || {};
+      const slipCandidates = [
+        receiver.account?.value,
+        receiver.proxy?.value
+      ].filter(Boolean).map(v => String(v).trim());
+
+      const normalizeName = (s) =>
+        String(s || '')
+          .toLowerCase()
+          .replace(/^(นาย|นางสาว|นาง|น\.ส\.|mr\.?|mrs\.?|ms\.?|miss)\s*/i, '')
+          .replace(/\s+/g, ' ')
+          .trim();
+
+      const slipNames = [receiver.displayName, receiver.name]
+        .filter(Boolean)
+        .map(normalizeName)
+        .filter(Boolean);
+
+      const matchesAdminBank = adminBanks.some(acc => {
+        const adminDigits = String(acc.account_no || '').replace(/\D/g, '');
+        // Check masked account/proxy digits (e.g., "xxx-x-x6789-0" or "xxx-xxx-5678")
+        if (adminDigits.length >= 4 && slipCandidates.length > 0) {
+          for (const raw of slipCandidates) {
+            const cleaned = raw.replace(/[^0-9xX*]/g, '');
+            const visibleDigits = cleaned.replace(/[^0-9]/g, '');
+            if (visibleDigits.length >= 4 && adminDigits.includes(visibleDigits)) {
+              return true;
+            }
+            if (cleaned.length === adminDigits.length && visibleDigits.length >= 3) {
+              const pattern = new RegExp('^' + cleaned.replace(/[xX*]/g, '\\d') + '$');
+              if (pattern.test(adminDigits)) return true;
+            }
+          }
+        }
+        // Fallback: check receiver name overlap if account digits were heavily masked
+        const adminNameNorm = normalizeName(acc.account_name);
+        if (adminNameNorm.length >= 3 && slipNames.length > 0) {
+          const firstToken = adminNameNorm.split(' ')[0];
+          if (firstToken.length >= 3 && slipNames.some(sn => sn.includes(firstToken))) {
+            return true;
+          }
+        }
+        return false;
+      });
+
+      if (!matchesAdminBank) {
+        return res.status(400).json({
+          success: false,
+          error: 'บัญชีผู้รับเงินในสลิปไม่ตรงกับบัญชีรับเงินของระบบ กรุณาโอนเข้าบัญชีที่กำหนดเท่านั้น'
+        });
+      }
+    }
+
     const now = new Date();
     const durationDays = Number(pkg.duration_days) || 0;
     const expiresAtIso = durationDays > 0

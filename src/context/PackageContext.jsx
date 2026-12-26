@@ -189,81 +189,33 @@ export const PackageProvider = ({ children }) => {
     return currentPackage?.slug !== 'free' && currentPackage?.slug !== undefined;
   }, [currentPackage]);
 
-  const subscribe = async (packageId, paymentMethod = 'manual') => {
+  const subscribe = async (packageId) => {
     if (!user) return { success: false, message: 'กรุณาเข้าสู่ระบบ' };
     try {
-      let pkg = packages.find(p => p.id === packageId);
-      if (!pkg) {
-        const { data: pkgData } = await supabase.from('packages').select('*').eq('id', packageId).single();
-        if (!pkgData) return { success: false, message: 'ไม่พบแพ็คเกจ' };
-        pkg = pkgData;
-      }
-
-      const now = new Date();
-      const isFreePkg = Number(pkg.price) <= 0;
-      let effectiveStart = now;
-
-      if (isFreePkg) {
-        // Keep earliest valid start date for free packages (never earlier than when the package itself was created)
-        const pkgCreatedMs = pkg.created_at ? new Date(pkg.created_at).getTime() : NaN;
-        const clampToPkgCreated = (ms) => (!isNaN(pkgCreatedMs) ? Math.max(ms, pkgCreatedMs) : ms);
-
-        const candidates = [];
-        if (packageFirstStarted[packageId]) candidates.push(packageFirstStarted[packageId]);
-        if (pkg.is_default && user?.created_at) {
-          const userCreatedMs = new Date(user.created_at).getTime();
-          if (!isNaN(userCreatedMs) && (isNaN(pkgCreatedMs) || userCreatedMs >= pkgCreatedMs)) {
-            candidates.push(user.created_at);
-          }
-        }
-        const validMs = candidates
-          .map(ts => new Date(ts).getTime())
-          .filter(ms => !isNaN(ms))
-          .map(clampToPkgCreated);
-        if (validMs.length > 0) {
-          effectiveStart = new Date(Math.min(...validMs));
-        }
-      }
-
-      const durationDays = Number(pkg.duration_days) || 0;
-      const expiresAt = durationDays > 0
-        ? new Date(effectiveStart.getTime() + durationDays * 24 * 60 * 60 * 1000).toISOString()
-        : null;
-
-      if (isFreePkg && expiresAt && new Date(expiresAt) < now) {
-        return { success: false, message: 'สิทธิ์ใช้งานแพ็คเกจฟรีนี้ครบกำหนดระยะเวลาแล้ว' };
-      }
-
-      // Cancel existing active subscription
-      if (subscription) {
-        await supabase
-          .from('user_subscriptions')
-          .update({ status: 'cancelled' })
-          .eq('id', subscription.id);
-      }
-
-      const { data, error } = await supabase
-        .from('user_subscriptions')
-        .insert({
-          user_id: user.id,
-          package_id: packageId,
-          status: 'active',
-          started_at: effectiveStart.toISOString(),
-          expires_at: expiresAt,
-          payment_amount: pkg.price,
-          payment_method: paymentMethod
-        })
-        .select('*, packages(*)')
-        .single();
-
-      if (error) return { success: false, message: error.message };
-
-      setSubscription(data);
-      setPackageFirstStarted(prev => {
-        const existing = prev[packageId];
-        if (existing && new Date(existing).getTime() <= effectiveStart.getTime()) return prev;
-        return { ...prev, [packageId]: effectiveStart.toISOString() };
+      const { data: { session } } = await supabase.auth.getSession();
+      const response = await fetch('/api/switch-package', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session?.access_token || ''}`
+        },
+        body: JSON.stringify({ packageId })
       });
+
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.success) {
+        return { success: false, message: result.error || 'เปลี่ยนแพ็คเกจไม่สำเร็จ' };
+      }
+
+      const data = result.subscription;
+      setSubscription(data);
+      if (data?.started_at) {
+        setPackageFirstStarted(prev => {
+          const existing = prev[packageId];
+          if (existing && new Date(existing).getTime() <= new Date(data.started_at).getTime()) return prev;
+          return { ...prev, [packageId]: data.started_at };
+        });
+      }
       return { success: true, subscription: data };
     } catch (e) {
       return { success: false, message: e.message };
