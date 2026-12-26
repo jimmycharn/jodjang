@@ -71,14 +71,14 @@ const ScreenSavings = ({ requestConfirm }) => {
   };
 
   return (
-    <div className="pb-32 pt-6 px-4 min-h-screen bg-[#0a0a0a] flex flex-col max-w-md mx-auto w-full">
-      <div className="flex justify-between items-center mb-8">
-        <h2 className="text-3xl font-black text-white tracking-tight">เป้าหมายการออม</h2>
+    <div className="pb-32 pt-6 px-3 min-h-screen bg-[#0a0a0a] flex flex-col max-w-md mx-auto w-full">
+      <div className="flex justify-between items-center mb-6 px-1">
+        <h2 className="text-2xl font-black text-white tracking-tight">เป้าหมายการออม</h2>
         <button
           onClick={() => openEditor(null)}
-          className="w-10 h-10 gold-bg rounded-full flex items-center justify-center text-black shadow-lg shadow-gold-900/20 active:scale-90 transition-all"
+          className="w-10 h-10 gold-bg rounded-full flex items-center justify-center text-black shadow-lg shadow-gold-900/20 active:scale-90 transition-all shrink-0"
         >
-          <Icons.PlusCircle size={24} />
+          <Icons.PlusCircle size={22} />
         </button>
       </div>
 
@@ -86,34 +86,34 @@ const ScreenSavings = ({ requestConfirm }) => {
         {savingsGoals.map(goal => {
           const progress = Math.min((goal.currentamount / goal.targetamount) * 100, 100);
           return (
-            <div key={goal.id} className="glass-dark p-6 rounded-xl border border-white/10 relative overflow-hidden group">
-              <div className="flex justify-between items-start mb-4">
-                <div className="flex items-center gap-4">
+            <div key={goal.id} className="glass-dark p-4 rounded-2xl border border-white/10 relative overflow-hidden group">
+              <div className="flex justify-between items-start gap-2 mb-3">
+                <div className="flex items-center gap-3 min-w-0">
                   <div
-                    className="w-12 h-12 rounded-2xl flex items-center justify-center text-white shadow-lg"
+                    className="w-11 h-11 rounded-2xl flex items-center justify-center text-white shadow-lg shrink-0"
                     style={{ backgroundColor: goal.color, boxShadow: `0 6px 15px -4px ${goal.color}66` }}
                   >
-                    <Icons.Star size={24} />
+                    <Icons.Star size={22} />
                   </div>
-                  <div>
-                    <div className="font-black text-white text-lg">{goal.name}</div>
-                    <div className="text-xs text-gray-500 font-bold">เป้าหมาย {formatCurrency(goal.targetamount)}</div>
+                  <div className="min-w-0">
+                    <div className="font-black text-white text-base truncate">{goal.name}</div>
+                    <div className="text-xs text-gray-500 font-bold truncate">เป้าหมาย {formatCurrency(goal.targetamount)}</div>
                   </div>
                 </div>
-                <button onClick={() => openEditor(goal)} className="p-2 text-gray-600 hover:text-white transition-colors">
-                  <Icons.Settings size={20} />
+                <button onClick={() => openEditor(goal)} className="p-1.5 text-gray-600 hover:text-white transition-colors shrink-0">
+                  <Icons.Settings size={18} />
                 </button>
               </div>
 
               <div className="mb-2 flex justify-between items-end">
-                <div className="text-3xl font-black text-white tracking-tight">
+                <div className="text-2xl font-black text-white tracking-tight">
                   {formatCurrency(goal.currentamount).replace('฿', '')}
                   <span className="text-sm text-gold-primary ml-1">฿</span>
                 </div>
                 <div className="text-xs font-black text-gray-500">{Math.round(progress)}%</div>
               </div>
 
-              <div className={`h-3 w-full rounded-full overflow-hidden mb-5 ${isLight ? 'bg-slate-200/90' : 'bg-white/10'}`}>
+              <div className={`h-3 w-full rounded-full overflow-hidden mb-4 ${isLight ? 'bg-slate-200/90' : 'bg-white/10'}`}>
                 <div
                   className="h-full rounded-full transition-all duration-700 relative"
                   style={{ width: `${progress}%`, backgroundColor: goal.color }}
@@ -122,12 +122,12 @@ const ScreenSavings = ({ requestConfirm }) => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-4 gap-2">
+              <div className="grid grid-cols-3 gap-2 mb-2">
                 {[100, 500, 1000].map(amt => (
                   <button
                     key={amt}
                     onClick={() => handleAddFunds(goal, amt)}
-                    className={`py-2.5 rounded-xl text-xs font-black transition-all active:scale-95 border ${
+                    className={`py-2.5 rounded-xl text-xs font-black whitespace-nowrap transition-all active:scale-95 border ${
                       isLight
                         ? 'bg-slate-100 hover:bg-slate-200/80 border-slate-200 text-slate-800'
                         : 'bg-white/5 hover:bg-white/10 border-white/10 text-white'
@@ -136,30 +136,31 @@ const ScreenSavings = ({ requestConfirm }) => {
                     +{amt.toLocaleString()}
                   </button>
                 ))}
-                <button
-                  onClick={() => {
-                    if (customGoalId === goal.id) {
-                      setCustomGoalId(null);
-                      setCustomAmount('');
-                    } else {
-                      setCustomGoalId(goal.id);
-                      setCustomAmount('');
-                    }
-                  }}
-                  className={`py-2.5 rounded-xl text-xs font-black transition-all active:scale-95 border ${
-                    customGoalId === goal.id
-                      ? 'gold-bg text-black border-gold-primary'
-                      : isLight
-                      ? 'bg-amber-50 hover:bg-amber-100 border-amber-300/70 text-amber-800'
-                      : 'bg-gold-primary/10 hover:bg-gold-primary/20 border-gold-primary/30 gold-text'
-                  }`}
-                >
-                  กำหนดเอง
-                </button>
               </div>
 
+              <button
+                onClick={() => {
+                  if (customGoalId === goal.id) {
+                    setCustomGoalId(null);
+                    setCustomAmount('');
+                  } else {
+                    setCustomGoalId(goal.id);
+                    setCustomAmount('');
+                  }
+                }}
+                className={`w-full py-2.5 rounded-xl text-xs font-black transition-all active:scale-[0.98] border ${
+                  customGoalId === goal.id
+                    ? 'gold-bg text-black border-gold-primary'
+                    : isLight
+                    ? 'bg-amber-50 hover:bg-amber-100 border-amber-300/70 text-amber-800'
+                    : 'bg-gold-primary/10 hover:bg-gold-primary/20 border-gold-primary/30 gold-text'
+                }`}
+              >
+                {customGoalId === goal.id ? 'ซ่อนช่องกำหนดเอง' : 'กำหนดจำนวนเงินเอง (+/-)'}
+              </button>
+
               {customGoalId === goal.id && (
-                <div className={`mt-3 p-3 rounded-xl border flex items-center gap-2 ${isLight ? 'bg-slate-50 border-slate-200' : 'bg-white/[0.03] border-white/10'}`}>
+                <div className={`mt-2.5 p-3 rounded-xl border space-y-2.5 ${isLight ? 'bg-slate-50 border-slate-200' : 'bg-white/[0.03] border-white/10'}`}>
                   <input
                     type="number"
                     autoFocus
@@ -168,28 +169,30 @@ const ScreenSavings = ({ requestConfirm }) => {
                     onChange={e => setCustomAmount(e.target.value)}
                     onKeyDown={e => e.key === 'Enter' && handleSubmitCustom(goal, 1)}
                     placeholder="ระบุจำนวนเงิน (฿)"
-                    className={`flex-1 min-w-0 px-3 py-2 rounded-lg text-sm font-black outline-none border ${
+                    className={`w-full px-3.5 py-2.5 rounded-xl text-base font-black text-center outline-none border ${
                       isLight
                         ? 'bg-white border-slate-200 text-slate-800 placeholder:text-slate-400'
                         : 'bg-white/5 border-white/10 text-white placeholder:text-gray-500'
                     }`}
                   />
-                  <button
-                    type="button"
-                    onClick={() => handleSubmitCustom(goal, 1)}
-                    disabled={!parseFloat(customAmount) || parseFloat(customAmount) <= 0}
-                    className="px-3.5 py-2 gold-bg text-black rounded-lg text-xs font-black shrink-0 active:scale-95 transition-all disabled:opacity-40"
-                  >
-                    + เพิ่ม
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleSubmitCustom(goal, -1)}
-                    disabled={!parseFloat(customAmount) || parseFloat(customAmount) <= 0}
-                    className="px-3 py-2 bg-red-500/15 text-red-500 border border-red-500/25 rounded-lg text-xs font-black shrink-0 active:scale-95 transition-all disabled:opacity-40"
-                  >
-                    - ถอน
-                  </button>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleSubmitCustom(goal, 1)}
+                      disabled={!parseFloat(customAmount) || parseFloat(customAmount) <= 0}
+                      className="py-2.5 gold-bg text-black rounded-xl text-xs font-black active:scale-95 transition-all disabled:opacity-40"
+                    >
+                      + เพิ่มเงิน
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleSubmitCustom(goal, -1)}
+                      disabled={!parseFloat(customAmount) || parseFloat(customAmount) <= 0}
+                      className="py-2.5 bg-red-500/15 text-red-500 border border-red-500/25 rounded-xl text-xs font-black active:scale-95 transition-all disabled:opacity-40"
+                    >
+                      - ถอนออก
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
