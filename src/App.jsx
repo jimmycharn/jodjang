@@ -4,6 +4,7 @@ import { useData } from './context/DataContext';
 import { usePackage } from './context/PackageContext';
 import { Icons } from './components/ui/Icons';
 import ConfirmModal from './components/ui/ConfirmModal';
+import InstallPromptBanner from './components/ui/InstallPromptBanner';
 import ScreenAuth from './components/auth/ScreenAuth';
 import ScreenDashboard from './components/dashboard/ScreenDashboard';
 import ScreenAdd from './components/transactions/ScreenAdd';
@@ -381,7 +382,12 @@ function App() {
   }
 
   if (!user) {
-    return <ScreenAuth />;
+    return (
+      <>
+        <InstallPromptBanner showNotification={showNotification} />
+        <ScreenAuth />
+      </>
+    );
   }
 
   if (isPasswordRecovery) {
@@ -533,6 +539,7 @@ function App() {
 
   return (
     <div className="bg-[#0a0a0a] min-h-screen text-white font-sans selection:bg-gold-primary/30">
+      <InstallPromptBanner showNotification={showNotification} />
       <div className="max-w-md mx-auto relative min-h-screen">
         {activeTab === 'dashboard' && (
           <ScreenDashboard
