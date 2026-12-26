@@ -14,7 +14,7 @@ import ScreenSettings from './components/settings/ScreenSettings';
 import ScreenMe from './components/profile/ScreenMe';
 import ScreenAdmin from './components/admin/ScreenAdmin';
 import { processWithGemini } from './services/geminiService';
-import { readSlipWithAI } from './lib/slipReader';
+import { readSlipWithAI, findLearnedCategoryForCounterparty } from './lib/slipReader';
 import { generateId, toLocalDateString, formatThaiDateLong, filterCategoriesForWallet, getPrimaryWalletId, isWalletLocked } from './lib/utils';
 import { useBackHandler } from './hooks/useBackHandler';
 
@@ -24,7 +24,7 @@ function App() {
   const [recoveryConfirm, setRecoveryConfirm] = useState('');
   const [recoverySaving, setRecoverySaving] = useState(false);
   const [recoveryError, setRecoveryError] = useState('');
-  const { categories, wallets, transactions, setTransactions, saveTransaction, loading: dataLoading } = useData();
+  const { categories, wallets, transactions, setTransactions, saveTransaction, loading: dataLoading, settings } = useData();
   const { features: pkgFeatures, isPremium } = usePackage();
   
   const [activeTab, setActiveTab] = useState(() => {
@@ -282,7 +282,11 @@ function App() {
           reader.readAsDataURL(file);
         });
 
-        const res = await readSlipWithAI(base64Image);
+        const walletCatsForSlip = filterCategoriesForWallet(categories, targetWalletId);
+        const res = await readSlipWithAI(base64Image, {
+          categories: walletCatsForSlip,
+          userAccountNames: settings?.bank_account_names || ''
+        });
         if (res) {
           if (res.ref) {
             const existingTx =
@@ -305,9 +309,11 @@ function App() {
 
             const txType = res.type || 'expense';
             const scopedCats = filterCategoriesForWallet(categories, targetWalletId, txType);
-            const cat = scopedCats.find(c =>
-              c.name.toLowerCase() === (res.categoryName || '').toLowerCase() || (res.categoryName || '').includes(c.name)
-            ) || scopedCats.find(c => c.name === 'ช๊อปปิ้ง' || c.name === 'ช้อปปิ้ง' || c.name === 'Shopping')
+            const learnedCat = findLearnedCategoryForCounterparty(transactions, scopedCats, res.counterparty, txType);
+            const cat = learnedCat
+              || scopedCats.find(c =>
+                c.name.toLowerCase() === (res.categoryName || '').toLowerCase() || (res.categoryName || '').includes(c.name)
+              )
               || scopedCats.find(c => c.name === 'อื่นๆ')
               || scopedCats[0];
 
@@ -352,11 +358,12 @@ function App() {
 
       const txType = lastResult.type || 'expense';
       const scopedCats = filterCategoriesForWallet(categories, targetWalletId, txType);
-      const matchedCat = lastResult.categoryName
+      const learnedCat = findLearnedCategoryForCounterparty(transactions, scopedCats, lastResult.counterparty, txType);
+      const matchedCat = learnedCat || (lastResult.categoryName
         ? (scopedCats.find(c =>
             c.name.toLowerCase() === lastResult.categoryName.toLowerCase() || lastResult.categoryName.includes(c.name)
           ) || scopedCats.find(c => c.name === 'อื่นๆ'))
-        : null;
+        : null);
 
       setEditTx(null);
       setPrefillTx({
@@ -368,7 +375,14 @@ function App() {
         walletId: targetWalletId
       });
       setActiveTab('add');
-      showNotification('อ่านสลิปสำเร็จ กรุณาเลือกหมวดหมู่และกดบันทึก', 'success');
+      if (lastResult.isSelfTransfer) {
+        showNotification('ตรวจพบสลิปโอนเข้าบัญชีตัวเอง กรุณาตรวจสอบก่อนบันทึก', 'warning');
+      } else if (lastResult.lowConfidence && !learnedCat) {
+        const pct = typeof lastResult.confidence === 'number' ? Math.round(lastResult.confidence * 100) : 0;
+        showNotification(`อ่านสลิปแล้ว (AI มั่นใจ ${pct}% — กรุณาตรวจสอบหมวดหมู่)`, 'warning');
+      } else {
+        showNotification('อ่านสลิปสำเร็จ กรุณาตรวจสอบและกดบันทึก', 'success');
+      }
     } else if (totalFiles > 1) {
       let msg = `บันทึกสำเร็จ ${successCount} รายการ`;
       if (skipCount > 0) {

@@ -461,6 +461,34 @@ export const DataProvider = ({ children }) => {
     }
   };
 
+  const saveUserSetting = async (key, value) => {
+    if (!user) return { success: false, error: 'กรุณาเข้าสู่ระบบ' };
+    try {
+      const { data: existing } = await supabase
+        .from('settings')
+        .select('key')
+        .eq('user_id', user.id)
+        .eq('key', key)
+        .maybeSingle();
+
+      const res = existing
+        ? await supabase
+            .from('settings')
+            .update({ value: String(value ?? '') })
+            .eq('user_id', user.id)
+            .eq('key', key)
+        : await supabase
+            .from('settings')
+            .insert({ user_id: user.id, key, value: String(value ?? '') });
+
+      if (res.error) return { success: false, error: res.error.message };
+      setSettings(prev => ({ ...prev, [key]: String(value ?? '') }));
+      return { success: true };
+    } catch (error) {
+      return { success: false, error: error.message };
+    }
+  };
+
   return (
     <DataContext.Provider value={{
       transactions, setTransactions,
@@ -482,7 +510,8 @@ export const DataProvider = ({ children }) => {
       deleteSavingsGoal,
       saveRecurringTransaction,
       deleteRecurringTransaction,
-      transferBetweenWallets
+      transferBetweenWallets,
+      saveUserSetting
     }}>
       {children}
     </DataContext.Provider>

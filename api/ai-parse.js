@@ -41,17 +41,20 @@ const getSupabaseAdmin = () => {
   return createClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } });
 };
 
-const getConfiguredProvider = async (supabaseAdmin) => {
-  if (!supabaseAdmin) return 'gemini_groq';
+const getAiConfig = async (supabaseAdmin) => {
+  if (!supabaseAdmin) return { provider: 'gemini_groq', confidenceThreshold: 75 };
   try {
     const { data } = await supabaseAdmin
       .from('app_settings')
-      .select('value')
-      .eq('key', 'ai_provider')
-      .maybeSingle();
-    return data?.value || 'gemini_groq';
+      .select('key, value')
+      .in('key', ['ai_provider', 'jev_confidence_threshold']);
+    const rows = data || [];
+    const provider = rows.find(r => r.key === 'ai_provider')?.value || 'gemini_groq';
+    const rawThreshold = parseInt(rows.find(r => r.key === 'jev_confidence_threshold')?.value || '75', 10);
+    const confidenceThreshold = !isNaN(rawThreshold) && rawThreshold >= 30 && rawThreshold <= 100 ? rawThreshold : 75;
+    return { provider, confidenceThreshold };
   } catch {
-    return 'gemini_groq';
+    return { provider: 'gemini_groq', confidenceThreshold: 75 };
   }
 };
 
@@ -310,8 +313,10 @@ export default async function handler(req, res) {
   }
 
   const callerUserId = access.userId;
+  const aiConfig = await getAiConfig(supabaseAdmin);
   // Only Admin can override provider or skip logging (for live benchmark)
-  const provider = (access.isAdmin && overrideProvider) ? overrideProvider : (await getConfiguredProvider(supabaseAdmin));
+  const provider = (access.isAdmin && overrideProvider) ? overrideProvider : aiConfig.provider;
+  const confidenceThreshold = aiConfig.confidenceThreshold;
   const shouldSkipLog = Boolean(access.isAdmin && skipLog);
   const startedAt = Date.now();
 
@@ -363,6 +368,11 @@ export default async function handler(req, res) {
     }
 
     const latencyMs = Date.now() - startedAt;
+    let lowConfidence = false;
+    if (typeof confidence === 'number' && Math.round(confidence * 100) < confidenceThreshold) {
+      lowConfidence = true;
+      if (finalData) finalData.categoryName = 'อื่นๆ';
+    }
 
     if (!shouldSkipLog) {
       await logAiRun(supabaseAdmin, {
@@ -381,7 +391,7 @@ export default async function handler(req, res) {
     return res.status(200).json({
       success: true,
       data: finalData,
-      meta: { provider: usedEngine, latencyMs, confidence, inputTokens, costUsd }
+      meta: { provider: usedEngine, latencyMs, confidence, confidenceThreshold, lowConfidence, inputTokens, costUsd }
     });
   } catch (error) {
     const latencyMs = Date.now() - startedAt;

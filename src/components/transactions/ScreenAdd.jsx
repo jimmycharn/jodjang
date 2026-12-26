@@ -6,7 +6,7 @@ import { Icons } from '../ui/Icons';
 import ThaiDateInput from '../ui/ThaiDateInput';
 import { toLocalDateString, formatThaiDateLong, generateId, filterCategoriesForWallet, getPrimaryWalletId, isWalletLocked } from '../../lib/utils';
 import { processWithGemini } from '../../services/geminiService';
-import { readSlipWithAI } from '../../lib/slipReader';
+import { readSlipWithAI, findLearnedCategoryForCounterparty } from '../../lib/slipReader';
 
 const DRAFT_KEY = 'jodjang_add_draft';
 const LAST_PREFS_KEY = 'jodjang_last_tx_prefs';
@@ -47,7 +47,7 @@ const saveLastPrefs = (prefs) => {
 
 const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, showNotification, requestConfirm, setActiveWalletId }) => {
   const { user } = useAuth();
-  const { categories, wallets, transactions, setTransactions, saveTransaction, deleteTransaction } = useData();
+  const { categories, wallets, transactions, setTransactions, saveTransaction, deleteTransaction, settings } = useData();
   const { features: pkgFeatures } = usePackage();
   const hasAnyAi = Boolean(pkgFeatures.voice || pkgFeatures.slip_reader);
   const primaryWalletId = getPrimaryWalletId(wallets) || wallets[0]?.id || '';
@@ -392,7 +392,11 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
         reader.readAsDataURL(file);
         const base64Image = await base64Promise;
 
-        const res = await readSlipWithAI(base64Image);
+        const walletCatsForSlip = filterCategoriesForWallet(categories, walletId);
+        const res = await readSlipWithAI(base64Image, {
+          categories: walletCatsForSlip,
+          userAccountNames: settings?.bank_account_names || ''
+        });
         
         if (res) {
           // Check duplicate by ref (against existing transactions and current batch)
@@ -419,9 +423,11 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
 
             const txType = res.type || 'expense';
             const scopedCats = filterCategoriesForWallet(categories, walletId, txType);
-            const cat = scopedCats.find(c =>
-              c.name.toLowerCase() === (res.categoryName || '').toLowerCase() || (res.categoryName || '').includes(c.name)
-            ) || scopedCats.find(c => c.name === 'ช๊อปปิ้ง' || c.name === 'ช้อปปิ้ง' || c.name === 'Shopping')
+            const learnedCat = findLearnedCategoryForCounterparty(transactions, scopedCats, res.counterparty, txType);
+            const cat = learnedCat
+              || scopedCats.find(c =>
+                c.name.toLowerCase() === (res.categoryName || '').toLowerCase() || (res.categoryName || '').includes(c.name)
+              )
               || scopedCats.find(c => c.name === 'อื่นๆ')
               || scopedCats[0];
 
@@ -473,7 +479,10 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
       setNote(finalNote);
 
       const scopedCats = filterCategoriesForWallet(categories, walletId, txType);
-      if (lastResult.categoryName) {
+      const learnedCat = findLearnedCategoryForCounterparty(transactions, scopedCats, lastResult.counterparty, txType);
+      if (learnedCat) {
+        setCategoryId(learnedCat.id);
+      } else if (lastResult.categoryName) {
         const cat = scopedCats.find(c =>
           c.name.toLowerCase() === lastResult.categoryName.toLowerCase() || lastResult.categoryName.includes(c.name)
         ) || scopedCats.find(c => c.name === 'อื่นๆ') || scopedCats[0];
@@ -481,7 +490,14 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
       }
 
       setUseAiMode(false);
-      showNotification('อ่านข้อมูลสำเร็จ กรุณาตรวจสอบและกดบันทึก', 'success');
+      if (lastResult.isSelfTransfer) {
+        showNotification('ตรวจพบสลิปโอนเข้าบัญชีตัวเอง กรุณาตรวจสอบก่อนบันทึก', 'warning');
+      } else if (lastResult.lowConfidence && !learnedCat) {
+        const pct = typeof lastResult.confidence === 'number' ? Math.round(lastResult.confidence * 100) : 0;
+        showNotification(`อ่านสลิปแล้ว (AI มั่นใจ ${pct}% — กรุณาตรวจสอบหมวดหมู่)`, 'warning');
+      } else {
+        showNotification('อ่านข้อมูลสำเร็จ กรุณาตรวจสอบและกดบันทึก', 'success');
+      }
     } else if (totalFiles > 1) {
       // Multiple files: show summary & navigate to history if any saved
       let msg = `บันทึกสำเร็จ ${successCount} รายการ`;

@@ -1,8 +1,56 @@
 import { toLocalDateString } from './utils';
 import { supabase } from './supabase';
 
-export const readSlipWithAI = async (base64Image) => {
+// Resize slip image on client before upload (max 900px wide, 0.78 JPEG quality) to cut Gemini Vision token cost 2-4x
+const compressSlipImage = (base64Image, maxWidth = 900, quality = 0.78) =>
+  new Promise((resolve) => {
+    if (typeof window === 'undefined' || typeof Image === 'undefined') {
+      resolve(base64Image);
+      return;
+    }
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        const compressed = canvas.toDataURL('image/jpeg', quality);
+        resolve(compressed && compressed.length < base64Image.length ? compressed : base64Image);
+      } catch {
+        resolve(base64Image);
+      }
+    };
+    img.onerror = () => resolve(base64Image);
+    img.src = base64Image;
+  });
+
+/**
+ * Look up a user's past transactions to reuse the exact category previously assigned to the same counterparty.
+ */
+export const findLearnedCategoryForCounterparty = (transactions = [], scopedCategories = [], counterparty = '', type = 'expense') => {
+  const cleanCp = String(counterparty || '').trim().toLowerCase();
+  if (cleanCp.length < 3) return null;
+  const validCatIds = new Set(scopedCategories.map(c => c.id));
+  const match = transactions.find(t =>
+    t.type === type &&
+    t.categoryId &&
+    validCatIds.has(t.categoryId) &&
+    t.note &&
+    t.note.toLowerCase().includes(cleanCp)
+  );
+  if (!match) return null;
+  return scopedCategories.find(c => c.id === match.categoryId) || null;
+};
+
+export const readSlipWithAI = async (base64Image, options = {}) => {
+  const { categories = [], userAccountNames = '' } = options;
   try {
+    const optimizedImage = await compressSlipImage(base64Image);
     const { data: { session } } = await supabase.auth.getSession();
     const headers = { 'Content-Type': 'application/json' };
     if (session?.access_token) {
@@ -12,7 +60,11 @@ export const readSlipWithAI = async (base64Image) => {
     const response = await fetch('/api/read-slip', {
       method: 'POST',
       headers,
-      body: JSON.stringify({ base64Image })
+      body: JSON.stringify({
+        base64Image: optimizedImage,
+        categories: (categories || []).map(c => ({ name: c.name, type: c.type })),
+        userAccountNames
+      })
     });
 
     const result = await response.json().catch(() => ({}));

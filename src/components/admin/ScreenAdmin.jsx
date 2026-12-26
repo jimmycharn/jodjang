@@ -35,6 +35,7 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
   const [bankAccounts, setBankAccounts] = useState([]);
   const [paymentRequests, setPaymentRequests] = useState([]);
   const [aiProvider, setAiProvider] = useState('gemini_groq');
+  const [jevConfidence, setJevConfidence] = useState(75);
   const [aiLogs, setAiLogs] = useState([]);
   const [aiSaving, setAiSaving] = useState(false);
   const [benchText, setBenchText] = useState('ซื้อไก่ทอด 50 บาทเมื่อวาน');
@@ -128,7 +129,16 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
       const json = await orResp.json().catch(() => ({}));
       if (orResp.ok) setOpenRouterUsage(json);
       if (aiLogsRes.data && !aiLogsRes.error) setAiLogs(aiLogsRes.data);
-      if (aiSetRes.data?.value && !aiSetRes.error) setAiProvider(aiSetRes.data.value);
+      if (aiSetRes.data && !aiSetRes.error) {
+        const rows = Array.isArray(aiSetRes.data) ? aiSetRes.data : [aiSetRes.data];
+        const provRow = rows.find(r => r.key === 'ai_provider');
+        const confRow = rows.find(r => r.key === 'jev_confidence_threshold');
+        if (provRow?.value) setAiProvider(provRow.value);
+        if (confRow?.value !== undefined) {
+          const parsed = parseInt(confRow.value, 10);
+          if (!isNaN(parsed) && parsed >= 30 && parsed <= 100) setJevConfidence(parsed);
+        }
+      }
     } catch {
       // ignore
     } finally {
@@ -166,7 +176,7 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
         ),
         supabase.from('admin_bank_accounts').select('*').order('sort_order').order('created_at', { ascending: false }),
         supabase.from('payment_requests').select('*, packages(name, duration_days)').order('created_at', { ascending: false }).limit(100),
-        supabase.from('app_settings').select('value').eq('key', 'ai_provider').maybeSingle(),
+        supabase.from('app_settings').select('key, value').in('key', ['ai_provider', 'jev_confidence_threshold']),
         fetchAllRows(() =>
           supabase
             .from('ai_logs')
@@ -188,7 +198,16 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
       if (subRes.data) setAllSubscriptions(subRes.data);
       if (bankRes.data && !bankRes.error) setBankAccounts(bankRes.data);
       if (payRes.data && !payRes.error) setPaymentRequests(payRes.data);
-      if (aiSetRes.data?.value && !aiSetRes.error) setAiProvider(aiSetRes.data.value);
+      if (aiSetRes.data && !aiSetRes.error) {
+        const rows = Array.isArray(aiSetRes.data) ? aiSetRes.data : [aiSetRes.data];
+        const provRow = rows.find(r => r.key === 'ai_provider');
+        const confRow = rows.find(r => r.key === 'jev_confidence_threshold');
+        if (provRow?.value) setAiProvider(provRow.value);
+        if (confRow?.value !== undefined) {
+          const parsed = parseInt(confRow.value, 10);
+          if (!isNaN(parsed) && parsed >= 30 && parsed <= 100) setJevConfidence(parsed);
+        }
+      }
       if (aiLogsRes.data && !aiLogsRes.error) setAiLogs(aiLogsRes.data);
     } catch (error) {
       console.error('Admin fetch error:', error);
@@ -1425,13 +1444,14 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
             });
 
             const monthTotalCost = monthFilteredLogs.reduce((s, r) => s + (Number(r.cost_usd) || 0), 0);
-            const monthJevCalls = monthFilteredLogs.filter(r => r.provider === 'jev_only' || r.provider === 'hybrid_jev').length;
+            const isJevProvider = (p) => p === 'jev_only' || p === 'hybrid_jev' || p === 'slip_jev';
+            const monthJevCalls = monthFilteredLogs.filter(r => isJevProvider(r.provider)).length;
 
             const byUser = monthFilteredLogs.reduce((acc, row) => {
               const uid = row.user_id || 'anonymous';
               if (!acc[uid]) acc[uid] = { uid, calls: 0, jevCalls: 0, tokens: 0, costUsd: 0 };
               acc[uid].calls++;
-              if (row.provider === 'jev_only' || row.provider === 'hybrid_jev') acc[uid].jevCalls++;
+              if (isJevProvider(row.provider)) acc[uid].jevCalls++;
               acc[uid].tokens += Number(row.input_tokens) || 0;
               acc[uid].costUsd += Number(row.cost_usd) || 0;
               return acc;
@@ -1551,6 +1571,71 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
               })}
             </div>
           </div>
+
+          {/* Jev AI Confidence Threshold Setting */}
+          {(aiProvider === 'jev_only' || aiProvider === 'hybrid_jev') && (
+            <div className="glass-dark p-5 rounded-2xl border border-white/10 space-y-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-black text-white">เกณฑ์ความมั่นใจ Jev AI</h3>
+                  <p className="text-[11px] text-gray-500 font-bold leading-snug mt-0.5">
+                    ถ้า Jev มั่นใจต่ำกว่าเกณฑ์นี้ จะไม่เดาหมวดหมู่เอง (ใช้ "อื่นๆ" หรือให้ผู้ใช้เลือกเอง)
+                  </p>
+                </div>
+                <span className="px-3 py-1 rounded-xl gold-bg text-black text-sm font-black shrink-0">
+                  {jevConfidence}%
+                </span>
+              </div>
+
+              <input
+                type="range"
+                min={50}
+                max={95}
+                step={5}
+                value={jevConfidence}
+                onChange={e => setJevConfidence(parseInt(e.target.value, 10))}
+                className="w-full accent-[#DFBE6F] cursor-pointer"
+              />
+
+              <div className="grid grid-cols-5 gap-1.5">
+                {[60, 70, 75, 80, 90].map(pct => (
+                  <button
+                    key={pct}
+                    type="button"
+                    onClick={() => setJevConfidence(pct)}
+                    className={`py-2 rounded-xl text-xs font-black transition-all ${
+                      jevConfidence === pct ? 'gold-bg text-black' : 'bg-white/5 text-gray-400 hover:text-white'
+                    }`}
+                  >
+                    {pct}%
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                disabled={aiSaving}
+                onClick={async () => {
+                  setAiSaving(true);
+                  const { error } = await supabase
+                    .from('app_settings')
+                    .upsert(
+                      { key: 'jev_confidence_threshold', value: String(jevConfidence), updated_at: new Date().toISOString() },
+                      { onConflict: 'key' }
+                    );
+                  setAiSaving(false);
+                  if (error) {
+                    showNotification?.('บันทึกเกณฑ์ความมั่นใจไม่สำเร็จ: ' + error.message, 'error');
+                    return;
+                  }
+                  showNotification?.(`บันทึกเกณฑ์ความมั่นใจ Jev AI เป็น ${jevConfidence}% แล้ว`, 'success');
+                }}
+                className="w-full py-3 gold-bg text-black rounded-xl text-xs font-black shadow-lg active:scale-[0.98] transition-all disabled:opacity-50"
+              >
+                {aiSaving ? 'กำลังบันทึก...' : `บันทึกเกณฑ์ความมั่นใจ (${jevConfidence}%)`}
+              </button>
+            </div>
+          )}
 
           {/* Live Side-by-Side Benchmark */}
           <div className="glass-dark p-5 rounded-2xl border border-white/10 space-y-3">

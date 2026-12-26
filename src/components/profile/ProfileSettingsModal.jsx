@@ -1,13 +1,19 @@
 import { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
+import { useData } from '../../context/DataContext';
 import { Icons } from '../ui/Icons';
 
 const ProfileSettingsModal = ({ onClose, showNotification }) => {
   const { user, updateProfileName, changePassword, sendPasswordResetEmail } = useAuth();
+  const { settings, saveUserSetting } = useData();
 
   // Display name state
   const [name, setName] = useState(user?.name || '');
   const [savingName, setSavingName] = useState(false);
+
+  // Own bank account names for accurate slip income/expense detection
+  const [bankNames, setBankNames] = useState(settings?.bank_account_names || '');
+  const [savingBankNames, setSavingBankNames] = useState(false);
 
   // Change password state
   const [currentPassword, setCurrentPassword] = useState('');
@@ -30,6 +36,18 @@ const ProfileSettingsModal = ({ onClose, showNotification }) => {
       showNotification?.('เปลี่ยนชื่อเรียบร้อยแล้ว', 'success');
     } else {
       showNotification?.(res.message || 'เปลี่ยนชื่อไม่สำเร็จ', 'error');
+    }
+  };
+
+  const handleSaveBankNames = async (e) => {
+    e.preventDefault();
+    setSavingBankNames(true);
+    const res = await saveUserSetting('bank_account_names', bankNames.trim());
+    setSavingBankNames(false);
+    if (res.success) {
+      showNotification?.('บันทึกชื่อบัญชีธนาคารเรียบร้อยแล้ว', 'success');
+    } else {
+      showNotification?.(res.error || 'บันทึกไม่สำเร็จ', 'error');
     }
   };
 
@@ -113,6 +131,46 @@ const ProfileSettingsModal = ({ onClose, showNotification }) => {
             className="w-full py-3.5 gold-bg text-black rounded-xl font-black text-sm shadow-lg shadow-gold-900/20 active:scale-[0.98] transition-all disabled:opacity-40"
           >
             {savingName ? 'กำลังบันทึก...' : 'บันทึกชื่อใหม่'}
+          </button>
+        </form>
+
+        {/* Section 1.5: Own Bank Account Names (for AI Slip Income/Expense Detection) */}
+        <form onSubmit={handleSaveBankNames} className="glass-dark p-4 rounded-2xl border border-white/10 space-y-3.5">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-green-500/15 text-green-500 flex items-center justify-center shrink-0">
+              <Icons.CreditCard size={18} />
+            </div>
+            <div>
+              <h3 className="text-sm font-black text-white">ชื่อบัญชีธนาคารของฉัน</h3>
+              <p className="text-[11px] text-gray-500 font-bold leading-snug">
+                ช่วยให้ AI แยกสลิปโอนเงินว่าเป็นรายรับหรือรายจ่ายได้แม่นยำขึ้น
+              </p>
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest ml-1">
+              ชื่อ-นามสกุล (ใส่หลายชื่อคั่นด้วยเครื่องหมาย , ได้)
+            </label>
+            <input
+              type="text"
+              value={bankNames}
+              onChange={e => setBankNames(e.target.value)}
+              placeholder="เช่น ยุทธศักดิ์ ทองมั่นคง, Yuttasak"
+              className="w-full p-3.5 bg-white/5 border border-white/10 rounded-xl outline-none font-bold text-white text-sm focus:border-gold-primary/40 transition-all"
+            />
+            <p className="text-[10px] text-gray-500 font-bold leading-relaxed px-1">
+              • ถ้าผู้รับในสลิปตรงกับชื่อนี้ → บันทึกเป็น <span className="text-green-500">รายรับ</span><br />
+              • ถ้าผู้โอนในสลิปตรงกับชื่อนี้ → บันทึกเป็น <span className="text-red-400">รายจ่าย</span>
+            </p>
+          </div>
+
+          <button
+            type="submit"
+            disabled={savingBankNames || bankNames.trim() === (settings?.bank_account_names || '').trim()}
+            className="w-full py-3.5 gold-bg text-black rounded-xl font-black text-sm shadow-lg shadow-gold-900/20 active:scale-[0.98] transition-all disabled:opacity-40"
+          >
+            {savingBankNames ? 'กำลังบันทึก...' : 'บันทึกชื่อบัญชี'}
           </button>
         </form>
 
