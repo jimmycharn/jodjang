@@ -38,6 +38,7 @@ function App() {
   const [editTx, setEditTx] = useState(null);
   const [prefillTx, setPrefillTx] = useState(null);
   const [historyPresetFilter, setHistoryPresetFilter] = useState(null);
+  const [historyReturnTarget, setHistoryReturnTarget] = useState(null);
   const getDefaultHistoryFilters = () => ({
     filterType: 'all',
     filterCatId: 'all',
@@ -53,6 +54,7 @@ function App() {
   useEffect(() => {
     if (activeTab !== 'history' && activeTab !== 'add') {
       setHistoryFilters(getDefaultHistoryFilters());
+      setHistoryReturnTarget(null);
     }
   }, [activeTab]);
 
@@ -610,6 +612,9 @@ function App() {
             filters={historyFilters}
             setFilters={setHistoryFilters}
             onResetFilters={() => setHistoryFilters(getDefaultHistoryFilters())}
+            returnTarget={historyReturnTarget}
+            onBeforeEditTx={(target) => setHistoryReturnTarget(target)}
+            onConsumeReturnTarget={() => setHistoryReturnTarget(null)}
           />
         )}
         {activeTab === 'savings' && (
@@ -660,7 +665,7 @@ function App() {
             <span className="text-[10px] font-bold">ฉัน</span>
           </button>
           <button
-            onClick={() => { setEditTx(null); setPrefillTx(null); setActiveTab('add'); }}
+            onClick={() => { setEditTx(null); setPrefillTx(null); setHistoryReturnTarget(null); setActiveTab('add'); }}
             className="absolute left-1/2 -translate-x-1/2 -top-14 w-16 h-16 gold-bg rounded-2xl flex items-center justify-center text-black border-[5px] border-[#0a0a0a] active:scale-90 transition-all nav-add-glow"
           >
             <Icons.PlusCircle size={30} />

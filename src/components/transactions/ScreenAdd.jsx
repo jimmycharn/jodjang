@@ -129,6 +129,7 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
   const aiInputRef = useRef(null);
   const fileInputRef = useRef(null);
   const recogRef = useRef(null);
+  const preserveDateRef = useRef(Boolean(editTx || prefillTx));
 
   const handleVoiceInput = async () => {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -262,6 +263,7 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
       showNotification('บันทึกแล้ว — เพิ่มรายการถัดไปได้เลย', 'success');
       setAmount('');
       setNote('');
+      preserveDateRef.current = false;
       setPrefillTx?.(null);
       return true;
     }
@@ -292,7 +294,7 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
       return;
     }
     setWalletId(newWalletId);
-    if (!editTx) {
+    if (!editTx && !preserveDateRef.current) {
       const prefs = readLastPrefs();
       if (prefs && prefs.walletId === newWalletId) {
         if (prefs.date) setDate(prefs.date);
@@ -338,6 +340,7 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
       setType(d.type);
       setNote(d.note);
       setDate(d.date);
+      preserveDateRef.current = true;
       if (cat) setCategoryId(cat.id);
 
       if (!hasValidAmount) {
@@ -472,7 +475,10 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
       const txType = lastResult.type || 'expense';
       if (lastResult.amount) setAmount(String(lastResult.amount));
       setType(txType);
-      if (lastResult.date) setDate(lastResult.date);
+      if (lastResult.date) {
+        setDate(lastResult.date);
+        preserveDateRef.current = true;
+      }
       
       let finalNote = lastResult.note || 'สลิปโอนเงิน';
       if (lastResult.ref) finalNote += ` (Ref: ${lastResult.ref})`;

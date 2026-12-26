@@ -17,9 +17,13 @@ const ScreenHistory = ({
   onConsumePreset,
   filters,
   setFilters,
-  onResetFilters
+  onResetFilters,
+  returnTarget,
+  onBeforeEditTx,
+  onConsumeReturnTarget
 }) => {
   const { transactions, categories, wallets, deleteTransactions, setTransactions } = useData();
+  const [highlightedTxId, setHighlightedTxId] = useState(null);
   const defaultStartDate = toLocalDateString(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const defaultEndDate = toLocalDateString(new Date());
 
@@ -88,6 +92,32 @@ const ScreenHistory = ({
       searchInputRef.current.focus();
     }
   }, [showSearch]);
+
+  // Restore scroll position & highlight the edited transaction when returning from Edit;
+  // scroll to top when coming from adding a new transaction
+  useEffect(() => {
+    if (returnTarget) {
+      const { txId, scrollY } = returnTarget;
+      let timerId = null;
+      const rafId = requestAnimationFrame(() => {
+        const el = txId ? document.querySelector(`[data-tx-id="${txId}"]`) : null;
+        if (el) {
+          el.scrollIntoView({ block: 'center', behavior: 'instant' });
+          setHighlightedTxId(txId);
+          timerId = setTimeout(() => setHighlightedTxId(null), 1600);
+        } else if (typeof scrollY === 'number') {
+          window.scrollTo({ top: scrollY, behavior: 'instant' });
+        }
+        onConsumeReturnTarget?.();
+      });
+      return () => {
+        cancelAnimationFrame(rafId);
+        if (timerId) clearTimeout(timerId);
+      };
+    } else {
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+  }, []);
 
   useEffect(() => {
     onSelectModeChange?.(selectMode);
@@ -368,11 +398,14 @@ const ScreenHistory = ({
                   return (
                     <div
                       key={t.id}
+                      data-tx-id={t.id}
                       onClick={() => {
                         if (selectMode) {
                           toggleSelect(t.id);
                         } else {
-                          setEditTx(t); setActiveTab('add');
+                          onBeforeEditTx?.({ txId: t.id, scrollY: window.scrollY });
+                          setEditTx(t);
+                          setActiveTab('add');
                         }
                       }}
                       onTouchStart={() => handleLongPressStart(t.id)}
@@ -381,7 +414,13 @@ const ScreenHistory = ({
                       onMouseDown={() => handleLongPressStart(t.id)}
                       onMouseUp={handleLongPressEnd}
                       onMouseLeave={handleLongPressEnd}
-                      className={`p-5 flex justify-between items-center gap-3 border-b border-white/5 last:border-0 transition-colors cursor-pointer group select-none ${isSelected ? 'bg-gold-primary/10' : 'active:bg-white/5'}`}
+                      className={`p-5 flex justify-between items-center gap-3 border-b border-white/5 last:border-0 transition-all duration-300 cursor-pointer group select-none ${
+                        isSelected
+                          ? 'bg-gold-primary/10'
+                          : highlightedTxId === t.id
+                          ? 'bg-gold-primary/15 ring-1 ring-inset ring-gold-primary/50'
+                          : 'active:bg-white/5'
+                      }`}
                     >
                       <div className="flex items-center gap-4 min-w-0 flex-1">
                         {selectMode && (

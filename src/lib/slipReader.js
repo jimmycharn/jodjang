@@ -98,43 +98,46 @@ const THAI_MONTHS = {
   'ธ.ค.': '12', 'ธันวาคม': '12', 'ธค': '12',
 };
 
+const normalizeSlipYear = (rawYear) => {
+  const num = parseInt(rawYear, 10);
+  if (isNaN(num)) return String(new Date().getFullYear());
+  if (num > 2400) return String(num - 543); // 4-digit Thai Buddhist Era (e.g. 2569 -> 2026)
+  if (String(rawYear).length === 2) {
+    // 2-digit year >= 50 on Thai slips is Buddhist Era (e.g. 69 -> 2569 -> 2026); < 50 is CE (e.g. 26 -> 2026)
+    return num >= 50 ? String(2500 + num - 543) : String(2000 + num);
+  }
+  return String(num);
+};
+
 const parseThaiDate = (rawDate) => {
   if (!rawDate) return toLocalDateString(new Date());
+  // Strip any time portion like "08:19" or "08:19:30" so minutes are never mistaken for a year
+  const cleanedDate = String(rawDate).replace(/\d{1,2}:\d{2}(:\d{2})?/g, '').trim();
 
   // Already in YYYY-MM-DD format
-  if (/^\d{4}-\d{2}-\d{2}$/.test(rawDate)) {
-    // Check if year is Buddhist Era (> 2400)
-    const year = parseInt(rawDate.split('-')[0]);
-    if (year > 2400) {
-      return `${year - 543}-${rawDate.split('-')[1]}-${rawDate.split('-')[2]}`;
-    }
-    return rawDate;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(cleanedDate)) {
+    const [y, m, d] = cleanedDate.split('-');
+    return `${normalizeSlipYear(y)}-${m}-${d}`;
   }
 
-  // Try Thai month text: "18 ก.พ. 2569" or "18 กุมภาพันธ์ 2569"
+  // Try Thai month text: "20 ธ.ค. 69" or "20 ธ.ค. 2569"
   for (const [thaiMonth, monthNum] of Object.entries(THAI_MONTHS)) {
-    if (rawDate.includes(thaiMonth)) {
-      const numbers = rawDate.match(/\d+/g);
+    if (cleanedDate.includes(thaiMonth)) {
+      const numbers = cleanedDate.match(/\d+/g);
       if (numbers && numbers.length >= 2) {
         const day = numbers[0].padStart(2, '0');
-        let year = numbers[numbers.length - 1];
-        // Convert Buddhist Era to CE
-        if (parseInt(year) > 2400) year = String(parseInt(year) - 543);
-        // Handle 2-digit year
-        if (year.length === 2) year = (parseInt(year) > 40 ? '19' : '20') + year;
+        const year = normalizeSlipYear(numbers[1]);
         return `${year}-${monthNum}-${day}`;
       }
     }
   }
 
   // Try DD/MM/YYYY or DD/MM/YY format
-  const slashMatch = rawDate.match(/(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/);
+  const slashMatch = cleanedDate.match(/(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/);
   if (slashMatch) {
     const day = slashMatch[1].padStart(2, '0');
     const month = slashMatch[2].padStart(2, '0');
-    let year = slashMatch[3];
-    if (year.length === 2) year = (parseInt(year) > 40 ? '19' : '20') + year;
-    if (parseInt(year) > 2400) year = String(parseInt(year) - 543);
+    const year = normalizeSlipYear(slashMatch[3]);
     return `${year}-${month}-${day}`;
   }
 
