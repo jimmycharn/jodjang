@@ -291,7 +291,7 @@ const ScreenPackages = ({ onClose, showNotification }) => {
   if (step === 'slip' && selectedPkg) {
     return (
       <div className="fixed inset-0 bg-[#0a0a0a] z-[60] flex flex-col max-w-md mx-auto w-full animate-slide-up">
-        <div className="p-6 border-b border-white/10 flex items-center gap-4 px-8">
+        <div className="py-4 px-4 border-b border-white/10 flex items-center gap-3">
           <button onClick={() => setStep('payment')} className="text-gray-500 hover:text-white transition-colors">
             <Icons.ArrowLeft size={24} />
           </button>
@@ -301,20 +301,20 @@ const ScreenPackages = ({ onClose, showNotification }) => {
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-6 space-y-5">
+        <div className="flex-1 overflow-y-auto px-3 py-4 space-y-4">
           {/* Summary Banner */}
-          <div className="glass-dark p-4 rounded-xl border border-white/10 flex justify-between items-center">
-            <div>
+          <div className="glass-dark p-4 rounded-2xl border border-white/10 flex justify-between items-center gap-3">
+            <div className="min-w-0">
               <div className="text-xs text-gray-500 font-bold">แพ็คเกจที่เลือก</div>
-              <div className="text-sm font-black text-white">{selectedPkg.name} ({selectedPkg.duration_days} วัน)</div>
+              <div className="text-sm font-black text-white break-words">{selectedPkg.name} ({selectedPkg.duration_days} วัน)</div>
             </div>
-            <div className="text-xl font-black gold-text">{formatCurrency(selectedPkg.price)}</div>
+            <div className="text-xl font-black gold-text shrink-0">{formatCurrency(selectedPkg.price)}</div>
           </div>
 
           {/* Upload Area */}
           <div
             onClick={() => slipInputRef.current?.click()}
-            className="glass-dark rounded-2xl border-2 border-dashed border-gold-primary/40 p-6 text-center cursor-pointer hover:border-gold-primary transition-all"
+            className="glass-dark rounded-2xl border-2 border-dashed border-gold-primary/40 p-5 text-center cursor-pointer hover:border-gold-primary transition-all"
           >
             {slipPreview ? (
               <div className="space-y-3">
@@ -344,11 +344,11 @@ const ScreenPackages = ({ onClose, showNotification }) => {
           </div>
         </div>
 
-        <div className="p-6 border-t border-white/10">
+        <div className="p-4 border-t border-white/10">
           <button
             onClick={handleVerifySlipSubmit}
             disabled={processing || !slipPreview}
-            className="w-full py-5 gold-bg text-black rounded-2xl font-black text-base shadow-xl shadow-gold-900/20 active:scale-95 transition-all disabled:opacity-40"
+            className="w-full py-4 gold-bg text-black rounded-2xl font-black text-base shadow-xl shadow-gold-900/20 active:scale-95 transition-all disabled:opacity-40"
           >
             {processing ? (
               <span className="flex items-center justify-center gap-2">
@@ -372,7 +372,7 @@ const ScreenPackages = ({ onClose, showNotification }) => {
     const hasFutureExpiry = Boolean(currentExpiryDate && currentExpiryDate > new Date());
     return (
       <div className="fixed inset-0 bg-[#0a0a0a] z-[60] flex flex-col max-w-md mx-auto w-full animate-slide-up">
-        <div className="p-6 border-b border-white/10 flex items-center gap-4 px-8">
+        <div className="py-4 px-4 border-b border-white/10 flex items-center gap-3">
           <button onClick={() => { setStep('list'); setSelectedPkg(null); }} className="text-gray-500 hover:text-white transition-colors">
             <Icons.ArrowLeft size={24} />
           </button>
@@ -381,30 +381,30 @@ const ScreenPackages = ({ onClose, showNotification }) => {
           </h2>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-6 space-y-6">
+        <div className="flex-1 overflow-y-auto px-3 py-4 space-y-4">
           {isRenewing && hasFutureExpiry && (
-            <div className="p-4 rounded-xl bg-green-500/10 border border-green-500/25 text-xs font-bold text-green-400 leading-relaxed">
+            <div className="p-3.5 rounded-xl bg-green-500/10 border border-green-500/25 text-xs font-bold text-green-500 leading-relaxed">
               ต่ออายุล่วงหน้า: ระบบจะบวกเพิ่ม +{selectedPkg.duration_days} วัน ต่อจากวันหมดอายุเดิม ({currentExpiryDate.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' })}) ให้โดยไม่เสียวันที่เหลือครับ
             </div>
           )}
           {/* Package Summary */}
-          <div className="glass-dark p-6 rounded-xl border border-white/10">
-            <div className="flex items-center gap-4 mb-4">
-              <div className={`w-14 h-14 rounded-2xl flex items-center justify-center ${getPackageColor(selectedPkg.slug).bg} ${getPackageColor(selectedPkg.slug).text}`}>
+          <div className="glass-dark p-4 rounded-2xl border border-white/10">
+            <div className="flex items-center gap-3 mb-3">
+              <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${getPackageColor(selectedPkg.slug).bg} ${getPackageColor(selectedPkg.slug).text}`}>
                 {getPackageIcon(selectedPkg.slug)}
               </div>
-              <div>
-                <h3 className="text-lg font-black text-white">{selectedPkg.name}</h3>
-                <p className="text-xs text-gray-500 font-bold">{selectedPkg.description}</p>
+              <div className="min-w-0">
+                <h3 className="text-base font-black text-white break-words">{selectedPkg.name}</h3>
+                <p className="text-xs text-gray-500 font-bold break-words">{selectedPkg.description}</p>
               </div>
             </div>
-            <div className="border-t border-white/5 pt-4 flex justify-between items-center">
+            <div className="border-t border-white/5 pt-3 flex justify-between items-center">
               <span className="text-sm text-gray-400 font-bold">ราคา</span>
               <span className="text-2xl font-black text-white">
                 {selectedPkg.price === 0 ? 'ฟรี' : formatCurrency(selectedPkg.price)}
               </span>
             </div>
-            <div className="flex justify-between items-center mt-2">
+            <div className="flex justify-between items-center mt-1.5">
               <span className="text-sm text-gray-400 font-bold">ระยะเวลา</span>
               <span className="text-sm font-black text-gold-primary">
                 {selectedPkg.duration_days > 0 ? `${selectedPkg.duration_days} วัน` : 'ไม่หมดอายุ'}
@@ -413,8 +413,8 @@ const ScreenPackages = ({ onClose, showNotification }) => {
           </div>
 
           {selectedPkg.slug === 'free' ? (
-            <div className="glass-dark p-6 rounded-xl border border-red-500/20">
-              <div className="flex items-center gap-3 mb-3">
+            <div className="glass-dark p-4 rounded-2xl border border-red-500/20">
+              <div className="flex items-center gap-3 mb-2">
                 <Icons.AlertCircle size={20} className="text-red-400" />
                 <h3 className="text-sm font-black text-red-400">คำเตือน</h3>
               </div>
@@ -427,43 +427,43 @@ const ScreenPackages = ({ onClose, showNotification }) => {
           ) : (
             <>
               {/* Payment Channels from SuperAdmin */}
-              <div className="glass-dark p-6 rounded-xl border border-white/10">
-                <h3 className="text-sm font-black text-gray-400 uppercase tracking-widest mb-4">ช่องทางชำระเงิน</h3>
+              <div className="glass-dark p-4 rounded-2xl border border-white/10">
+                <h3 className="text-xs font-black text-gray-400 uppercase tracking-widest mb-3">ช่องทางชำระเงิน</h3>
                 {bankAccounts.length === 0 ? (
                   <div className="text-center py-6 text-xs text-amber-400 font-bold">
                     ยังไม่ได้ตั้งค่าบัญชีรับเงิน กรุณาติดต่อ Admin เพื่อเพิ่มบัญชีในหน้า Admin Dashboard
                   </div>
                 ) : (
-                  <div className="space-y-3">
+                  <div className="space-y-2.5">
                     {bankAccounts.map(acc => {
                       const isSel = acc.id === selectedBankId;
                       return (
                         <div
                           key={acc.id}
                           onClick={() => setSelectedBankId(acc.id)}
-                          className={`p-4 rounded-2xl border cursor-pointer transition-all ${isSel ? 'bg-white/5 border-gold-primary/50' : 'bg-white/[0.02] border-white/5 hover:border-white/15'}`}
+                          className={`p-3.5 rounded-xl border cursor-pointer transition-all ${isSel ? 'bg-white/5 border-gold-primary/50' : 'bg-white/[0.02] border-white/5 hover:border-white/15'}`}
                         >
-                          <div className="flex items-center gap-3">
-                            <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${acc.account_type === 'promptpay' ? 'bg-gold-primary/20 text-gold-primary' : 'bg-blue-500/20 text-blue-400'}`}>
-                              <Icons.CreditCard size={20} />
+                          <div className="flex items-start gap-3">
+                            <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${acc.account_type === 'promptpay' ? 'bg-gold-primary/20 text-gold-primary' : 'bg-blue-500/20 text-blue-400'}`}>
+                              <Icons.CreditCard size={18} />
                             </div>
                             <div className="flex-1 min-w-0">
-                              <div className="text-sm font-black text-white truncate">
+                              <div className="text-sm font-black text-white leading-snug break-words">
                                 {acc.account_type === 'promptpay' ? 'PromptPay / QR Code' : acc.bank_name}
                               </div>
-                              <div className="text-xs text-gray-400 font-bold truncate mt-0.5">{acc.account_name}</div>
+                              <div className="text-xs text-gray-400 font-bold leading-snug break-words mt-0.5">{acc.account_name}</div>
                               {acc.account_type === 'promptpay' && (
-                                <div className="text-[11px] text-gray-500 font-bold truncate">{acc.account_no}</div>
+                                <div className="text-xs gold-text font-black tracking-wide break-all mt-1">{acc.account_no}</div>
                               )}
                             </div>
-                            <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${isSel ? 'border-gold-primary' : 'border-gray-600'}`}>
+                            <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 mt-1 ${isSel ? 'border-gold-primary' : 'border-gray-600'}`}>
                               {isSel && <div className="w-2.5 h-2.5 rounded-full gold-bg"></div>}
                             </div>
                           </div>
 
                           {acc.account_type !== 'promptpay' && (
-                            <div className="mt-3 pt-2.5 border-t border-white/5 flex items-center justify-between gap-2">
-                              <div className="text-xs font-black gold-text tracking-wide truncate min-w-0">
+                            <div className="mt-3 pt-2.5 border-t border-white/5 flex flex-wrap items-center justify-between gap-2">
+                              <div className="text-sm font-black gold-text tracking-wider break-all">
                                 {acc.account_no}
                               </div>
                               <button
@@ -493,25 +493,28 @@ const ScreenPackages = ({ onClose, showNotification }) => {
 
               {/* PromptPay QR or Bank Transfer Details */}
               {selectedBank && (
-                <div className="glass-dark p-6 rounded-xl border border-white/10 text-center space-y-4">
+                <div className="glass-dark p-4 rounded-2xl border border-white/10 text-center space-y-3.5">
                   {canGenerateQr && qrUrl ? (
                     <>
-                      <div className="inline-block p-3 bg-white rounded-2xl shadow-lg">
-                        <img src={qrUrl} alt="PromptPay QR" className="w-52 h-52 object-contain" />
+                      <div className="inline-block p-2.5 bg-white rounded-2xl shadow-lg">
+                        <img src={qrUrl} alt="PromptPay QR" className="w-48 h-48 object-contain" />
                       </div>
-                      <div>
-                        <p className="text-sm font-black text-white">{selectedBank.account_name}</p>
-                        <p className="text-xs text-gray-400 font-bold mt-0.5">
-                          PromptPay: {selectedBank.account_no} • ยอด {formatCurrency(selectedPkg.price)}
+                      <div className="space-y-0.5">
+                        <p className="text-sm font-black text-white break-words">{selectedBank.account_name}</p>
+                        <p className="text-xs text-gray-400 font-bold break-all">
+                          PromptPay: {selectedBank.account_no}
+                        </p>
+                        <p className="text-sm font-black gold-text">
+                          ยอดโอน {formatCurrency(selectedPkg.price)}
                         </p>
                       </div>
                       <p className="text-xs text-gray-500 font-bold">สแกน QR Code ด้วยแอปธนาคารเพื่อชำระเงิน</p>
                     </>
                   ) : (
-                    <div className="space-y-3 py-2">
-                      <div className="text-xs font-black text-gray-400 uppercase tracking-widest">{selectedBank.bank_name}</div>
-                      <div className="text-2xl font-black gold-text tracking-wider">{selectedBank.account_no}</div>
-                      <div className="text-sm font-bold text-white">{selectedBank.account_name}</div>
+                    <div className="space-y-2 py-1">
+                      <div className="text-xs font-black text-gray-400 uppercase tracking-widest break-words">{selectedBank.bank_name}</div>
+                      <div className="text-xl font-black gold-text tracking-wider break-all">{selectedBank.account_no}</div>
+                      <div className="text-sm font-bold text-white break-words">{selectedBank.account_name}</div>
                       <div className="text-xs text-gray-400 font-bold">ยอดโอน: {formatCurrency(selectedPkg.price)}</div>
                     </div>
                   )}
@@ -519,14 +522,14 @@ const ScreenPackages = ({ onClose, showNotification }) => {
                   <button
                     type="button"
                     onClick={() => handleCopyAccount(selectedBank.account_no, 'detail')}
-                    className={`w-full py-3.5 px-5 rounded-xl text-sm font-black flex items-center justify-center gap-2 active:scale-95 transition-all shadow-md ${
+                    className={`w-full py-3 px-4 rounded-xl text-xs font-black flex items-center justify-center gap-2 active:scale-95 transition-all shadow-md ${
                       copiedId === 'detail'
                         ? 'bg-green-500 text-white'
                         : 'gold-bg text-black'
                     }`}
                   >
-                    {copiedId === 'detail' ? <Icons.Check size={18} /> : <Icons.Copy size={18} />}
-                    <span>{copiedId === 'detail' ? 'คัดลอกเลขบัญชีแล้ว!' : `คัดลอกเลขบัญชี (${selectedBank.account_no})`}</span>
+                    {copiedId === 'detail' ? <Icons.Check size={16} /> : <Icons.Copy size={16} />}
+                    <span className="break-all">{copiedId === 'detail' ? 'คัดลอกเลขบัญชีแล้ว!' : `คัดลอกเลขบัญชี (${selectedBank.account_no})`}</span>
                   </button>
                 </div>
               )}
@@ -535,7 +538,7 @@ const ScreenPackages = ({ onClose, showNotification }) => {
         </div>
 
         {/* Confirm / Next Button */}
-        <div className="p-6 border-t border-white/10">
+        <div className="p-4 border-t border-white/10">
           <button
             onClick={() => {
               if (Number(selectedPkg.price) <= 0) {
@@ -545,7 +548,7 @@ const ScreenPackages = ({ onClose, showNotification }) => {
               }
             }}
             disabled={processing || (Number(selectedPkg.price) > 0 && bankAccounts.length === 0)}
-            className="w-full py-5 gold-bg text-black rounded-2xl font-black text-lg shadow-xl shadow-gold-900/20 active:scale-95 transition-all disabled:opacity-50"
+            className="w-full py-4 gold-bg text-black rounded-2xl font-black text-base shadow-xl shadow-gold-900/20 active:scale-95 transition-all disabled:opacity-50"
           >
             {processing ? (
               <span className="flex items-center justify-center gap-2">
@@ -564,7 +567,7 @@ const ScreenPackages = ({ onClose, showNotification }) => {
   // 5. Package List Screen
   return (
     <div className="fixed inset-0 bg-[#0a0a0a] z-[60] flex flex-col max-w-md mx-auto w-full animate-slide-up">
-      <div className="p-6 border-b border-white/10 flex items-center gap-4 px-8">
+      <div className="py-4 px-4 border-b border-white/10 flex items-center gap-3">
         <button onClick={onClose} className="text-gray-500 hover:text-white transition-colors">
           <Icons.ArrowLeft size={24} />
         </button>
@@ -574,7 +577,7 @@ const ScreenPackages = ({ onClose, showNotification }) => {
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-6 space-y-4 pb-32">
+      <div className="flex-1 overflow-y-auto px-3 py-4 space-y-3.5 pb-32">
         {userVisiblePackages.map(pkg => {
           const colors = getPackageColor(pkg.slug);
           const isCurrent = currentPackage?.id === pkg.id;
@@ -584,7 +587,7 @@ const ScreenPackages = ({ onClose, showNotification }) => {
             <div
               key={pkg.id}
               onClick={() => handleSelectPackage(pkg)}
-              className={`glass-dark p-6 rounded-xl border transition-all cursor-pointer active:scale-[0.98] ${isCurrent ? `${colors.border} ring-1 ring-gold-primary/20` : 'border-white/10 hover:border-white/20'}`}
+              className={`glass-dark p-4 rounded-2xl border transition-all cursor-pointer active:scale-[0.98] ${isCurrent ? `${colors.border} ring-1 ring-gold-primary/20` : 'border-white/10 hover:border-white/20'}`}
             >
               {/* Header */}
               <div className="flex items-center gap-4 mb-4">
