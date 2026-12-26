@@ -44,7 +44,7 @@ const ScreenAuth = () => {
           <div className="w-20 h-20 gold-bg rounded-full flex items-center justify-center mx-auto mb-6 shadow-lg shadow-gold-900/20 text-black">
             <Icons.PieChart size={40} />
           </div>
-          <h1 className="text-3xl font-black gold-text tracking-tight">Money Tracker</h1>
+          <h1 className="text-3xl font-black gold-text tracking-tight">Jodjang</h1>
           <p className="text-gray-500 text-sm mt-2 font-medium">จัดการการเงินอย่างมีระดับ</p>
         </div>
 

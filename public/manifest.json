@@ -1,6 +1,6 @@
 {
-  "name": "Money Tracker",
-  "short_name": "Money Tracker",
+  "name": "Jodjang",
+  "short_name": "Jodjang",
   "description": "แอปจัดการรายรับรายจ่าย",
   "start_url": "/",
   "display": "standalone",
