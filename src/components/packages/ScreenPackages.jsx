@@ -456,7 +456,7 @@ const ScreenPackages = ({ onClose, showNotification }) => {
                                 <div className="text-xs gold-text font-black tracking-wide break-all mt-1">{acc.account_no}</div>
                               ) : (
                                 <div className="mt-2 flex items-center justify-between gap-2">
-                                  <div className="text-sm font-black gold-text tracking-wider break-all">
+                                  <div className="text-sm font-black gold-text tracking-wider whitespace-nowrap">
                                     {acc.account_no}
                                   </div>
                                   <button
@@ -466,14 +466,15 @@ const ScreenPackages = ({ onClose, showNotification }) => {
                                       setSelectedBankId(acc.id);
                                       handleCopyAccount(acc.account_no, acc.id);
                                     }}
-                                    className={`px-3 py-1.5 rounded-xl text-[11px] font-black flex items-center gap-1.5 shrink-0 transition-all active:scale-95 ${
+                                    title={copiedId === acc.id ? 'คัดลอกแล้ว' : 'คัดลอกเลขบัญชี'}
+                                    aria-label="คัดลอกเลขบัญชี"
+                                    className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-all active:scale-95 ${
                                       copiedId === acc.id
                                         ? 'bg-green-500 text-white'
                                         : 'gold-bg text-black'
                                     }`}
                                   >
-                                    {copiedId === acc.id ? <Icons.Check size={12} /> : <Icons.Copy size={12} />}
-                                    <span>{copiedId === acc.id ? 'คัดลอกแล้ว' : 'คัดลอก'}</span>
+                                    {copiedId === acc.id ? <Icons.Check size={14} /> : <Icons.Copy size={14} />}
                                   </button>
                                 </div>
                               )}
