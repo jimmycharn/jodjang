@@ -65,6 +65,12 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
   });
   const [loading, setLoading] = useState(true);
+  const [refreshingUsers, setRefreshingUsers] = useState(false);
+  const [userSearch, setUserSearch] = useState('');
+  const [userFilterPkg, setUserFilterPkg] = useState('all');
+  const [userFilterRole, setUserFilterRole] = useState('all');
+  const [userSort, setUserSort] = useState('newest');
+  const [showUserFilters, setShowUserFilters] = useState(false);
   const [selectedUser, setSelectedUser] = useState(null);
   const [activeView, setActiveView] = useState('overview');
   const [editingPkg, setEditingPkg] = useState(null);
@@ -163,8 +169,12 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
     }
   };
 
-  const fetchAdminData = async () => {
-    setLoading(true);
+  const fetchAdminData = async ({ silent = false } = {}) => {
+    if (silent) {
+      setRefreshingUsers(true);
+    } else {
+      setLoading(true);
+    }
     try {
       const [usersRes, txRes, catRes, walRes, pkgRes, subRes, bankRes, payRes, aiSetRes, aiLogsRes] = await Promise.all([
         fetchAllRows(() =>
@@ -226,10 +236,20 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
         }
       }
       if (aiLogsRes.data && !aiLogsRes.error) setAiLogs(aiLogsRes.data);
+      if (silent && usersRes.data) {
+        showNotification?.(`อัปเดตข้อมูลผู้ใช้แล้ว (${usersRes.data.length} คน)`, 'success');
+      }
     } catch (error) {
       console.error('Admin fetch error:', error);
+      if (silent) {
+        showNotification?.('รีเฟรชข้อมูลไม่สำเร็จ', 'error');
+      }
     } finally {
-      setLoading(false);
+      if (silent) {
+        setRefreshingUsers(false);
+      } else {
+        setLoading(false);
+      }
     }
   };
 
@@ -359,6 +379,55 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
       };
     });
   }, [users, allTransactions, allWallets, allCategories, thisMonth, thisMonthEnd]);
+
+  const filteredUsers = useMemo(() => {
+    const q = userSearch.trim().toLowerCase();
+    const list = userStats.filter(u => {
+      if (q) {
+        const name = (u.name || '').toLowerCase();
+        const email = (u.email || '').toLowerCase();
+        const username = (u.username || '').toLowerCase();
+        if (!name.includes(q) && !email.includes(q) && !username.includes(q)) return false;
+      }
+      if (userFilterPkg !== 'all') {
+        const effPkgId = getEffectiveUserSub(u.id).pkg?.id;
+        if (effPkgId !== userFilterPkg) return false;
+      }
+      if (userFilterRole === 'admin' && u.role !== 'admin') return false;
+      if (userFilterRole === 'user' && (u.role === 'admin' || u.is_blocked)) return false;
+      if (userFilterRole === 'blocked' && !u.is_blocked) return false;
+      return true;
+    });
+
+    const sorted = [...list];
+    const isUnfiltered = !q && userFilterPkg === 'all' && userFilterRole === 'all';
+    if (userSort === 'active') {
+      sorted.sort((a, b) => b.monthTx - a.monthTx || b.totalTx - a.totalTx);
+    } else if (userSort === 'name') {
+      sorted.sort((a, b) => (a.name || a.email || '').localeCompare(b.name || b.email || '', 'th'));
+    } else if (isUnfiltered) {
+      // Default unfiltered view: Admins on top (SuperAdmin first), then other members newest first
+      sorted.sort((a, b) => {
+        const aIsAdmin = a.role === 'admin' ? 1 : 0;
+        const bIsAdmin = b.role === 'admin' ? 1 : 0;
+        if (aIsAdmin !== bIsAdmin) return bIsAdmin - aIsAdmin;
+        if (aIsAdmin && bIsAdmin) {
+          const aSuper = (a.email || '').trim().toLowerCase() === SUPERADMIN_EMAIL ? 1 : 0;
+          const bSuper = (b.email || '').trim().toLowerCase() === SUPERADMIN_EMAIL ? 1 : 0;
+          if (aSuper !== bSuper) return bSuper - aSuper;
+        }
+        return new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime();
+      });
+    } else {
+      sorted.sort((a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime());
+    }
+    return sorted;
+  }, [userStats, userSearch, userFilterPkg, userFilterRole, userSort, allSubscriptions, defaultPackage]);
+
+  const activeUserFilterCount =
+    (userFilterPkg !== 'all' ? 1 : 0) +
+    (userFilterRole !== 'all' ? 1 : 0) +
+    (userSort !== 'newest' ? 1 : 0);
 
   const selectedUserData = useMemo(() => {
     if (!selectedUser) return null;
@@ -542,7 +611,181 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
       {/* Users List */}
       {activeView === 'users' && !selectedUser && (
         <div className="space-y-3">
-          {userStats.map(u => {
+          {/* Toolbar: Count + Filter Toggle + Refresh */}
+          <div className="flex items-center justify-between gap-2">
+            <div className="text-xs font-black text-gray-400">
+              {userSearch.trim() || activeUserFilterCount > 0 ? (
+                <>พบ <span className="text-white">{filteredUsers.length}</span> / {userStats.length} คน</>
+              ) : (
+                <>ผู้ใช้ทั้งหมด <span className="text-white">{userStats.length}</span> คน</>
+              )}
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowUserFilters(v => !v)}
+                className={`relative flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-black border transition-all active:scale-95 ${
+                  showUserFilters || activeUserFilterCount > 0
+                    ? 'gold-bg text-black border-gold-primary shadow-sm'
+                    : 'bg-white/5 text-gray-400 border-white/10 hover:text-white'
+                }`}
+              >
+                <Icons.SlidersHorizontal size={14} />
+                <span>กรอง</span>
+                {activeUserFilterCount > 0 && (
+                  <span className="w-4 h-4 rounded-full bg-red-500 text-white text-[10px] font-black flex items-center justify-center leading-none">
+                    {activeUserFilterCount}
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
+                disabled={refreshingUsers}
+                onClick={() => fetchAdminData({ silent: true })}
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-black bg-white/5 text-gray-300 border border-white/10 hover:border-gold-primary/30 hover:text-white transition-all active:scale-95 disabled:opacity-60"
+              >
+                <Icons.RefreshCw size={14} className={refreshingUsers ? 'animate-spin text-gold-primary' : ''} />
+                <span>รีเฟรช</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Search Input */}
+          <div className="relative">
+            <Icons.Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none" />
+            <input
+              type="text"
+              value={userSearch}
+              onChange={e => setUserSearch(e.target.value)}
+              placeholder="ค้นหาชื่อ หรือ อีเมลผู้ใช้..."
+              className="w-full pl-9 pr-9 py-2.5 bg-white/5 border border-white/10 rounded-xl text-xs font-bold text-white placeholder-gray-500 outline-none focus:border-gold-primary/40 transition-all"
+            />
+            {userSearch && (
+              <button
+                type="button"
+                onClick={() => setUserSearch('')}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-gray-500 hover:text-white"
+              >
+                <Icons.X size={14} />
+              </button>
+            )}
+          </div>
+
+          {/* Expandable Filter Panel */}
+          {showUserFilters && (
+            <div className="glass-dark p-4 rounded-2xl border border-white/10 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-black text-gray-400">ตัวกรองผู้ใช้</span>
+                {(activeUserFilterCount > 0 || userSearch) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUserSearch('');
+                      setUserFilterPkg('all');
+                      setUserFilterRole('all');
+                      setUserSort('newest');
+                    }}
+                    className="text-[11px] font-black text-blue-500 hover:underline"
+                  >
+                    รีเซ็ตทั้งหมด
+                  </button>
+                )}
+              </div>
+
+              {/* Filter by Package */}
+              <div>
+                <div className="text-[10px] font-bold text-gray-500 mb-1.5">แพ็คเกจ</div>
+                <div className="flex gap-1.5 overflow-x-auto hide-scroll pb-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setUserFilterPkg('all')}
+                    className={`px-3 py-1.5 rounded-xl text-[11px] font-black whitespace-nowrap border transition-all ${
+                      userFilterPkg === 'all' ? 'gold-bg text-black border-gold-primary' : 'bg-white/5 text-gray-400 border-white/10'
+                    }`}
+                  >
+                    ทุกแพ็คเกจ
+                  </button>
+                  {allPackages.map(pkg => (
+                    <button
+                      key={pkg.id}
+                      type="button"
+                      onClick={() => setUserFilterPkg(pkg.id)}
+                      className={`px-3 py-1.5 rounded-xl text-[11px] font-black whitespace-nowrap border transition-all ${
+                        userFilterPkg === pkg.id ? 'gold-bg text-black border-gold-primary' : 'bg-white/5 text-gray-400 border-white/10'
+                      }`}
+                    >
+                      {pkg.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Filter by Role / Status */}
+              <div>
+                <div className="text-[10px] font-bold text-gray-500 mb-1.5">สถานะ / สิทธิ์</div>
+                <div className="flex gap-1.5 flex-wrap">
+                  {[
+                    { id: 'all', label: 'ทั้งหมด' },
+                    { id: 'user', label: 'ผู้ใช้ทั่วไป' },
+                    { id: 'admin', label: 'Admin' },
+                    { id: 'blocked', label: 'ถูกบล็อก' }
+                  ].map(opt => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setUserFilterRole(opt.id)}
+                      className={`px-3 py-1.5 rounded-xl text-[11px] font-black border transition-all ${
+                        userFilterRole === opt.id ? 'gold-bg text-black border-gold-primary' : 'bg-white/5 text-gray-400 border-white/10'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Sort */}
+              <div>
+                <div className="text-[10px] font-bold text-gray-500 mb-1.5">เรียงลำดับ</div>
+                <div className="flex gap-1.5 flex-wrap">
+                  {[
+                    { id: 'newest', label: 'สมัครล่าสุด' },
+                    { id: 'active', label: 'ใช้งานมากสุด' },
+                    { id: 'name', label: 'ชื่อ A-Z' }
+                  ].map(opt => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setUserSort(opt.id)}
+                      className={`px-3 py-1.5 rounded-xl text-[11px] font-black border transition-all ${
+                        userSort === opt.id ? 'gold-bg text-black border-gold-primary' : 'bg-white/5 text-gray-400 border-white/10'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {filteredUsers.length === 0 ? (
+            <div className="glass-dark p-8 rounded-2xl border border-white/10 text-center space-y-2">
+              <div className="text-sm font-black text-gray-400">ไม่พบผู้ใช้ที่ตรงกับเงื่อนไข</div>
+              <button
+                type="button"
+                onClick={() => {
+                  setUserSearch('');
+                  setUserFilterPkg('all');
+                  setUserFilterRole('all');
+                  setUserSort('newest');
+                }}
+                className="text-xs font-black text-gold-primary hover:underline"
+              >
+                ล้างตัวกรอง
+              </button>
+            </div>
+          ) : filteredUsers.map(u => {
             const { pkg } = getEffectiveUserSub(u.id);
             const pkgName = pkg?.name || 'ฟรี';
             return (

@@ -45,51 +45,62 @@ const ScreenMe = ({ onOpenAdmin, showNotification }) => {
         )}
       </div>
 
-      {/* Current Package Card - Clean minimal layout */}
-      <div
-        onClick={() => setShowPackages(true)}
-        className="w-full glass-dark p-4 rounded-2xl border border-white/10 mb-5 cursor-pointer hover:border-gold-primary/30 transition-all active:scale-[0.98]"
-      >
-        <div className="flex items-center justify-between gap-2 mb-3">
-          <span className="text-[11px] font-bold text-gray-500">แพ็คเกจปัจจุบัน</span>
-          <div className="flex items-center gap-2">
-            {isPremium && (
-              <span className="px-2 py-0.5 rounded-full bg-green-500/15 text-green-500 text-[10px] font-black tracking-wide">
-                ACTIVE
-              </span>
-            )}
-            <Icons.ChevronRight size={16} className="text-gray-500" />
-          </div>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <div className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${isPremium ? 'bg-gold-primary/15 text-gold-primary' : 'bg-gray-500/15 text-gray-400'}`}>
-            {getPackageIcon(currentPackage?.slug)}
-          </div>
-          <div className="flex-1 min-w-0">
-            <div className="text-base font-black text-white truncate">
-              {currentPackage?.name || 'ฟรี'}
-            </div>
-            {expiresAt && daysLeft !== null ? (
-              <div className="flex items-center justify-between gap-2 mt-1 text-xs font-bold">
-                <span className={`inline-flex items-center gap-1 whitespace-nowrap ${daysLeft <= 7 ? 'text-red-500' : 'text-gold-primary'}`}>
-                  <Icons.Clock size={12} className="shrink-0" />
-                  {daysLeft <= 0 ? 'หมดอายุแล้ว' : `เหลือ ${daysLeft} วัน`}
-                </span>
-                <span className="text-gray-500 text-[11px] whitespace-nowrap">
-                  ถึง {formatThaiDate(subscription.expires_at)}
-                </span>
-              </div>
-            ) : (
-              <div className="text-xs text-gray-500 font-bold mt-0.5 truncate">
-                แตะเพื่อดูหรือเปลี่ยนแพ็คเกจ
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
       <div className="w-full space-y-3 pb-32">
+        {/* Admin Dashboard Button (top priority for admins) */}
+        {isAdmin && (
+          <button
+            onClick={onOpenAdmin}
+            className="w-full py-4 bg-white/5 text-gold-primary rounded-2xl font-black text-base border border-gold-primary/20 hover:bg-gold-primary/5 transition-all active:scale-95 flex items-center justify-center gap-2.5"
+          >
+            <Icons.Shield size={22} />
+            Admin Dashboard
+          </button>
+        )}
+
+        {/* Current Package Card - Clean minimal layout */}
+        <div
+          onClick={() => setShowPackages(true)}
+          className="w-full glass-dark p-4 rounded-2xl border border-white/10 cursor-pointer hover:border-gold-primary/30 transition-all active:scale-[0.98]"
+        >
+          <div className="flex items-center justify-between gap-2 mb-3">
+            <span className="text-[11px] font-bold text-gray-500">แพ็คเกจปัจจุบัน</span>
+            <div className="flex items-center gap-2">
+              {isPremium && (
+                <span className="px-2 py-0.5 rounded-full bg-green-500/15 text-green-500 text-[10px] font-black tracking-wide">
+                  ACTIVE
+                </span>
+              )}
+              <Icons.ChevronRight size={16} className="text-gray-500" />
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <div className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${isPremium ? 'bg-gold-primary/15 text-gold-primary' : 'bg-gray-500/15 text-gray-400'}`}>
+              {getPackageIcon(currentPackage?.slug)}
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className="text-base font-black text-white truncate">
+                {currentPackage?.name || 'ฟรี'}
+              </div>
+              {expiresAt && daysLeft !== null ? (
+                <div className="flex items-center justify-between gap-2 mt-1 text-xs font-bold">
+                  <span className={`inline-flex items-center gap-1 whitespace-nowrap ${daysLeft <= 7 ? 'text-red-500' : 'text-gold-primary'}`}>
+                    <Icons.Clock size={12} className="shrink-0" />
+                    {daysLeft <= 0 ? 'หมดอายุแล้ว' : `เหลือ ${daysLeft} วัน`}
+                  </span>
+                  <span className="text-gray-500 text-[11px] whitespace-nowrap">
+                    ถึง {formatThaiDate(subscription.expires_at)}
+                  </span>
+                </div>
+              ) : (
+                <div className="text-xs text-gray-500 font-bold mt-0.5 truncate">
+                  แตะเพื่อดูหรือเปลี่ยนแพ็คเกจ
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
         {/* Profile Settings Button */}
         <div
           onClick={() => setShowProfileSettings(true)}
@@ -111,25 +122,16 @@ const ScreenMe = ({ onOpenAdmin, showNotification }) => {
         {!isPremium && (
           <button
             onClick={() => setShowPackages(true)}
-            className="w-full py-5 bg-gradient-to-r from-gold-primary/20 to-gold-primary/5 text-gold-primary rounded-xl font-black text-lg border border-gold-primary/20 hover:border-gold-primary/40 transition-all active:scale-95 flex items-center justify-center gap-3"
+            className="w-full py-4 bg-gradient-to-r from-gold-primary/20 to-gold-primary/5 text-gold-primary rounded-2xl font-black text-base border border-gold-primary/20 hover:border-gold-primary/40 transition-all active:scale-95 flex items-center justify-center gap-2.5"
           >
-            <Icons.Crown size={24} />
+            <Icons.Crown size={22} />
             อัพเกรดแพ็คเกจ
           </button>
         )}
 
-        {isAdmin && (
-          <button
-            onClick={onOpenAdmin}
-            className="w-full py-5 bg-white/5 text-gold-primary rounded-xl font-black text-lg border border-gold-primary/20 hover:bg-gold-primary/5 transition-all active:scale-95 flex items-center justify-center gap-3"
-          >
-            <Icons.Shield size={24} />
-            Admin Dashboard
-          </button>
-        )}
         <button
           onClick={logout}
-          className="w-full py-5 bg-white/5 text-red-500 rounded-xl font-black text-lg border border-red-500/10 hover:bg-red-500/5 transition-all active:scale-95"
+          className="w-full py-4 bg-white/5 text-red-500 rounded-2xl font-black text-base border border-red-500/10 hover:bg-red-500/5 transition-all active:scale-95"
         >
           ออกจากระบบ
         </button>

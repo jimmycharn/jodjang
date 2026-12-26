@@ -41,7 +41,8 @@ import {
   Upload,
   Repeat,
   SlidersHorizontal,
-  Copy
+  Copy,
+  RefreshCw
 } from 'lucide-react';
 
 export const Icons = {
@@ -87,7 +88,8 @@ export const Icons = {
   Upload,
   Repeat,
   SlidersHorizontal,
-  Copy
+  Copy,
+  RefreshCw
 };
 
 export default Icons;
