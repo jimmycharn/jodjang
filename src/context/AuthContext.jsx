@@ -44,9 +44,11 @@ const seedDefaultUserData = async (userId) => {
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [isPasswordRecovery, setIsPasswordRecovery] = useState(() =>
-    typeof window !== 'undefined' && window.location.hash.includes('type=recovery')
-  );
+  const [isPasswordRecovery, setIsPasswordRecovery] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    const params = new URLSearchParams(window.location.search);
+    return params.get('recovery') === '1' || window.location.hash.includes('type=recovery');
+  });
   const loadedUserIdRef = useRef(null);
   const inFlightProfileRef = useRef(null);
 
@@ -341,7 +343,7 @@ export const AuthProvider = ({ children }) => {
     }
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(normalizedEmail, {
-        redirectTo: window.location.origin
+        redirectTo: `${window.location.origin}/?recovery=1`
       });
       if (error) {
         return { success: false, message: error.message };
@@ -357,8 +359,12 @@ export const AuthProvider = ({ children }) => {
 
   const clearPasswordRecovery = () => {
     setIsPasswordRecovery(false);
-    if (typeof window !== 'undefined' && window.location.hash.includes('type=recovery')) {
-      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('recovery');
+      url.searchParams.delete('code');
+      const cleanUrl = url.pathname + (url.searchParams.toString() ? `?${url.searchParams.toString()}` : '');
+      window.history.replaceState(null, '', cleanUrl);
     }
   };
 
