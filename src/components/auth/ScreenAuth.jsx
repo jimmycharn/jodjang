@@ -38,41 +38,41 @@ const ScreenAuth = () => {
   };
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center p-6 bg-[#0a0a0a]">
-      <div className="glass-dark p-8 rounded-2xl shadow-2xl w-full max-w-sm mx-auto animate-scale-in border border-white/10">
-        <div className="text-center mb-10">
+    <div className="min-h-screen flex flex-col items-center justify-center px-3 py-6 bg-[#0a0a0a]">
+      <div className="glass-dark p-5 rounded-2xl shadow-2xl w-full max-w-md mx-auto animate-scale-in border border-white/10">
+        <div className="text-center mb-7">
           <img
             src="/icon-192.png"
             alt="Jodjang Logo"
-            className="w-24 h-24 rounded-3xl mx-auto mb-5 shadow-xl shadow-gold-900/25 object-contain"
+            className="w-20 h-20 rounded-2xl mx-auto mb-4 shadow-xl shadow-gold-900/25 object-contain"
           />
           <h1 className="text-3xl font-black gold-text tracking-tight">Jodjang</h1>
-          <p className="text-gray-500 text-sm mt-2 font-medium">จัดการการเงินอย่างมีระดับ</p>
+          <p className="text-gray-500 text-sm mt-1.5 font-medium">จัดการการเงินอย่างมีระดับ</p>
         </div>
 
         {error && (
-          <div className="mb-6 p-4 bg-red-500/10 text-red-500 text-xs rounded-2xl text-center border border-red-500/20 font-bold">
+          <div className="mb-4 p-3.5 bg-red-500/10 text-red-500 text-xs rounded-xl text-center border border-red-500/20 font-bold">
             {error}
           </div>
         )}
 
         {info && (
-          <div className="mb-6 p-4 bg-green-500/10 text-green-400 text-xs rounded-2xl text-center border border-green-500/20 font-bold">
+          <div className="mb-4 p-3.5 bg-green-500/10 text-green-400 text-xs rounded-xl text-center border border-green-500/20 font-bold">
             {info}
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-5">
+        <form onSubmit={handleSubmit} className="space-y-4">
           {mode === 'signup' && (
             <div className="relative">
-              <div className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500">
-                <Icons.User size={20} />
+              <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-500">
+                <Icons.User size={18} />
               </div>
               <input
                 type="text"
                 value={name}
                 onChange={e => setName(e.target.value)}
-                className="w-full pl-12 pr-4 py-4 bg-white/5 border border-white/10 rounded-2xl text-white outline-none focus:border-gold-primary/50 transition-all font-bold"
+                className="w-full pl-11 pr-4 py-3.5 bg-white/5 border border-white/10 rounded-xl text-white text-sm outline-none focus:border-gold-primary/50 transition-all font-bold"
                 placeholder="ชื่อเล่น"
                 required
               />
@@ -80,14 +80,14 @@ const ScreenAuth = () => {
           )}
 
           <div className="relative">
-            <div className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500">
-              <Icons.Mail size={20} />
+            <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-500">
+              <Icons.Mail size={18} />
             </div>
             <input
               type="email"
               value={email}
               onChange={e => setEmail(e.target.value)}
-              className="w-full pl-12 pr-4 py-4 bg-white/5 border border-white/10 rounded-2xl text-white outline-none focus:border-gold-primary/50 transition-all font-bold"
+              className="w-full pl-11 pr-4 py-3.5 bg-white/5 border border-white/10 rounded-xl text-white text-sm outline-none focus:border-gold-primary/50 transition-all font-bold"
               placeholder="อีเมล"
               required
             />
@@ -95,30 +95,30 @@ const ScreenAuth = () => {
 
           {mode !== 'forgot' && (
             <div className="relative">
-              <div className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500">
-                <Icons.Lock size={20} />
+              <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-500">
+                <Icons.Lock size={18} />
               </div>
               <input
                 type={showPassword ? 'text' : 'password'}
                 value={password}
                 onChange={e => setPassword(e.target.value)}
-                className="w-full pl-12 pr-12 py-4 bg-white/5 border border-white/10 rounded-2xl text-white outline-none focus:border-gold-primary/50 transition-all font-bold"
-                placeholder={mode === 'signup' ? 'รหัสผ่าน (อย่างน้อย 6 ตัวอักษร)' : 'Password'}
+                className="w-full pl-11 pr-11 py-3.5 bg-white/5 border border-white/10 rounded-xl text-white text-sm outline-none focus:border-gold-primary/50 transition-all font-bold"
+                placeholder={mode === 'signup' ? 'รหัสผ่าน (อย่างน้อย 6 ตัวอักษร)' : 'รหัสผ่าน'}
                 minLength={mode === 'signup' ? 6 : undefined}
                 required
               />
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 hover:text-white transition-colors"
+                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-500 hover:text-white transition-colors"
               >
-                {showPassword ? <Icons.EyeOff size={20} /> : <Icons.Eye size={20} />}
+                {showPassword ? <Icons.EyeOff size={18} /> : <Icons.Eye size={18} />}
               </button>
             </div>
           )}
 
           {mode === 'login' && (
-            <div className="text-right -mt-2">
+            <div className="text-right -mt-1">
               <button
                 type="button"
                 onClick={() => {
@@ -136,7 +136,7 @@ const ScreenAuth = () => {
           <button
             disabled={loading}
             type="submit"
-            className="w-full py-4 gold-bg text-black font-black rounded-2xl shadow-xl shadow-gold-900/20 active:scale-95 transition-all mt-4 disabled:opacity-50"
+            className="w-full py-3.5 gold-bg text-black font-black rounded-xl shadow-xl shadow-gold-900/20 active:scale-95 transition-all mt-2 disabled:opacity-50"
           >
             {loading
               ? 'กำลังดำเนินการ...'
@@ -154,7 +154,7 @@ const ScreenAuth = () => {
             setError('');
             setInfo('');
           }}
-          className="w-full mt-8 text-sm text-gray-400 font-bold hover:text-gold-primary transition-colors"
+          className="w-full mt-6 text-sm text-gray-400 font-bold hover:text-gold-primary transition-colors"
         >
           {mode === 'login' ? 'ยังไม่มีบัญชี? สมัครสมาชิก' : 'กลับไปหน้าเข้าสู่ระบบ'}
         </button>
