@@ -50,22 +50,23 @@ const TransferModal = ({ onClose, showNotification }) => {
   };
 
   return (
-    <div className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto" onClick={onClose}>
-      <div className="glass-dark w-full max-w-sm rounded-xl p-6 shadow-2xl border border-white/10 animate-scale-in my-auto" onClick={e => e.stopPropagation()}>
-        <div className="flex justify-between items-center mb-6">
-          <h3 className="text-xl font-black text-white tracking-tight">โอนเงิน</h3>
-          <button onClick={onClose} className="text-gray-500 hover:text-white transition-colors">
-            <Icons.X size={24} />
-          </button>
-        </div>
-        
-        <div className="space-y-4">
-          <div className="space-y-2">
-            <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest ml-2">จากกระเป๋า</label>
+    <div className="fixed inset-0 bg-[#0a0a0a] z-[60] flex flex-col max-w-md mx-auto w-full animate-slide-up">
+      <div className="py-5 px-4 border-b border-white/10 flex justify-between items-center">
+        <button onClick={onClose} className="text-gray-500 hover:text-white transition-colors">
+          <Icons.X />
+        </button>
+        <h2 className="text-xl font-black text-white tracking-tight">โอนเงินระหว่างกระเป๋า</h2>
+        <div className="w-6" />
+      </div>
+
+      <div className="px-4 py-5 flex-1 overflow-y-auto bg-[#0a0a0a] pb-32">
+        <div className="glass-dark rounded-2xl p-5 border border-white/10 space-y-4">
+          <div className="space-y-1.5">
+            <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest ml-1">จากกระเป๋า</label>
             <select
               value={fromId}
               onChange={e => setFromId(e.target.value)}
-              className="w-full p-5 bg-white/5 border border-white/10 rounded-2xl outline-none font-black text-white focus:border-gold-primary/30 transition-all appearance-none"
+              className="w-full p-4 bg-white/5 border border-white/10 rounded-xl outline-none font-black text-white text-sm focus:border-gold-primary/30 transition-all appearance-none"
             >
               {wallets.map(w => (
                 <option key={w.id} value={w.id} className="bg-[#1a1a1a]">{w.name}</option>
@@ -73,18 +74,18 @@ const TransferModal = ({ onClose, showNotification }) => {
             </select>
           </div>
           
-          <div className="flex justify-center py-1">
-            <div className="w-10 h-10 gold-bg rounded-full flex items-center justify-center text-black shadow-lg">
-              <Icons.ChevronRight className="rotate-90" size={20} />
+          <div className="flex justify-center py-0.5">
+            <div className="w-9 h-9 gold-bg rounded-full flex items-center justify-center text-black shadow-lg">
+              <Icons.ChevronRight className="rotate-90" size={18} />
             </div>
           </div>
           
-          <div className="space-y-2">
-            <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest ml-2">ไปยังกระเป๋า</label>
+          <div className="space-y-1.5">
+            <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest ml-1">ไปยังกระเป๋า</label>
             <select
               value={toId}
               onChange={e => setToId(e.target.value)}
-              className="w-full p-5 bg-white/5 border border-white/10 rounded-2xl outline-none font-black text-white focus:border-gold-primary/30 transition-all appearance-none"
+              className="w-full p-4 bg-white/5 border border-white/10 rounded-xl outline-none font-black text-white text-sm focus:border-gold-primary/30 transition-all appearance-none"
             >
               {wallets.map(w => (
                 <option key={w.id} value={w.id} className="bg-[#1a1a1a]">{w.name}</option>
@@ -92,28 +93,32 @@ const TransferModal = ({ onClose, showNotification }) => {
             </select>
           </div>
           
-          <div className="space-y-2">
-            <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest ml-2">จำนวนเงิน</label>
+          <div className="space-y-1.5">
+            <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest ml-1">จำนวนเงิน (฿)</label>
             <input
               type="number"
               value={amount}
               onChange={e => setAmount(e.target.value)}
-              className="w-full p-5 bg-white/5 border border-white/10 rounded-2xl outline-none font-black text-white focus:border-gold-primary/30 transition-all text-center text-2xl"
+              className="w-full p-4 bg-white/5 border border-white/10 rounded-xl outline-none font-black text-white focus:border-gold-primary/30 transition-all text-center text-2xl"
               placeholder="0.00"
             />
           </div>
           
-          <input
-            type="text"
-            value={note}
-            onChange={e => setNote(e.target.value)}
-            className="w-full p-5 bg-white/5 border border-white/10 rounded-2xl outline-none font-bold text-white focus:border-gold-primary/30 transition-all"
-            placeholder="บันทึกช่วยจำ..."
-          />
+          <div className="space-y-1.5">
+            <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest ml-1">บันทึกช่วยจำ</label>
+            <input
+              type="text"
+              value={note}
+              onChange={e => setNote(e.target.value)}
+              className="w-full p-4 bg-white/5 border border-white/10 rounded-xl outline-none font-bold text-white text-sm focus:border-gold-primary/30 transition-all"
+              placeholder="บันทึกช่วยจำ..."
+            />
+          </div>
           
           <button
             onClick={handleTransfer}
-            className="w-full py-5 gold-bg text-black rounded-2xl font-black text-lg shadow-xl shadow-gold-900/20 active:scale-95 transition-all mt-4"
+            disabled={!amount || fromId === toId}
+            className="w-full py-4 gold-bg text-black rounded-xl font-black text-base shadow-xl shadow-gold-900/20 active:scale-[0.98] transition-all mt-2 disabled:opacity-40"
           >
             ยืนยันการโอน
           </button>

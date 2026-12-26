@@ -57,39 +57,44 @@ const ExportModal = ({ isOpen, onClose }) => {
   };
 
   return (
-    <div className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4" onClick={onClose}>
-      <div className="glass-dark w-full max-w-sm rounded-xl p-6 shadow-2xl border border-white/10 animate-scale-in" onClick={e => e.stopPropagation()}>
-        <div className="flex justify-between items-center mb-6">
-          <h3 className="text-xl font-black text-white tracking-tight">ส่งออกข้อมูล (CSV)</h3>
-          <button onClick={onClose} className="text-gray-500 hover:text-white transition-colors">
-            <Icons.X size={24} />
-          </button>
-        </div>
-        
-        <div className="space-y-4">
+    <div className="fixed inset-0 bg-[#0a0a0a] z-[60] flex flex-col max-w-md mx-auto w-full animate-slide-up">
+      <div className="py-5 px-4 border-b border-white/10 flex justify-between items-center">
+        <button onClick={onClose} className="text-gray-500 hover:text-white transition-colors">
+          <Icons.X />
+        </button>
+        <h2 className="text-xl font-black text-white tracking-tight">ส่งออกข้อมูล (CSV)</h2>
+        <div className="w-6" />
+      </div>
+
+      <div className="px-4 py-5 flex-1 overflow-y-auto bg-[#0a0a0a] pb-32">
+        <p className="text-xs text-gray-500 font-bold mb-4 px-1">
+          เลือกช่วงวันที่ที่ต้องการส่งออกเป็นไฟล์ CSV (รองรับภาษาไทยใน Excel)
+        </p>
+
+        <div className="glass-dark rounded-2xl p-5 border border-white/10 space-y-4">
           <div>
-            <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-2 block">ตั้งแต่วันที่</label>
+            <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-1.5 block ml-1">ตั้งแต่วันที่</label>
             <ThaiDateInput
               value={startDate}
               onChange={setStartDate}
-              className="w-full p-4 bg-white/5 border border-white/10 rounded-2xl font-bold text-white focus-within:border-gold-primary/30 transition-all"
+              className="w-full p-4 bg-white/5 border border-white/10 rounded-xl font-bold text-white focus-within:border-gold-primary/30 transition-all"
             />
           </div>
           <div>
-            <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-2 block">ถึงวันที่</label>
+            <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-1.5 block ml-1">ถึงวันที่</label>
             <ThaiDateInput
               value={endDate}
               onChange={setEndDate}
-              className="w-full p-4 bg-white/5 border border-white/10 rounded-2xl font-bold text-white focus-within:border-gold-primary/30 transition-all"
+              className="w-full p-4 bg-white/5 border border-white/10 rounded-xl font-bold text-white focus-within:border-gold-primary/30 transition-all"
             />
           </div>
           <div className="pt-2">
             <button
               onClick={handleExport}
-              className="w-full py-4 gold-bg text-black rounded-2xl font-black text-lg shadow-xl shadow-gold-900/20 active:scale-95 transition-all"
+              className="w-full py-4 gold-bg text-black rounded-xl font-black text-base shadow-xl shadow-gold-900/20 active:scale-[0.98] transition-all"
             >
               <div className="flex items-center justify-center gap-2">
-                <Icons.Download size={20} />
+                <Icons.Download size={18} />
                 <span>ดาวน์โหลด CSV</span>
               </div>
             </button>
