@@ -29,3 +29,17 @@ CREATE POLICY "user_subscriptions_update_admin_only" ON public.user_subscription
 
 CREATE POLICY "user_subscriptions_delete_admin" ON public.user_subscriptions
   FOR DELETE USING (public.is_admin());
+
+-- เปิด Realtime ให้ตาราง packages เพื่อให้หน้าเลือกแพ็คเกจสมาชิกอัปเดตทันทีเมื่อ Admin ซ่อน/แสดง/สลับลำดับ
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_publication_tables
+    WHERE pubname = 'supabase_realtime'
+      AND schemaname = 'public'
+      AND tablename = 'packages'
+  ) THEN
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.packages;
+  END IF;
+END $$;

@@ -11,9 +11,47 @@ export const PackageProvider = ({ children }) => {
   const [packageFirstStarted, setPackageFirstStarted] = useState({});
   const [loading, setLoading] = useState(true);
 
+  const fetchPackages = useCallback(async () => {
+    try {
+      const { data } = await supabase
+        .from('packages')
+        .select('*')
+        .eq('is_active', true)
+        .order('sort_order');
+      if (data) {
+        const sorted = [...data].sort((a, b) => (a.sort_order ?? 999) - (b.sort_order ?? 999));
+        setPackages(sorted);
+      }
+    } catch (e) {
+      console.error('Fetch packages error:', e);
+    }
+  }, []);
+
   useEffect(() => {
     fetchPackages();
-  }, []);
+
+    // Realtime subscription for instant updates when Admin hides/shows/reorders packages
+    const channel = supabase
+      .channel('packages-realtime')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'packages' }, () => {
+        fetchPackages();
+      })
+      .subscribe();
+
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === 'visible') {
+        fetchPackages();
+      }
+    };
+    window.addEventListener('focus', handleVisibilityOrFocus);
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+
+    return () => {
+      supabase.removeChannel(channel);
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+    };
+  }, [fetchPackages]);
 
   useEffect(() => {
     if (user) {
@@ -23,27 +61,6 @@ export const PackageProvider = ({ children }) => {
       setPackageFirstStarted({});
     }
   }, [user]);
-
-  const fetchPackages = async () => {
-    try {
-      const { data } = await supabase
-        .from('packages')
-        .select('*')
-        .eq('is_active', true)
-        .order('sort_order');
-      if (data) {
-        const sorted = [...data].sort((a, b) => {
-          const aDef = a.is_default ? 1 : 0;
-          const bDef = b.is_default ? 1 : 0;
-          if (aDef !== bDef) return bDef - aDef;
-          return (a.sort_order ?? 999) - (b.sort_order ?? 999);
-        });
-        setPackages(sorted);
-      }
-    } catch (e) {
-      console.error('Fetch packages error:', e);
-    }
-  };
 
   const userVisiblePackages = useMemo(() => {
     return packages.filter(p => p.user_visible !== false);

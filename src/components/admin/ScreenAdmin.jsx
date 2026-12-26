@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { supabase, fetchAllRows } from '../../lib/supabase';
 import { useAuth } from '../../context/AuthContext';
 import { Icons } from '../ui/Icons';
@@ -78,6 +78,9 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
     onConfirm: null
   });
   const [assigningUser, setAssigningUser] = useState(null);
+  const [draggedPkgId, setDraggedPkgId] = useState(null);
+  const latestPkgsRef = useRef([]);
+  const pkgOrderDirtyRef = useRef(false);
 
   const openConfirm = ({ title, message, type = 'danger', confirmText = 'ยืนยัน', onConfirm }) => {
     setConfirmState({ isOpen: true, title, message, type, confirmText, onConfirm });
@@ -175,12 +178,8 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
       if (catRes.data) setAllCategories(catRes.data);
       if (walRes.data) setAllWallets(walRes.data);
       if (pkgRes.data) {
-        const sortedPkgs = [...pkgRes.data].sort((a, b) => {
-          const aDef = a.is_default ? 1 : 0;
-          const bDef = b.is_default ? 1 : 0;
-          if (aDef !== bDef) return bDef - aDef;
-          return (a.sort_order ?? 999) - (b.sort_order ?? 999);
-        });
+        const sortedPkgs = [...pkgRes.data].sort((a, b) => (a.sort_order ?? 999) - (b.sort_order ?? 999));
+        latestPkgsRef.current = sortedPkgs;
         setAllPackages(sortedPkgs);
       }
       if (subRes.data) setAllSubscriptions(subRes.data);
@@ -707,12 +706,85 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
             + เพิ่มแพ็คเกจใหม่
           </button>
 
-          {/* Package List */}
+          {/* Package List (drag to reorder) */}
           {allPackages.map(pkg => {
             const subCount = allSubscriptions.filter(s => s.package_id === pkg.id).length;
+            const reorderPackages = (dragId, targetId) => {
+              if (!dragId || !targetId || dragId === targetId) return;
+              setAllPackages(prev => {
+                const fromIdx = prev.findIndex(p => p.id === dragId);
+                const toIdx = prev.findIndex(p => p.id === targetId);
+                if (fromIdx === -1 || toIdx === -1) return prev;
+                const next = [...prev];
+                const [moved] = next.splice(fromIdx, 1);
+                next.splice(toIdx, 0, moved);
+                const withOrder = next.map((p, idx) => ({ ...p, sort_order: idx + 1 }));
+                latestPkgsRef.current = withOrder;
+                pkgOrderDirtyRef.current = true;
+                return withOrder;
+              });
+            };
+            const finishPackageDrag = async () => {
+              setDraggedPkgId(null);
+              if (!pkgOrderDirtyRef.current) return;
+              pkgOrderDirtyRef.current = false;
+              const ordered = latestPkgsRef.current;
+              await Promise.all(
+                ordered.map((p, idx) =>
+                  supabase.from('packages').update({ sort_order: idx + 1 }).eq('id', p.id)
+                )
+              );
+              showNotification?.('บันทึกลำดับแพ็คเกจแล้ว', 'success');
+            };
             return (
-              <div key={pkg.id} className="glass-dark p-5 rounded-xl border border-white/10">
-                <div className="flex items-center gap-4 mb-3">
+              <div
+                key={pkg.id}
+                data-pkg-id={pkg.id}
+                draggable
+                onDragStart={(e) => {
+                  setDraggedPkgId(pkg.id);
+                  pkgOrderDirtyRef.current = false;
+                  e.dataTransfer.effectAllowed = 'move';
+                }}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  if (draggedPkgId && draggedPkgId !== pkg.id) {
+                    reorderPackages(draggedPkgId, pkg.id);
+                  }
+                }}
+                onDragEnd={finishPackageDrag}
+                className={`glass-dark p-5 rounded-xl border transition-all select-none ${
+                  draggedPkgId === pkg.id
+                    ? 'opacity-50 scale-95 border-gold-primary border-dashed'
+                    : 'border-white/10'
+                }`}
+              >
+                <div className="flex items-center gap-3 mb-3">
+                  <div
+                    onTouchStart={(e) => {
+                      e.stopPropagation();
+                      setDraggedPkgId(pkg.id);
+                      pkgOrderDirtyRef.current = false;
+                    }}
+                    onTouchMove={(e) => {
+                      if (!draggedPkgId) return;
+                      const touch = e.touches?.[0];
+                      if (!touch) return;
+                      const el = document.elementFromPoint(touch.clientX, touch.clientY);
+                      const card = el?.closest?.('[data-pkg-id]');
+                      const targetId = card?.getAttribute?.('data-pkg-id');
+                      if (targetId && targetId !== draggedPkgId) {
+                        reorderPackages(draggedPkgId, targetId);
+                      }
+                    }}
+                    onTouchEnd={finishPackageDrag}
+                    className="p-1.5 -ml-1 text-gray-500 hover:text-gold-primary cursor-grab active:cursor-grabbing touch-none shrink-0 flex flex-col gap-1"
+                    title="ลากเพื่อสลับตำแหน่ง"
+                  >
+                    <span className="block w-4 h-0.5 rounded-full bg-current" />
+                    <span className="block w-4 h-0.5 rounded-full bg-current" />
+                    <span className="block w-4 h-0.5 rounded-full bg-current" />
+                  </div>
                   <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${pkg.slug === 'free' ? 'bg-gray-500/20 text-gray-400' : pkg.slug === 'yearly' ? 'bg-gold-primary/20 text-gold-primary' : 'bg-blue-500/20 text-blue-400'}`}>
                     {pkg.slug === 'yearly' ? <Icons.Crown size={24} /> : pkg.slug === 'monthly' ? <Icons.Zap size={24} /> : <Icons.Package size={24} />}
                   </div>

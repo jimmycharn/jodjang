@@ -44,8 +44,12 @@ export default async function handler(req, res) {
     .eq('id', packageId)
     .single();
 
-  if (pkgErr || !pkg) {
+  if (pkgErr || !pkg || !pkg.is_active) {
     return res.status(404).json({ success: false, error: 'ไม่พบแพ็คเกจที่เลือก' });
+  }
+
+  if (pkg.user_visible === false) {
+    return res.status(403).json({ success: false, error: 'แพ็คเกจนี้ถูกปิดการแสดงผลโดยผู้ดูแลระบบแล้ว' });
   }
 
   const expectedAmount = Number(pkg.price) || 0;

@@ -9,7 +9,7 @@ import { generatePromptPayPayload, isPromptPayId } from '../../lib/promptpay';
 import { useBackHandler } from '../../hooks/useBackHandler';
 
 const ScreenPackages = ({ onClose, showNotification }) => {
-  const { userVisiblePackages, currentPackage, subscription, subscribe, fetchSubscription } = usePackage();
+  const { userVisiblePackages, currentPackage, subscription, subscribe, fetchSubscription, fetchPackages } = usePackage();
   const [selectedPkg, setSelectedPkg] = useState(null);
   const [confirmFreePkg, setConfirmFreePkg] = useState(null);
   const [step, setStep] = useState('list'); // 'list' | 'payment' | 'slip' | 'success' | 'pending'
@@ -38,6 +38,29 @@ const ScreenPackages = ({ onClose, showNotification }) => {
   });
   useBackHandler(step === 'slip', () => setStep('payment'));
   useBackHandler(Boolean(confirmFreePkg), () => setConfirmFreePkg(null));
+
+  useEffect(() => {
+    // Always fetch fresh packages when opening and keep synced even if Realtime publication is not yet enabled
+    fetchPackages();
+    const interval = setInterval(() => {
+      if (document.visibilityState === 'visible') fetchPackages();
+    }, 10000);
+    return () => clearInterval(interval);
+  }, [fetchPackages]);
+
+  // If Admin hides/deactivates a package while the user is confirming or paying for it, close immediately
+  useEffect(() => {
+    const visibleIds = new Set(userVisiblePackages.map(p => p.id));
+    if (confirmFreePkg && !visibleIds.has(confirmFreePkg.id)) {
+      setConfirmFreePkg(null);
+      showNotification?.('แพ็คเกจนี้ถูกปิดการแสดงผลโดยผู้ดูแลระบบแล้ว', 'warning');
+    }
+    if (selectedPkg && (step === 'payment' || step === 'slip') && !visibleIds.has(selectedPkg.id)) {
+      setSelectedPkg(null);
+      setStep('list');
+      showNotification?.('แพ็คเกจนี้ถูกปิดการแสดงผลโดยผู้ดูแลระบบแล้ว', 'warning');
+    }
+  }, [userVisiblePackages, confirmFreePkg, selectedPkg, step, showNotification]);
 
   useEffect(() => {
     const loadAdminBanks = async () => {
