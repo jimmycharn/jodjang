@@ -21,8 +21,11 @@ const THAI_BANKS = [
   'อื่นๆ'
 ];
 
+const SUPERADMIN_EMAIL = 'yuttasakk@gmail.com';
+
 const ScreenAdmin = ({ onBack, showNotification }) => {
   const { user } = useAuth();
+  const isSuperAdmin = (user?.email || '').trim().toLowerCase() === SUPERADMIN_EMAIL;
   const [users, setUsers] = useState([]);
   const [allTransactions, setAllTransactions] = useState([]);
   const [allCategories, setAllCategories] = useState([]);
@@ -215,6 +218,8 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
           showNotification?.('ลบผู้ใช้เรียบร้อยแล้ว', 'success');
         } else if (action === 'toggle-block') {
           showNotification?.(extra.blocked ? 'บล็อกผู้ใช้เรียบร้อยแล้ว' : 'ปลดบล็อกผู้ใช้เรียบร้อยแล้ว', 'success');
+        } else if (action === 'set-role') {
+          showNotification?.(extra.role === 'admin' ? 'แต่งตั้งเป็น Admin เรียบร้อยแล้ว' : 'ปลดสิทธิ์ Admin เรียบร้อยแล้ว', 'success');
         }
         await fetchAdminData();
       }
@@ -245,6 +250,19 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
           : `เปิดให้ "${label}" กลับมาใช้งานแอปได้ตามปกติ`,
         type: extra.blocked ? 'warning' : 'gold',
         confirmText: extra.blocked ? 'บล็อกผู้ใช้' : 'ปลดบล็อก',
+        onConfirm: () => executeAdminUserAction(action, targetUser, extra)
+      });
+      return;
+    }
+    if (action === 'set-role') {
+      const promote = extra.role === 'admin';
+      openConfirm({
+        title: promote ? 'แต่งตั้งเป็น Admin?' : 'ปลดจาก Admin?',
+        message: promote
+          ? `แต่งตั้ง "${label}" เป็นผู้ดูแลระบบ (Admin)?\nสามารถเข้า Admin Dashboard ได้ แต่ไม่สามารถแก้ไขหรือลบบัญชี SuperAdmin หลักได้`
+          : `ลดสิทธิ์ "${label}" กลับเป็นผู้ใช้ทั่วไป (User)?`,
+        type: promote ? 'gold' : 'warning',
+        confirmText: promote ? 'แต่งตั้งเป็น Admin' : 'ปลดสิทธิ์ Admin',
         onConfirm: () => executeAdminUserAction(action, targetUser, extra)
       });
       return;
@@ -538,7 +556,9 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2">
                 <span className="text-lg font-black text-white truncate">{selectedUserData.name || selectedUserData.username}</span>
-                {selectedUserData.role === 'admin' && (
+                {(selectedUserData.email || '').trim().toLowerCase() === SUPERADMIN_EMAIL ? (
+                  <span className="px-2 py-0.5 rounded-lg gold-bg text-black text-[10px] font-black shrink-0">SUPERADMIN</span>
+                ) : selectedUserData.role === 'admin' && (
                   <span className="px-2 py-0.5 rounded-lg gold-bg text-black text-[10px] font-black shrink-0">ADMIN</span>
                 )}
                 {selectedUserData.is_blocked && (
@@ -549,29 +569,52 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
             </div>
           </div>
 
-          {/* Block / Delete Account Controls (hidden for self and other admins) */}
-          {selectedUserData.id !== user?.id && selectedUserData.role !== 'admin' && (
-            <div className="glass-dark p-4 rounded-2xl border border-white/10 flex gap-2.5">
-              <button
-                disabled={userActionLoading}
-                onClick={() => handleAdminUserAction('toggle-block', selectedUserData, { blocked: !selectedUserData.is_blocked })}
-                className={`flex-1 py-2.5 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-all active:scale-95 disabled:opacity-50 ${
-                  selectedUserData.is_blocked
-                    ? 'bg-green-500/15 text-green-500 border border-green-500/30'
-                    : 'bg-amber-500/15 text-amber-500 border border-amber-500/30'
-                }`}
-              >
-                <Icons.Ban size={14} />
-                <span>{selectedUserData.is_blocked ? 'ปลดบล็อกผู้ใช้' : 'บล็อกผู้ใช้'}</span>
-              </button>
-              <button
-                disabled={userActionLoading}
-                onClick={() => handleAdminUserAction('delete', selectedUserData)}
-                className="flex-1 py-2.5 px-3 rounded-xl bg-red-500/15 text-red-500 border border-red-500/30 text-xs font-black flex items-center justify-center gap-1.5 transition-all active:scale-95 disabled:opacity-50"
-              >
-                <Icons.Trash2 size={14} />
-                <span>ลบผู้ใช้ถาวร</span>
-              </button>
+          {/* Role Management (SuperAdmin only) & Block/Delete Account Controls */}
+          {selectedUserData.id !== user?.id && (selectedUserData.email || '').trim().toLowerCase() !== SUPERADMIN_EMAIL && (
+            <div className="glass-dark p-4 rounded-2xl border border-white/10 space-y-2.5">
+              {isSuperAdmin && (
+                <button
+                  disabled={userActionLoading}
+                  onClick={() =>
+                    handleAdminUserAction('set-role', selectedUserData, {
+                      role: selectedUserData.role === 'admin' ? 'user' : 'admin'
+                    })
+                  }
+                  className={`w-full py-2.5 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-all active:scale-95 disabled:opacity-50 ${
+                    selectedUserData.role === 'admin'
+                      ? 'bg-amber-500/15 text-amber-500 border border-amber-500/30'
+                      : 'gold-bg text-black shadow-md'
+                  }`}
+                >
+                  <Icons.Shield size={14} />
+                  <span>{selectedUserData.role === 'admin' ? 'ปลดสิทธิ์ Admin กลับเป็น User' : 'แต่งตั้งเป็น Admin'}</span>
+                </button>
+              )}
+
+              {selectedUserData.role !== 'admin' && (
+                <div className="flex gap-2.5">
+                  <button
+                    disabled={userActionLoading}
+                    onClick={() => handleAdminUserAction('toggle-block', selectedUserData, { blocked: !selectedUserData.is_blocked })}
+                    className={`flex-1 py-2.5 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-all active:scale-95 disabled:opacity-50 ${
+                      selectedUserData.is_blocked
+                        ? 'bg-green-500/15 text-green-500 border border-green-500/30'
+                        : 'bg-amber-500/15 text-amber-500 border border-amber-500/30'
+                    }`}
+                  >
+                    <Icons.Ban size={14} />
+                    <span>{selectedUserData.is_blocked ? 'ปลดบล็อกผู้ใช้' : 'บล็อกผู้ใช้'}</span>
+                  </button>
+                  <button
+                    disabled={userActionLoading}
+                    onClick={() => handleAdminUserAction('delete', selectedUserData)}
+                    className="flex-1 py-2.5 px-3 rounded-xl bg-red-500/15 text-red-500 border border-red-500/30 text-xs font-black flex items-center justify-center gap-1.5 transition-all active:scale-95 disabled:opacity-50"
+                  >
+                    <Icons.Trash2 size={14} />
+                    <span>ลบผู้ใช้ถาวร</span>
+                  </button>
+                </div>
+              )}
             </div>
           )}
 

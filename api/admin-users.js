@@ -1,5 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 
+const SUPERADMIN_EMAIL = 'yuttasakk@gmail.com';
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ success: false, error: 'Method not allowed' });
@@ -18,7 +20,7 @@ export default async function handler(req, res) {
     return res.status(401).json({ success: false, error: 'Unauthorized' });
   }
 
-  const { action, targetUserId, blocked } = req.body || {};
+  const { action, targetUserId, blocked, role } = req.body || {};
   if (!action || !targetUserId) {
     return res.status(400).json({ success: false, error: 'ข้อมูลไม่ครบถ้วน' });
   }
@@ -35,7 +37,7 @@ export default async function handler(req, res) {
 
   const { data: callerProfile } = await supabaseAdmin
     .from('users')
-    .select('id, role')
+    .select('id, role, email')
     .eq('id', callerAuth.user.id)
     .maybeSingle();
 
@@ -43,22 +45,48 @@ export default async function handler(req, res) {
     return res.status(403).json({ success: false, error: 'เฉพาะ Admin เท่านั้นที่ทำรายการนี้ได้' });
   }
 
+  const isCallerSuperAdmin = (callerProfile.email || callerAuth.user.email || '').trim().toLowerCase() === SUPERADMIN_EMAIL;
+
   if (targetUserId === callerProfile.id) {
-    return res.status(400).json({ success: false, error: 'ไม่สามารถบล็อกหรือลบบัญชีตัวเองได้' });
+    return res.status(400).json({ success: false, error: 'ไม่สามารถแก้ไขสิทธิ์ บล็อก หรือลบบัญชีตัวเองได้' });
   }
 
-  // 2. Check target user is not an admin
+  // 2. Fetch target user & enforce strict protection for SuperAdmin
   const { data: targetUser } = await supabaseAdmin
     .from('users')
-    .select('id, role')
+    .select('id, role, email')
     .eq('id', targetUserId)
     .maybeSingle();
 
-  if (targetUser?.role === 'admin') {
-    return res.status(400).json({ success: false, error: 'ไม่สามารถบล็อกหรือลบบัญชี Admin ได้' });
+  if (!targetUser) {
+    return res.status(404).json({ success: false, error: 'ไม่พบผู้ใช้ที่ระบุ' });
+  }
+
+  const isTargetSuperAdmin = (targetUser.email || '').trim().toLowerCase() === SUPERADMIN_EMAIL;
+  if (isTargetSuperAdmin) {
+    return res.status(403).json({ success: false, error: 'ไม่สามารถเปลี่ยนสิทธิ์ บล็อก หรือลบ SuperAdmin หลักได้' });
+  }
+
+  if (action !== 'set-role' && targetUser.role === 'admin') {
+    return res.status(400).json({ success: false, error: 'ไม่สามารถบล็อกหรือลบบัญชี Admin ได้ (ต้องปลดสิทธิ์ Admin ก่อน)' });
   }
 
   try {
+    if (action === 'set-role') {
+      if (!isCallerSuperAdmin) {
+        return res.status(403).json({ success: false, error: 'เฉพาะ SuperAdmin หลักเท่านั้นที่สามารถแต่งตั้งหรือปลด Admin ได้' });
+      }
+      const nextRole = role === 'admin' ? 'admin' : 'user';
+      const { error: roleErr } = await supabaseAdmin
+        .from('users')
+        .update({ role: nextRole })
+        .eq('id', targetUserId);
+
+      if (roleErr) {
+        return res.status(500).json({ success: false, error: roleErr.message });
+      }
+      return res.status(200).json({ success: true, role: nextRole });
+    }
     if (action === 'toggle-block') {
       const nextBlocked = Boolean(blocked);
       const { error: updateErr } = await supabaseAdmin

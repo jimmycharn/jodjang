@@ -65,11 +65,21 @@ export const AuthProvider = ({ children }) => {
     }
 
     const promise = (async () => {
-      const { data: profile, error } = await supabase
-        .from('users')
-        .select('*')
-        .eq('id', authUser.id)
-        .maybeSingle();
+      let profile = null;
+      let error = null;
+
+      // Retry once if transient network/token error occurs when resuming app
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const res = await supabase
+          .from('users')
+          .select('*')
+          .eq('id', authUser.id)
+          .maybeSingle();
+        profile = res.data;
+        error = res.error;
+        if (!error) break;
+        await new Promise(r => setTimeout(r, 400));
+      }
 
       if (profile && !error) {
         const safeProfile = sanitizeProfile(profile);
@@ -82,39 +92,42 @@ export const AuthProvider = ({ children }) => {
         return safeProfile;
       }
 
-      // First login after email confirmation (or missing profile row): create profile + defaults
       const email = (authUser.email || '').trim().toLowerCase();
       const name = authUser.user_metadata?.name || email.split('@')[0] || 'ผู้ใช้';
 
-      const { data: created, error: insertError } = await supabase
-        .from('users')
-        .upsert({
-          id: authUser.id,
-          username: email,
-          email,
-          name,
-          password_hash: '[supabase-auth]',
-          role: 'user'
-        }, { onConflict: 'id' })
-        .select('*')
-        .single();
+      // Only create a new profile row when DB explicitly returned 0 rows with NO error
+      if (!error && !profile) {
+        const { data: created, error: insertError } = await supabase
+          .from('users')
+          .insert({
+            id: authUser.id,
+            username: email,
+            email,
+            name,
+            password_hash: '[supabase-auth]',
+            role: 'user'
+          })
+          .select('*')
+          .single();
 
-      if (created && !insertError) {
-        const safeCreated = sanitizeProfile(created);
-        await seedDefaultUserData(authUser.id);
-        loadedUserIdRef.current = safeCreated.id;
-        setUser(safeCreated);
-        return safeCreated;
+        if (created && !insertError) {
+          const safeCreated = sanitizeProfile(created);
+          await seedDefaultUserData(authUser.id);
+          loadedUserIdRef.current = safeCreated.id;
+          setUser(safeCreated);
+          return safeCreated;
+        }
+
+        if (insertError) {
+          console.error('Create user profile error:', insertError.message);
+        }
+      } else if (error) {
+        console.error('Fetch user profile error:', error.message);
       }
 
-      if (insertError) {
-        console.error('Create user profile error:', insertError.message);
-      }
-
-      // Fallback to authUser metadata if profile fetch failed
+      // Temporary fallback (do NOT lock loadedUserIdRef so next auth event retries loading the real profile & role)
       const fallback = { id: authUser.id, username: email, email, name, role: 'user' };
-      loadedUserIdRef.current = fallback.id;
-      setUser(fallback);
+      setUser(prev => (prev?.id === authUser.id ? prev : fallback));
       return fallback;
     })();
 
