@@ -1734,11 +1734,29 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
 
       {/* Assign Package Modal */}
       {assigningUser && (
-        <div className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm flex items-end justify-center">
-          <div className="bg-[#1a1a1a] w-full max-w-md rounded-t-[3rem] p-8 pb-36 animate-slide-up border-t border-white/10 shadow-2xl">
-            <h3 className="text-2xl font-black text-white mb-2 tracking-tight">กำหนดแพ็คเกจ</h3>
-            <p className="text-xs text-gray-500 font-bold mb-6">กำหนดแพ็คเกจให้ผู้ใช้โดยไม่ต้องชำระเงิน</p>
-            <div className="space-y-4">
+        <div
+          className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm flex items-end justify-center"
+          onClick={() => setAssigningUser(null)}
+        >
+          <div
+            onClick={e => e.stopPropagation()}
+            className="bg-[#1a1a1a] w-full max-w-md rounded-t-3xl max-h-[88vh] flex flex-col animate-slide-up border-t border-white/10 shadow-2xl overflow-hidden"
+          >
+            <div className="px-4 py-4 border-b border-white/10 flex items-center justify-between shrink-0">
+              <div>
+                <h3 className="text-lg font-black text-white tracking-tight">กำหนดแพ็คเกจ</h3>
+                <p className="text-xs text-gray-500 font-bold">กำหนดแพ็คเกจให้ผู้ใช้โดยไม่ต้องชำระเงิน</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAssigningUser(null)}
+                className="p-2 text-gray-500 hover:text-white transition-colors"
+              >
+                <Icons.X size={20} />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
               <div>
                 <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-2 block">เลือกแพ็คเกจ</label>
                 <div className="space-y-2">
@@ -1750,17 +1768,17 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
                         if (pkg.duration_days > 0) setAssignDays(String(pkg.duration_days));
                         else setAssignDays('');
                       }}
-                      className={`p-4 rounded-2xl border cursor-pointer transition-all flex items-center gap-3 ${assignPkgId === pkg.id ? 'border-gold-primary/50 bg-gold-primary/10' : 'border-white/10 bg-white/5 hover:border-white/20'}`}
+                      className={`p-3.5 rounded-xl border cursor-pointer transition-all flex items-center gap-3 ${assignPkgId === pkg.id ? 'border-gold-primary bg-gold-primary/10' : 'border-white/10 bg-white/5 hover:border-white/20'}`}
                     >
-                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${pkg.slug === 'free' ? 'bg-gray-500/20 text-gray-400' : pkg.slug === 'yearly' ? 'bg-gold-primary/20 text-gold-primary' : 'bg-blue-500/20 text-blue-400'}`}>
+                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${pkg.slug === 'free' ? 'bg-gray-500/20 text-gray-400' : pkg.slug === 'yearly' ? 'bg-gold-primary/20 text-gold-primary' : 'bg-blue-500/20 text-blue-400'}`}>
                         {pkg.slug === 'yearly' ? <Icons.Crown size={18} /> : pkg.slug === 'monthly' ? <Icons.Zap size={18} /> : <Icons.Package size={18} />}
                       </div>
-                      <div className="flex-1">
-                        <div className="text-sm font-black text-white">{pkg.name}</div>
-                        <div className="text-[10px] text-gray-500 font-bold">{pkg.description}</div>
+                      <div className="flex-1 min-w-0">
+                        <div className="text-sm font-black text-white truncate">{pkg.name}</div>
+                        <div className="text-[11px] text-gray-500 font-bold truncate">{pkg.description || (pkg.price === 0 ? 'ฟรี' : formatCurrency(pkg.price))}</div>
                       </div>
                       {assignPkgId === pkg.id && (
-                        <div className="w-5 h-5 rounded-full gold-bg flex items-center justify-center">
+                        <div className="w-5 h-5 rounded-full gold-bg flex items-center justify-center shrink-0">
                           <Icons.Check size={12} className="text-black" />
                         </div>
                       )}
@@ -1770,54 +1788,56 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
               </div>
               {assignPkgId && allPackages.find(p => p.id === assignPkgId)?.slug !== 'free' && (
                 <div>
-                  <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-1 block">ระยะเวลา (วัน) - เว้นว่างใช้ค่าเริ่มต้นของแพ็คเกจ</label>
+                  <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-1 block">ระยะเวลา (วัน) - เว้นว่างใช้ค่าเริ่มต้นของแพ็คเกจ (0 = ไม่หมดอายุ)</label>
                   <input
                     type="number"
                     value={assignDays}
                     onChange={e => setAssignDays(e.target.value)}
-                    className="w-full p-4 bg-white/5 border border-white/10 rounded-2xl outline-none font-black text-white focus:border-gold-primary/30 transition-all"
-                    placeholder={String(allPackages.find(p => p.id === assignPkgId)?.duration_days || 30)}
+                    className="w-full p-3.5 bg-white/5 border border-white/10 rounded-xl outline-none font-black text-white focus:border-gold-primary/30 transition-all"
+                    placeholder={String(allPackages.find(p => p.id === assignPkgId)?.duration_days || 0)}
                   />
                 </div>
               )}
-              <div className="pt-4 space-y-3">
-                <button
-                  onClick={async () => {
-                    const pkg = allPackages.find(p => p.id === assignPkgId);
-                    if (!pkg) return;
+            </div>
 
-                    // Cancel existing active subscription
-                    await supabase
-                      .from('user_subscriptions')
-                      .update({ status: 'cancelled' })
-                      .eq('user_id', assigningUser)
-                      .eq('status', 'active');
+            <div className="px-4 py-3.5 border-t border-white/10 space-y-2 shrink-0">
+              <button
+                onClick={async () => {
+                  const pkg = allPackages.find(p => p.id === assignPkgId);
+                  if (!pkg) return;
 
-                    const now = new Date();
-                    const days = assignDays !== '' ? (parseInt(assignDays, 10) || 0) : (Number(pkg.duration_days) || 0);
-                    const expiresAt = days > 0 ? new Date(now.getTime() + days * 24 * 60 * 60 * 1000).toISOString() : null;
+                  // Cancel existing active subscription
+                  await supabase
+                    .from('user_subscriptions')
+                    .update({ status: 'cancelled' })
+                    .eq('user_id', assigningUser)
+                    .eq('status', 'active');
 
-                    await supabase.from('user_subscriptions').insert({
-                      user_id: assigningUser,
-                      package_id: assignPkgId,
-                      status: 'active',
-                      started_at: now.toISOString(),
-                      expires_at: expiresAt,
-                      payment_amount: 0,
-                      payment_method: 'admin_assigned'
-                    });
+                  const now = new Date();
+                  const days = assignDays !== '' ? (parseInt(assignDays, 10) || 0) : (Number(pkg.duration_days) || 0);
+                  const expiresAt = days > 0 ? new Date(now.getTime() + days * 24 * 60 * 60 * 1000).toISOString() : null;
 
-                    setAssigningUser(null);
-                    fetchAdminData();
-                  }}
-                  className="w-full py-4 gold-bg text-black rounded-2xl font-black text-lg shadow-xl shadow-gold-900/20"
-                >
-                  ยืนยันกำหนดแพ็คเกจ
-                </button>
-                <button onClick={() => setAssigningUser(null)} className="w-full py-3 text-gray-500 font-black text-sm hover:text-white transition-colors">
-                  ยกเลิก
-                </button>
-              </div>
+                  await supabase.from('user_subscriptions').insert({
+                    user_id: assigningUser,
+                    package_id: assignPkgId,
+                    status: 'active',
+                    started_at: now.toISOString(),
+                    expires_at: expiresAt,
+                    payment_amount: 0,
+                    payment_method: 'admin_assigned'
+                  });
+
+                  showNotification?.(`กำหนดแพ็คเกจ "${pkg.name}" เรียบร้อยแล้ว`, 'success');
+                  setAssigningUser(null);
+                  fetchAdminData();
+                }}
+                className="w-full py-3.5 gold-bg text-black rounded-xl font-black text-base shadow-xl shadow-gold-900/20 active:scale-[0.98] transition-all"
+              >
+                ยืนยันกำหนดแพ็คเกจ
+              </button>
+              <button onClick={() => setAssigningUser(null)} className="w-full py-2 text-gray-500 font-black text-xs hover:text-white transition-colors">
+                ยกเลิก
+              </button>
             </div>
           </div>
         </div>
