@@ -23,6 +23,23 @@ const THAI_BANKS = [
 
 const SUPERADMIN_EMAIL = 'yuttasakk@gmail.com';
 
+const formatThaiDateTime = (iso) => {
+  if (!iso) return '-';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '-';
+  const datePart = d.toLocaleDateString('th-TH', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+  const timePart = d.toLocaleTimeString('th-TH', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+  return `${datePart} • ${timePart} น.`;
+};
+
 const ScreenAdmin = ({ onBack, showNotification }) => {
   const { user } = useAuth();
   const isSuperAdmin = (user?.email || '').trim().toLowerCase() === SUPERADMIN_EMAIL;
@@ -170,7 +187,7 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
         fetchAllRows(() =>
           supabase
             .from('user_subscriptions')
-            .select('*, packages(name, slug)')
+            .select('*, packages(id, name, slug)')
             .eq('status', 'active')
             .order('id', { ascending: true })
         ),
@@ -287,6 +304,22 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
       return;
     }
     executeAdminUserAction(action, targetUser, extra);
+  };
+
+  const defaultPackage = useMemo(() => {
+    const activePkgs = allPackages.filter(p => p.is_active !== false);
+    return activePkgs.find(p => p.is_default) || activePkgs.find(p => p.slug === 'free') || null;
+  }, [allPackages]);
+
+  const getEffectiveUserSub = (userId) => {
+    const nowMs = Date.now();
+    const sub = allSubscriptions.find(
+      s => s.user_id === userId && s.status === 'active' && (!s.expires_at || new Date(s.expires_at).getTime() > nowMs)
+    );
+    if (sub?.packages) {
+      return { sub, pkg: { id: sub.package_id, ...sub.packages }, isDefaultFallback: false };
+    }
+    return { sub: null, pkg: defaultPackage, isDefaultFallback: true };
   };
 
   const today = new Date();
@@ -510,8 +543,8 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
       {activeView === 'users' && !selectedUser && (
         <div className="space-y-3">
           {userStats.map(u => {
-            const activeSub = allSubscriptions.find(s => s.user_id === u.id && s.status === 'active');
-            const pkgName = activeSub?.packages?.name || 'ฟรี';
+            const { pkg } = getEffectiveUserSub(u.id);
+            const pkgName = pkg?.name || 'ฟรี';
             return (
               <button
                 key={u.id}
@@ -540,6 +573,12 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
                       </span>
                     </div>
                     <div className="text-[11px] text-gray-500 font-bold truncate mt-0.5">{u.email || u.username}</div>
+                    {u.created_at && (
+                      <div className="flex items-center gap-1 text-[10px] text-gray-500 font-medium mt-0.5">
+                        <Icons.Clock size={10} className="shrink-0 opacity-75" />
+                        <span>สมัคร {formatThaiDateTime(u.created_at)}</span>
+                      </div>
+                    )}
                   </div>
                   <Icons.ChevronRight size={16} className="text-gray-500 shrink-0" />
                 </div>
@@ -585,69 +624,31 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
                 )}
               </div>
               <div className="text-xs text-gray-500 font-bold truncate">{selectedUserData.email || selectedUserData.username}</div>
-            </div>
-          </div>
-
-          {/* Role Management (SuperAdmin only) & Block/Delete Account Controls */}
-          {selectedUserData.id !== user?.id && (selectedUserData.email || '').trim().toLowerCase() !== SUPERADMIN_EMAIL && (
-            <div className="glass-dark p-4 rounded-2xl border border-white/10 space-y-2.5">
-              {isSuperAdmin && (
-                <button
-                  disabled={userActionLoading}
-                  onClick={() =>
-                    handleAdminUserAction('set-role', selectedUserData, {
-                      role: selectedUserData.role === 'admin' ? 'user' : 'admin'
-                    })
-                  }
-                  className={`w-full py-2.5 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-all active:scale-95 disabled:opacity-50 ${
-                    selectedUserData.role === 'admin'
-                      ? 'bg-amber-500/15 text-amber-500 border border-amber-500/30'
-                      : 'gold-bg text-black shadow-md'
-                  }`}
-                >
-                  <Icons.Shield size={14} />
-                  <span>{selectedUserData.role === 'admin' ? 'ปลดสิทธิ์ Admin กลับเป็น User' : 'แต่งตั้งเป็น Admin'}</span>
-                </button>
-              )}
-
-              {selectedUserData.role !== 'admin' && (
-                <div className="flex gap-2.5">
-                  <button
-                    disabled={userActionLoading}
-                    onClick={() => handleAdminUserAction('toggle-block', selectedUserData, { blocked: !selectedUserData.is_blocked })}
-                    className={`flex-1 py-2.5 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-all active:scale-95 disabled:opacity-50 ${
-                      selectedUserData.is_blocked
-                        ? 'bg-green-500/15 text-green-500 border border-green-500/30'
-                        : 'bg-amber-500/15 text-amber-500 border border-amber-500/30'
-                    }`}
-                  >
-                    <Icons.Ban size={14} />
-                    <span>{selectedUserData.is_blocked ? 'ปลดบล็อกผู้ใช้' : 'บล็อกผู้ใช้'}</span>
-                  </button>
-                  <button
-                    disabled={userActionLoading}
-                    onClick={() => handleAdminUserAction('delete', selectedUserData)}
-                    className="flex-1 py-2.5 px-3 rounded-xl bg-red-500/15 text-red-500 border border-red-500/30 text-xs font-black flex items-center justify-center gap-1.5 transition-all active:scale-95 disabled:opacity-50"
-                  >
-                    <Icons.Trash2 size={14} />
-                    <span>ลบผู้ใช้ถาวร</span>
-                  </button>
+              {selectedUserData.created_at && (
+                <div className="flex items-center gap-1.5 text-[11px] text-gray-400 font-medium mt-1">
+                  <Icons.Calendar size={12} className="shrink-0 opacity-75" />
+                  <span>สมัครเมื่อ {formatThaiDateTime(selectedUserData.created_at)}</span>
                 </div>
               )}
             </div>
-          )}
+          </div>
 
           {/* Current Package & Assign */}
           {(() => {
-            const userSub = allSubscriptions.find(s => s.user_id === selectedUser && s.status === 'active');
-            const userPkgName = userSub?.packages?.name || 'ฟรี';
+            const { sub: userSub, pkg: userPkg, isDefaultFallback } = getEffectiveUserSub(selectedUser);
+            const userPkgName = userPkg?.name || 'ฟรี';
             const expiresAt = userSub?.expires_at ? new Date(userSub.expires_at) : null;
             return (
               <div className="glass-dark p-5 rounded-xl border border-white/10">
                 <div className="flex items-center justify-between mb-3">
                   <div>
                     <div className="text-[10px] text-gray-500 font-black uppercase tracking-widest">แพ็คเกจปัจจุบัน</div>
-                    <div className="text-lg font-black text-white">{userPkgName}</div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-lg font-black text-white">{userPkgName}</span>
+                      {isDefaultFallback && userPkg && (
+                        <span className="px-1.5 py-0.5 rounded-md bg-white/10 text-gray-400 text-[10px] font-bold">เริ่มต้น</span>
+                      )}
+                    </div>
                     {expiresAt && (
                       <div className="text-xs text-gray-500 font-bold">หมดอายุ: {expiresAt.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' })}</div>
                     )}
@@ -735,6 +736,56 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
               )}
             </div>
           </div>
+
+          {/* Role Management (SuperAdmin only) & Block/Delete Account Controls */}
+          {selectedUserData.id !== user?.id && (selectedUserData.email || '').trim().toLowerCase() !== SUPERADMIN_EMAIL && (
+            <div className="glass-dark p-4 rounded-2xl border border-white/10 space-y-2.5">
+              <div className="text-[10px] text-gray-500 font-black uppercase tracking-widest mb-1">จัดการสิทธิ์และบัญชีผู้ใช้</div>
+              {isSuperAdmin && (
+                <button
+                  disabled={userActionLoading}
+                  onClick={() =>
+                    handleAdminUserAction('set-role', selectedUserData, {
+                      role: selectedUserData.role === 'admin' ? 'user' : 'admin'
+                    })
+                  }
+                  className={`w-full py-2.5 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-all active:scale-95 disabled:opacity-50 ${
+                    selectedUserData.role === 'admin'
+                      ? 'bg-amber-500/15 text-amber-500 border border-amber-500/30'
+                      : 'gold-bg text-black shadow-md'
+                  }`}
+                >
+                  <Icons.Shield size={14} />
+                  <span>{selectedUserData.role === 'admin' ? 'ปลดสิทธิ์ Admin กลับเป็น User' : 'แต่งตั้งเป็น Admin'}</span>
+                </button>
+              )}
+
+              {selectedUserData.role !== 'admin' && (
+                <div className="flex gap-2.5">
+                  <button
+                    disabled={userActionLoading}
+                    onClick={() => handleAdminUserAction('toggle-block', selectedUserData, { blocked: !selectedUserData.is_blocked })}
+                    className={`flex-1 py-2.5 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-all active:scale-95 disabled:opacity-50 ${
+                      selectedUserData.is_blocked
+                        ? 'bg-green-500/15 text-green-500 border border-green-500/30'
+                        : 'bg-amber-500/15 text-amber-500 border border-amber-500/30'
+                    }`}
+                  >
+                    <Icons.Ban size={14} />
+                    <span>{selectedUserData.is_blocked ? 'ปลดบล็อกผู้ใช้' : 'บล็อกผู้ใช้'}</span>
+                  </button>
+                  <button
+                    disabled={userActionLoading}
+                    onClick={() => handleAdminUserAction('delete', selectedUserData)}
+                    className="flex-1 py-2.5 px-3 rounded-xl bg-red-500/15 text-red-500 border border-red-500/30 text-xs font-black flex items-center justify-center gap-1.5 transition-all active:scale-95 disabled:opacity-50"
+                  >
+                    <Icons.Trash2 size={14} />
+                    <span>ลบผู้ใช้ถาวร</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
       {/* Packages Management */}
@@ -770,7 +821,7 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
 
           {/* Package List (drag to reorder) */}
           {allPackages.map(pkg => {
-            const subCount = allSubscriptions.filter(s => s.package_id === pkg.id).length;
+            const subCount = users.filter(u => getEffectiveUserSub(u.id).pkg?.id === pkg.id).length;
             const reorderPackages = (dragId, targetId) => {
               if (!dragId || !targetId || dragId === targetId) return;
               setAllPackages(prev => {
