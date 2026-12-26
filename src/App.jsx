@@ -55,6 +55,26 @@ function App() {
       setHistoryFilters(getDefaultHistoryFilters());
     }
   }, [activeTab]);
+
+  // Always start on Dashboard (สรุป) whenever logging in / switching accounts
+  const prevUserIdRef = useRef(user?.id || null);
+  useEffect(() => {
+    const currentId = user?.id || null;
+    if (currentId !== prevUserIdRef.current) {
+      prevUserIdRef.current = currentId;
+      if (currentId) {
+        const params = new URLSearchParams(window.location.search);
+        const urlTab = params.get('tab');
+        setActiveTab(urlTab && ['dashboard', 'history', 'add', 'savings', 'settings', 'me', 'admin'].includes(urlTab) ? urlTab : 'dashboard');
+        setShowAdmin(false);
+        setActiveWalletId('all');
+        setEditTx(null);
+        setPrefillTx(null);
+        setHistoryPresetFilter(null);
+        setHistoryFilters(getDefaultHistoryFilters());
+      }
+    }
+  }, [user?.id]);
   const [notification, setNotification] = useState(null);
   const [confirmDialog, setConfirmDialog] = useState({ isOpen: false, title: '', message: '', onConfirm: null });
   const [isGlobalListening, setIsGlobalListening] = useState(false);
