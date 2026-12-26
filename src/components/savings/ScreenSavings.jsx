@@ -1,16 +1,24 @@
 import { useState } from 'react';
 import { useData } from '../../context/DataContext';
+import { useTheme } from '../../context/ThemeContext';
 import { formatCurrency, generateId } from '../../lib/utils';
 import { Icons } from '../ui/Icons';
+import { useBackHandler } from '../../hooks/useBackHandler';
 
 const ScreenSavings = ({ requestConfirm }) => {
   const { savingsGoals, setSavingsGoals, updateSavingsGoals, deleteSavingsGoal } = useData();
+  const { theme } = useTheme();
+  const isLight = theme === 'light';
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [tempName, setTempName] = useState('');
   const [tempTarget, setTempTarget] = useState('');
   const [tempCurrent, setTempCurrent] = useState('');
   const [tempColor, setTempColor] = useState('#D4AF37');
+  const [customGoalId, setCustomGoalId] = useState(null);
+  const [customAmount, setCustomAmount] = useState('');
+
+  useBackHandler(isModalOpen, () => setIsModalOpen(false));
 
   const openEditor = (goal) => {
     setEditing(goal);
@@ -48,11 +56,18 @@ const ScreenSavings = ({ requestConfirm }) => {
   };
 
   const handleAddFunds = async (goal, amount) => {
-    const newAmount = (goal.currentamount || 0) + amount;
-    if (newAmount < 0) return;
+    const newAmount = Math.max(0, (goal.currentamount || 0) + amount);
     const newGoals = savingsGoals.map(g => g.id === goal.id ? { ...g, currentamount: newAmount } : g);
     setSavingsGoals(newGoals);
     await updateSavingsGoals(newGoals);
+  };
+
+  const handleSubmitCustom = async (goal, sign = 1) => {
+    const val = parseFloat(customAmount);
+    if (!val || val <= 0) return;
+    await handleAddFunds(goal, sign * val);
+    setCustomAmount('');
+    setCustomGoalId(null);
   };
 
   return (
@@ -98,35 +113,85 @@ const ScreenSavings = ({ requestConfirm }) => {
                 <div className="text-xs font-black text-gray-500">{Math.round(progress)}%</div>
               </div>
 
-              <div className="h-3 w-full bg-white/5 rounded-full overflow-hidden mb-6">
+              <div className={`h-3 w-full rounded-full overflow-hidden mb-5 ${isLight ? 'bg-slate-200/90' : 'bg-white/10'}`}>
                 <div
-                  className="h-full rounded-full transition-all duration-1000 relative"
+                  className="h-full rounded-full transition-all duration-700 relative"
                   style={{ width: `${progress}%`, backgroundColor: goal.color }}
                 >
-                  <div className="absolute inset-0 bg-white/20 animate-pulse"></div>
+                  {progress > 0 && <div className="absolute inset-0 bg-white/20 animate-pulse"></div>}
                 </div>
               </div>
 
-              <div className="flex gap-2">
+              <div className="grid grid-cols-4 gap-2">
+                {[100, 500, 1000].map(amt => (
+                  <button
+                    key={amt}
+                    onClick={() => handleAddFunds(goal, amt)}
+                    className={`py-2.5 rounded-xl text-xs font-black transition-all active:scale-95 border ${
+                      isLight
+                        ? 'bg-slate-100 hover:bg-slate-200/80 border-slate-200 text-slate-800'
+                        : 'bg-white/5 hover:bg-white/10 border-white/10 text-white'
+                    }`}
+                  >
+                    +{amt.toLocaleString()}
+                  </button>
+                ))}
                 <button
-                  onClick={() => handleAddFunds(goal, 100)}
-                  className="flex-1 py-2 bg-white/5 hover:bg-white/10 rounded-xl text-xs font-bold text-white transition-all border border-white/5"
+                  onClick={() => {
+                    if (customGoalId === goal.id) {
+                      setCustomGoalId(null);
+                      setCustomAmount('');
+                    } else {
+                      setCustomGoalId(goal.id);
+                      setCustomAmount('');
+                    }
+                  }}
+                  className={`py-2.5 rounded-xl text-xs font-black transition-all active:scale-95 border ${
+                    customGoalId === goal.id
+                      ? 'gold-bg text-black border-gold-primary'
+                      : isLight
+                      ? 'bg-amber-50 hover:bg-amber-100 border-amber-300/70 text-amber-800'
+                      : 'bg-gold-primary/10 hover:bg-gold-primary/20 border-gold-primary/30 gold-text'
+                  }`}
                 >
-                  +100
-                </button>
-                <button
-                  onClick={() => handleAddFunds(goal, 500)}
-                  className="flex-1 py-2 bg-white/5 hover:bg-white/10 rounded-xl text-xs font-bold text-white transition-all border border-white/5"
-                >
-                  +500
-                </button>
-                <button
-                  onClick={() => handleAddFunds(goal, 1000)}
-                  className="flex-1 py-2 bg-white/5 hover:bg-white/10 rounded-xl text-xs font-bold text-white transition-all border border-white/5"
-                >
-                  +1,000
+                  กำหนดเอง
                 </button>
               </div>
+
+              {customGoalId === goal.id && (
+                <div className={`mt-3 p-3 rounded-xl border flex items-center gap-2 ${isLight ? 'bg-slate-50 border-slate-200' : 'bg-white/[0.03] border-white/10'}`}>
+                  <input
+                    type="number"
+                    autoFocus
+                    min="0"
+                    value={customAmount}
+                    onChange={e => setCustomAmount(e.target.value)}
+                    onKeyDown={e => e.key === 'Enter' && handleSubmitCustom(goal, 1)}
+                    placeholder="ระบุจำนวนเงิน (฿)"
+                    className={`flex-1 min-w-0 px-3 py-2 rounded-lg text-sm font-black outline-none border ${
+                      isLight
+                        ? 'bg-white border-slate-200 text-slate-800 placeholder:text-slate-400'
+                        : 'bg-white/5 border-white/10 text-white placeholder:text-gray-500'
+                    }`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleSubmitCustom(goal, 1)}
+                    disabled={!parseFloat(customAmount) || parseFloat(customAmount) <= 0}
+                    className="px-3.5 py-2 gold-bg text-black rounded-lg text-xs font-black shrink-0 active:scale-95 transition-all disabled:opacity-40"
+                  >
+                    + เพิ่ม
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSubmitCustom(goal, -1)}
+                    disabled={!parseFloat(customAmount) || parseFloat(customAmount) <= 0}
+                    className="px-3 py-2 bg-red-500/15 text-red-500 border border-red-500/25 rounded-lg text-xs font-black shrink-0 active:scale-95 transition-all disabled:opacity-40"
+                  >
+                    - ถอน
+                  </button>
+                </div>
+              )}
             </div>
           );
         })}
