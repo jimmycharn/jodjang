@@ -33,8 +33,8 @@ export const ThemeProvider = ({ children }) => {
       --bg-secondary: ${theme === 'dark' ? 'rgba(255, 255, 255, 0.05)' : '#FFFFFF'};
       --text-primary: ${theme === 'dark' ? '#FFFFFF' : '#1E293B'};
       --text-secondary: ${theme === 'dark' ? '#9CA3AF' : '#64748B'};
-      --accent-color: #F5D061;
-      --gold-gradient: linear-gradient(135deg, #FFF5C0 0%, #F7D469 30%, #D9A72A 68%, #B8860B 100%);
+      --accent-color: ${theme === 'dark' ? '#F2D272' : '#B88F35'};
+      --gold-gradient: linear-gradient(135deg, #C2993D 0%, #DFBE6F 24%, #FFF4C8 48%, #DFBE6F 72%, #AE842B 100%);
       --glass-bg: ${theme === 'dark' ? 'rgba(20, 20, 20, 0.7)' : 'rgba(255, 255, 255, 0.8)'};
       --glass-border: ${theme === 'dark' ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.05)'};
       --card-shadow: ${theme === 'dark' ? '0 8px 32px 0 rgba(0, 0, 0, 0.37)' : '0 4px 20px rgba(0, 0, 0, 0.05)'};
@@ -52,11 +52,11 @@ export const ThemeProvider = ({ children }) => {
     }
     .gold-text {
       color: var(--accent-color) !important;
-      text-shadow: ${theme === 'dark' ? '0 0 12px rgba(247, 212, 105, 0.35)' : 'none'};
+      text-shadow: ${theme === 'dark' ? '0 0 12px rgba(242, 210, 114, 0.35)' : 'none'};
     }
     .gold-bg {
       background: var(--gold-gradient) !important;
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 6px 18px -4px rgba(245, 208, 97, 0.45);
+      box-shadow: inset 0 1px 0 rgba(255, 252, 232, 0.72), inset 0 -1px 0 rgba(138, 102, 24, 0.25), 0 6px 16px -4px rgba(174, 132, 43, 0.42);
     }
     .text-gray-500, .text-gray-600, .text-gray-400 { color: var(--text-secondary) !important; }
     .text-white, .text-gray-300 { color: var(--text-primary) !important; }
