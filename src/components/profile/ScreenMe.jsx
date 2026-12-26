@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { usePackage } from '../../context/PackageContext';
 import { Icons } from '../ui/Icons';
+import { formatThaiDate } from '../../lib/utils';
 import ScreenPackages from '../packages/ScreenPackages';
 import { useBackHandler } from '../../hooks/useBackHandler';
 
@@ -25,50 +26,63 @@ const ScreenMe = ({ onOpenAdmin, showNotification }) => {
   };
 
   return (
-    <div className="px-5 pt-16 bg-[#0a0a0a] min-h-screen flex flex-col items-center max-w-md mx-auto w-full">
-      <div className="relative mb-8">
-        <div className="w-32 h-32 gold-bg rounded-2xl flex items-center justify-center text-black shadow-2xl shadow-gold-900/40 animate-pulse-slow">
-          <Icons.User size={64} />
+    <div className="px-4 pt-12 bg-[#0a0a0a] min-h-screen flex flex-col items-center max-w-md mx-auto w-full">
+      <div className="relative mb-6">
+        <div className="w-28 h-28 gold-bg rounded-2xl flex items-center justify-center text-black shadow-2xl shadow-gold-900/40 animate-pulse-slow">
+          <Icons.User size={56} />
         </div>
-        <div className="absolute -bottom-2 -right-2 w-10 h-10 bg-green-500 border-4 border-[#0a0a0a] rounded-full"></div>
+        <div className="absolute -bottom-2 -right-2 w-9 h-9 bg-green-500 border-4 border-[#0a0a0a] rounded-full"></div>
       </div>
       
       <h2 className="text-3xl font-black text-white tracking-tight mb-1">{user?.name}</h2>
       <p className="text-gold-primary font-bold text-sm mb-1 opacity-80">{user?.email || user?.username}</p>
-      <div className="flex items-center gap-2 mb-8">
+      <div className="flex items-center gap-2 mb-6">
         {isAdmin && (
           <span className="px-3 py-1 rounded-xl gold-bg text-black text-xs font-black">ADMIN</span>
         )}
       </div>
 
-      {/* Current Package Card */}
+      {/* Current Package Card - Clean minimal layout */}
       <div
         onClick={() => setShowPackages(true)}
-        className="w-full glass-dark p-5 rounded-xl border border-white/10 mb-6 cursor-pointer hover:border-gold-primary/30 transition-all active:scale-[0.98]"
+        className="w-full glass-dark p-4 rounded-2xl border border-white/10 mb-5 cursor-pointer hover:border-gold-primary/30 transition-all active:scale-[0.98]"
       >
-        <div className="flex items-center gap-4">
-          <div className={`w-12 h-12 rounded-2xl flex items-center justify-center ${isPremium ? 'bg-gold-primary/20 text-gold-primary' : 'bg-gray-500/20 text-gray-400'}`}>
+        <div className="flex items-center justify-between gap-2 mb-3">
+          <span className="text-[11px] font-bold text-gray-500">แพ็คเกจปัจจุบัน</span>
+          <div className="flex items-center gap-2">
+            {isPremium && (
+              <span className="px-2 py-0.5 rounded-full bg-green-500/15 text-green-500 text-[10px] font-black tracking-wide">
+                ACTIVE
+              </span>
+            )}
+            <Icons.ChevronRight size={16} className="text-gray-500" />
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <div className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${isPremium ? 'bg-gold-primary/15 text-gold-primary' : 'bg-gray-500/15 text-gray-400'}`}>
             {getPackageIcon(currentPackage?.slug)}
           </div>
-          <div className="flex-1">
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-black text-white">แพ็คเกจ: {currentPackage?.name || 'ฟรี'}</span>
-              {isPremium && (
-                <span className="px-2 py-0.5 rounded-lg bg-green-500/20 text-green-400 text-[10px] font-black">ACTIVE</span>
-              )}
+          <div className="flex-1 min-w-0">
+            <div className="text-base font-black text-white truncate">
+              {currentPackage?.name || 'ฟรี'}
             </div>
             {expiresAt && daysLeft !== null ? (
-              <div className="flex items-center gap-1 mt-1">
-                <Icons.Clock size={12} className={daysLeft <= 7 ? 'text-red-400' : 'text-gray-500'} />
-                <span className={`text-xs font-bold ${daysLeft <= 7 ? 'text-red-400' : 'text-gray-500'}`}>
-                  {daysLeft <= 0 ? 'หมดอายุแล้ว' : `เหลือ ${daysLeft} วัน (${expiresAt.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' })})`}
+              <div className="flex items-center justify-between gap-2 mt-1 text-xs font-bold">
+                <span className={`inline-flex items-center gap-1 whitespace-nowrap ${daysLeft <= 7 ? 'text-red-500' : 'text-gold-primary'}`}>
+                  <Icons.Clock size={12} className="shrink-0" />
+                  {daysLeft <= 0 ? 'หมดอายุแล้ว' : `เหลือ ${daysLeft} วัน`}
+                </span>
+                <span className="text-gray-500 text-[11px] whitespace-nowrap">
+                  ถึง {formatThaiDate(subscription.expires_at)}
                 </span>
               </div>
             ) : (
-              <span className="text-xs text-gray-500 font-bold">กดเพื่อดูแพ็คเกจทั้งหมด</span>
+              <div className="text-xs text-gray-500 font-bold mt-0.5 truncate">
+                แตะเพื่อดูหรือเปลี่ยนแพ็คเกจ
+              </div>
             )}
           </div>
-          <Icons.ChevronRight size={16} className="text-gray-600" />
         </div>
       </div>
 

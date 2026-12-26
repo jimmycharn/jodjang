@@ -98,7 +98,11 @@ const ScreenPackages = ({ onClose, showNotification }) => {
   }, [canGenerateQr, selectedBank, selectedPkg]);
 
   const handleSelectPackage = (pkg) => {
-    if (currentPackage?.id === pkg.id) return;
+    const isCurrentPaidRenewable =
+      currentPackage?.id === pkg.id &&
+      Number(pkg.price) > 0 &&
+      Number(pkg.duration_days) > 0;
+    if (currentPackage?.id === pkg.id && !isCurrentPaidRenewable) return;
     if (Number(pkg.price) <= 0) {
       setConfirmFreePkg(pkg);
       return;
@@ -360,6 +364,12 @@ const ScreenPackages = ({ onClose, showNotification }) => {
 
   // 4. Payment Channel & PromptPay QR Screen
   if (step === 'payment' && selectedPkg) {
+    const isRenewing =
+      currentPackage?.id === selectedPkg.id &&
+      Number(selectedPkg.price) > 0 &&
+      Number(selectedPkg.duration_days) > 0;
+    const currentExpiryDate = subscription?.expires_at ? new Date(subscription.expires_at) : null;
+    const hasFutureExpiry = Boolean(currentExpiryDate && currentExpiryDate > new Date());
     return (
       <div className="fixed inset-0 bg-[#0a0a0a] z-[60] flex flex-col max-w-md mx-auto w-full animate-slide-up">
         <div className="p-6 border-b border-white/10 flex items-center gap-4 px-8">
@@ -367,11 +377,16 @@ const ScreenPackages = ({ onClose, showNotification }) => {
             <Icons.ArrowLeft size={24} />
           </button>
           <h2 className="text-xl font-black text-white tracking-tight">
-            {selectedPkg.slug === 'free' ? 'ยืนยันเปลี่ยนแพ็คเกจ' : 'ชำระเงิน'}
+            {Number(selectedPkg.price) <= 0 ? 'ยืนยันเปลี่ยนแพ็คเกจ' : isRenewing ? 'ต่ออายุแพ็คเกจ' : 'ชำระเงิน'}
           </h2>
         </div>
 
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
+          {isRenewing && hasFutureExpiry && (
+            <div className="p-4 rounded-xl bg-green-500/10 border border-green-500/25 text-xs font-bold text-green-400 leading-relaxed">
+              ต่ออายุล่วงหน้า: ระบบจะบวกเพิ่ม +{selectedPkg.duration_days} วัน ต่อจากวันหมดอายุเดิม ({currentExpiryDate.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' })}) ให้โดยไม่เสียวันที่เหลือครับ
+            </div>
+          )}
           {/* Package Summary */}
           <div className="glass-dark p-6 rounded-xl border border-white/10">
             <div className="flex items-center gap-4 mb-4">
@@ -627,6 +642,21 @@ const ScreenPackages = ({ onClose, showNotification }) => {
                   );
                 })}
               </div>
+
+              {isCurrent && Number(pkg.price) > 0 && Number(pkg.duration_days) > 0 && (
+                <div className="mt-4 pt-4 border-t border-white/5">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleSelectPackage(pkg);
+                    }}
+                    className="w-full py-3 gold-bg text-black rounded-xl font-black text-xs shadow-lg shadow-gold-900/20 active:scale-[0.98] transition-all"
+                  >
+                    ต่ออายุล่วงหน้า (+{pkg.duration_days} วัน ทบจากวันหมดอายุเดิม)
+                  </button>
+                </div>
+              )}
             </div>
           );
         })}

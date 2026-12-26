@@ -207,8 +207,32 @@ export default async function handler(req, res) {
 
     const now = new Date();
     const durationDays = Number(pkg.duration_days) || 0;
+
+    // Check if renewing the same active paid package early -> extend from existing expires_at
+    const { data: currentActiveSub } = await supabaseAdmin
+      .from('user_subscriptions')
+      .select('id, package_id, expires_at')
+      .eq('user_id', userId)
+      .eq('status', 'active')
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    let baseExpiryTime = now.getTime();
+    if (
+      durationDays > 0 &&
+      currentActiveSub &&
+      currentActiveSub.package_id === pkg.id &&
+      currentActiveSub.expires_at
+    ) {
+      const existingExpMs = new Date(currentActiveSub.expires_at).getTime();
+      if (!isNaN(existingExpMs) && existingExpMs > now.getTime()) {
+        baseExpiryTime = existingExpMs;
+      }
+    }
+
     const expiresAtIso = durationDays > 0
-      ? new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000).toISOString()
+      ? new Date(baseExpiryTime + durationDays * 24 * 60 * 60 * 1000).toISOString()
       : null;
 
     // 3. Record approved payment request

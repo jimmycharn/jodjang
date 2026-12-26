@@ -1229,7 +1229,25 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
                         onClick={async () => {
                           const now = new Date();
                           const days = Number(req.packages?.duration_days) || 0;
-                          const expiresAt = days > 0 ? new Date(now.getTime() + days * 24 * 60 * 60 * 1000).toISOString() : null;
+
+                          // Carry over remaining days if renewing the same active package early
+                          const { data: currentSub } = await supabase
+                            .from('user_subscriptions')
+                            .select('package_id, expires_at')
+                            .eq('user_id', req.user_id)
+                            .eq('status', 'active')
+                            .order('created_at', { ascending: false })
+                            .limit(1)
+                            .maybeSingle();
+
+                          let baseMs = now.getTime();
+                          if (days > 0 && currentSub?.package_id === req.package_id && currentSub?.expires_at) {
+                            const existingExpMs = new Date(currentSub.expires_at).getTime();
+                            if (!isNaN(existingExpMs) && existingExpMs > baseMs) {
+                              baseMs = existingExpMs;
+                            }
+                          }
+                          const expiresAt = days > 0 ? new Date(baseMs + days * 24 * 60 * 60 * 1000).toISOString() : null;
 
                           await supabase.from('user_subscriptions')
                             .update({ status: 'cancelled' })
