@@ -122,23 +122,73 @@ export const DataProvider = ({ children }) => {
               loadedTx = [...addedMapped, ...loadedTx].sort((a, b) => b.date.localeCompare(a.date));
             }
 
+            const applyRecurringOrder = (list) => {
+              const savedRecOrder = JSON.parse(localStorage.getItem('recurring_order') || '[]');
+              if (savedRecOrder.length === 0) return list;
+              const recMap = new Map(list.map(r => [r.id, r]));
+              const sorted = [];
+              savedRecOrder.forEach(id => {
+                if (recMap.has(id)) {
+                  sorted.push(recMap.get(id));
+                  recMap.delete(id);
+                }
+              });
+              recMap.forEach(r => sorted.push(r));
+              return sorted;
+            };
+
             const dueIdSet = new Set(dueItems.map(d => d.id));
-            setRecurringTransactions(mappedRec.map(r =>
+            setRecurringTransactions(applyRecurringOrder(mappedRec.map(r =>
               dueIdSet.has(r.id) ? { ...r, lastGeneratedMonth: currentMonthStr, last_generated_month: currentMonthStr } : r
-            ));
+            )));
+          } else {
+            const savedRecOrder = JSON.parse(localStorage.getItem('recurring_order') || '[]');
+            if (savedRecOrder.length > 0) {
+              const recMap = new Map(mappedRec.map(r => [r.id, r]));
+              const sorted = [];
+              savedRecOrder.forEach(id => { if (recMap.has(id)) { sorted.push(recMap.get(id)); recMap.delete(id); } });
+              recMap.forEach(r => sorted.push(r));
+              setRecurringTransactions(sorted);
+            } else {
+              setRecurringTransactions(mappedRec);
+            }
+          }
+        } else {
+          const savedRecOrder = JSON.parse(localStorage.getItem('recurring_order') || '[]');
+          if (savedRecOrder.length > 0) {
+            const recMap = new Map(mappedRec.map(r => [r.id, r]));
+            const sorted = [];
+            savedRecOrder.forEach(id => { if (recMap.has(id)) { sorted.push(recMap.get(id)); recMap.delete(id); } });
+            recMap.forEach(r => sorted.push(r));
+            setRecurringTransactions(sorted);
           } else {
             setRecurringTransactions(mappedRec);
           }
-        } else {
-          setRecurringTransactions(mappedRec);
         }
       }
 
       if (txRes.data) setTransactions(loadedTx);
-      if (catRes.data) setCategories(catRes.data.map(c => ({
-        ...c,
-        walletId: c.wallet_id || null
-      })));
+      if (catRes.data) {
+        const mappedCats = catRes.data.map(c => ({
+          ...c,
+          walletId: c.wallet_id || null
+        }));
+        const savedCatOrder = JSON.parse(localStorage.getItem('category_order') || '[]');
+        if (savedCatOrder.length > 0) {
+          const catMap = new Map(mappedCats.map(c => [c.id, c]));
+          const sortedCats = [];
+          savedCatOrder.forEach(id => {
+            if (catMap.has(id)) {
+              sortedCats.push(catMap.get(id));
+              catMap.delete(id);
+            }
+          });
+          catMap.forEach(c => sortedCats.push(c));
+          setCategories(sortedCats);
+        } else {
+          setCategories(mappedCats);
+        }
+      }
       if (walRes.data) {
         const savedOrder = JSON.parse(localStorage.getItem('wallet_order') || '[]');
         if (savedOrder.length > 0) {

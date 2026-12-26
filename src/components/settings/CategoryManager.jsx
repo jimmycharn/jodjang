@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { useData } from '../../context/DataContext';
 import { generateId } from '../../lib/utils';
 import { Icons } from '../ui/Icons';
@@ -14,6 +14,8 @@ const CategoryManager = ({ onClose, requestConfirm, showNotification }) => {
   const [tempBudget, setTempBudget] = useState('');
   const [tempWalletId, setTempWalletId] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [draggedId, setDraggedId] = useState(null);
+  const didDragRef = useRef(false);
 
   useBackHandler(isModalOpen, () => setIsModalOpen(false));
 
@@ -47,14 +49,20 @@ const CategoryManager = ({ onClose, requestConfirm, showNotification }) => {
         : c
       );
     } else {
-      newCats.push({
+      const newCat = {
         id: generateId(),
         name: tempName.trim(),
         type: tab,
         color: tempColor,
         budget: budgetValue,
         walletId: normalizedWalletId
-      });
+      };
+      newCats.push(newCat);
+      const savedOrder = JSON.parse(localStorage.getItem('category_order') || '[]');
+      if (savedOrder.length > 0) {
+        savedOrder.push(newCat.id);
+        localStorage.setItem('category_order', JSON.stringify(savedOrder));
+      }
     }
     const res = await updateCategories(newCats);
     if (!res?.success) {
@@ -64,6 +72,60 @@ const CategoryManager = ({ onClose, requestConfirm, showNotification }) => {
     setCategories(newCats);
     showNotification?.('บันทึกหมวดหมู่เรียบร้อย', 'success');
     setIsModalOpen(false);
+  };
+
+  const reorderCategories = (dragId, targetId) => {
+    if (!dragId || !targetId || dragId === targetId) return;
+    const fromIdx = categories.findIndex(c => c.id === dragId);
+    const toIdx = categories.findIndex(c => c.id === targetId);
+    if (fromIdx === -1 || toIdx === -1) return;
+    const next = [...categories];
+    const [moved] = next.splice(fromIdx, 1);
+    next.splice(toIdx, 0, moved);
+    localStorage.setItem('category_order', JSON.stringify(next.map(c => c.id)));
+    setCategories(next);
+    didDragRef.current = true;
+  };
+
+  const onDragStart = (e, catId) => {
+    setDraggedId(catId);
+    didDragRef.current = false;
+    e.dataTransfer.effectAllowed = 'move';
+  };
+
+  const onDragOver = (e, targetId) => {
+    e.preventDefault();
+    if (draggedId && draggedId !== targetId) {
+      reorderCategories(draggedId, targetId);
+    }
+  };
+
+  const onDragEnd = () => {
+    setDraggedId(null);
+    setTimeout(() => { didDragRef.current = false; }, 100);
+  };
+
+  const onTouchDragStart = (e, catId) => {
+    e.stopPropagation();
+    setDraggedId(catId);
+    didDragRef.current = true;
+  };
+
+  const onTouchDragMove = (e) => {
+    if (!draggedId) return;
+    const touch = e.touches?.[0];
+    if (!touch) return;
+    const el = document.elementFromPoint(touch.clientX, touch.clientY);
+    const card = el?.closest?.('[data-cat-id]');
+    const targetId = card?.getAttribute?.('data-cat-id');
+    if (targetId && targetId !== draggedId) {
+      reorderCategories(draggedId, targetId);
+    }
+  };
+
+  const onTouchDragEnd = () => {
+    setDraggedId(null);
+    setTimeout(() => { didDragRef.current = false; }, 150);
   };
 
   const getWalletName = (wId) => {
@@ -150,15 +212,35 @@ const CategoryManager = ({ onClose, requestConfirm, showNotification }) => {
             visibleCategories.map(c => (
               <div
                 key={c.id}
-                onClick={() => openEditor(c)}
-                className="glass-dark p-4 rounded-2xl flex items-center justify-between border border-white/10 hover:border-gold-primary/30 transition-all cursor-pointer group"
+                data-cat-id={c.id}
+                draggable
+                onDragStart={(e) => onDragStart(e, c.id)}
+                onDragOver={(e) => onDragOver(e, c.id)}
+                onDragEnd={onDragEnd}
+                onClick={() => {
+                  if (didDragRef.current) return;
+                  openEditor(c);
+                }}
+                className={`glass-dark p-4 rounded-2xl flex items-center justify-between border border-white/10 hover:border-gold-primary/30 transition-all cursor-pointer group select-none ${draggedId === c.id ? 'opacity-50 scale-95 border-gold-primary border-dashed' : ''}`}
               >
-                <div className="flex items-center gap-4 min-w-0">
+                <div className="flex items-center gap-3 min-w-0">
                   <div
-                    className="w-10 h-10 rounded-xl shadow-lg group-hover:scale-110 transition-transform shrink-0"
+                    onTouchStart={(e) => onTouchDragStart(e, c.id)}
+                    onTouchMove={onTouchDragMove}
+                    onTouchEnd={onTouchDragEnd}
+                    onClick={(e) => e.stopPropagation()}
+                    className="p-1.5 -ml-1 text-gray-500 hover:text-gold-primary cursor-grab active:cursor-grabbing touch-none shrink-0 flex flex-col gap-1"
+                    title="ลากเพื่อสลับตำแหน่ง"
+                  >
+                    <span className="block w-4 h-0.5 rounded-full bg-current" />
+                    <span className="block w-4 h-0.5 rounded-full bg-current" />
+                    <span className="block w-4 h-0.5 rounded-full bg-current" />
+                  </div>
+                  <div
+                    className="w-10 h-10 rounded-xl shadow-lg group-hover:scale-110 transition-transform shrink-0 pointer-events-none"
                     style={{ backgroundColor: c.color, boxShadow: `0 4px 12px -3px ${c.color}66` }}
                   ></div>
-                  <div className="min-w-0">
+                  <div className="min-w-0 pointer-events-none">
                     <div className="font-black text-white text-sm truncate">{c.name}</div>
                     <div className="text-[10px] font-bold text-gray-400 mt-0.5 flex items-center gap-1.5">
                       <span className={`px-2 py-0.5 rounded-md ${c.walletId ? 'bg-gold-primary/15 text-gold-primary' : 'bg-white/5 text-gray-400'}`}>

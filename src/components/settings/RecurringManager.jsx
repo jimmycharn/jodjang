@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { useData } from '../../context/DataContext';
 import { usePackage } from '../../context/PackageContext';
 import { Icons } from '../ui/Icons';
@@ -26,8 +26,64 @@ const RecurringManager = ({ onClose, showNotification, requestConfirm }) => {
   const [categoryId, setCategoryId] = useState('');
   const [walletId, setWalletId] = useState('');
   const [saving, setSaving] = useState(false);
+  const [draggedId, setDraggedId] = useState(null);
+  const didDragRef = useRef(false);
 
   useBackHandler(isModalOpen, () => setIsModalOpen(false));
+
+  const reorderRecurring = (dragId, targetId) => {
+    if (!dragId || !targetId || dragId === targetId) return;
+    const fromIdx = recurringTransactions.findIndex(r => r.id === dragId);
+    const toIdx = recurringTransactions.findIndex(r => r.id === targetId);
+    if (fromIdx === -1 || toIdx === -1) return;
+    const next = [...recurringTransactions];
+    const [moved] = next.splice(fromIdx, 1);
+    next.splice(toIdx, 0, moved);
+    localStorage.setItem('recurring_order', JSON.stringify(next.map(r => r.id)));
+    setRecurringTransactions(next);
+    didDragRef.current = true;
+  };
+
+  const onDragStart = (e, recId) => {
+    setDraggedId(recId);
+    didDragRef.current = false;
+    e.dataTransfer.effectAllowed = 'move';
+  };
+
+  const onDragOver = (e, targetId) => {
+    e.preventDefault();
+    if (draggedId && draggedId !== targetId) {
+      reorderRecurring(draggedId, targetId);
+    }
+  };
+
+  const onDragEnd = () => {
+    setDraggedId(null);
+    setTimeout(() => { didDragRef.current = false; }, 100);
+  };
+
+  const onTouchDragStart = (e, recId) => {
+    e.stopPropagation();
+    setDraggedId(recId);
+    didDragRef.current = true;
+  };
+
+  const onTouchDragMove = (e) => {
+    if (!draggedId) return;
+    const touch = e.touches?.[0];
+    if (!touch) return;
+    const el = document.elementFromPoint(touch.clientX, touch.clientY);
+    const card = el?.closest?.('[data-rec-id]');
+    const targetId = card?.getAttribute?.('data-rec-id');
+    if (targetId && targetId !== draggedId) {
+      reorderRecurring(draggedId, targetId);
+    }
+  };
+
+  const onTouchDragEnd = () => {
+    setDraggedId(null);
+    setTimeout(() => { didDragRef.current = false; }, 150);
+  };
 
   const openEditor = (item) => {
     const primaryWalletId = getPrimaryWalletId(wallets) || wallets[0]?.id || '';
@@ -111,7 +167,14 @@ const RecurringManager = ({ onClose, showNotification, requestConfirm }) => {
     if (editing) {
       setRecurringTransactions(prev => prev.map(r => r.id === item.id ? item : r));
     } else {
-      setRecurringTransactions(prev => [...prev, item].sort((a, b) => a.dayOfMonth - b.dayOfMonth));
+      const savedOrder = JSON.parse(localStorage.getItem('recurring_order') || '[]');
+      if (savedOrder.length > 0) {
+        savedOrder.push(item.id);
+        localStorage.setItem('recurring_order', JSON.stringify(savedOrder));
+        setRecurringTransactions(prev => [...prev, item]);
+      } else {
+        setRecurringTransactions(prev => [...prev, item].sort((a, b) => a.dayOfMonth - b.dayOfMonth));
+      }
     }
 
     showNotification?.('บันทึกรายการประจำเรียบร้อย', 'success');
@@ -187,10 +250,39 @@ const RecurringManager = ({ onClose, showNotification, requestConfirm }) => {
               return (
                 <div
                   key={item.id}
-                  className={`p-4 glass-dark rounded-2xl border transition-all ${item.isActive ? 'border-white/10' : 'border-white/5 opacity-50'}`}
+                  data-rec-id={item.id}
+                  draggable
+                  onDragStart={(e) => onDragStart(e, item.id)}
+                  onDragOver={(e) => onDragOver(e, item.id)}
+                  onDragEnd={onDragEnd}
+                  className={`p-4 glass-dark rounded-2xl border transition-all select-none ${
+                    draggedId === item.id
+                      ? 'opacity-50 scale-95 border-gold-primary border-dashed'
+                      : item.isActive
+                      ? 'border-white/10'
+                      : 'border-white/5 opacity-50'
+                  }`}
                 >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex-1 min-w-0" onClick={() => openEditor(item)}>
+                  <div className="flex items-start justify-between gap-2.5">
+                    <div
+                      onTouchStart={(e) => onTouchDragStart(e, item.id)}
+                      onTouchMove={onTouchDragMove}
+                      onTouchEnd={onTouchDragEnd}
+                      onClick={(e) => e.stopPropagation()}
+                      className="p-1.5 -ml-1 mt-1 text-gray-500 hover:text-gold-primary cursor-grab active:cursor-grabbing touch-none shrink-0 flex flex-col gap-1"
+                      title="ลากเพื่อสลับตำแหน่ง"
+                    >
+                      <span className="block w-4 h-0.5 rounded-full bg-current" />
+                      <span className="block w-4 h-0.5 rounded-full bg-current" />
+                      <span className="block w-4 h-0.5 rounded-full bg-current" />
+                    </div>
+                    <div
+                      className="flex-1 min-w-0 cursor-pointer"
+                      onClick={() => {
+                        if (didDragRef.current) return;
+                        openEditor(item);
+                      }}
+                    >
                       <div className="flex items-center gap-2 mb-1">
                         <span className={`px-2 py-0.5 rounded-lg text-[10px] font-black ${item.type === 'income' ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'}`}>
                           {item.type === 'income' ? 'รายรับ' : 'รายจ่าย'}
