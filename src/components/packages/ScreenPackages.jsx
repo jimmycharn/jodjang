@@ -441,7 +441,7 @@ const ScreenPackages = ({ onClose, showNotification }) => {
                         <div
                           key={acc.id}
                           onClick={() => setSelectedBankId(acc.id)}
-                          className={`p-3.5 rounded-xl border cursor-pointer transition-all ${isSel ? 'bg-white/5 border-gold-primary/50' : 'bg-white/[0.02] border-white/5 hover:border-white/15'}`}
+                          className={`p-3.5 rounded-xl cursor-pointer transition-all ${isSel ? 'bg-gold-primary/5 border-2 border-gold-primary shadow-sm' : 'bg-white/[0.02] border border-white/10 hover:border-white/20'}`}
                         >
                           <div className="flex items-start gap-3">
                             <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${acc.account_type === 'promptpay' ? 'bg-gold-primary/20 text-gold-primary' : 'bg-blue-500/20 text-blue-400'}`}>
@@ -452,38 +452,33 @@ const ScreenPackages = ({ onClose, showNotification }) => {
                                 {acc.account_type === 'promptpay' ? 'PromptPay / QR Code' : acc.bank_name}
                               </div>
                               <div className="text-xs text-gray-400 font-bold leading-snug break-words mt-0.5">{acc.account_name}</div>
-                              {acc.account_type === 'promptpay' && (
+                              {acc.account_type === 'promptpay' ? (
                                 <div className="text-xs gold-text font-black tracking-wide break-all mt-1">{acc.account_no}</div>
+                              ) : (
+                                <div className="mt-2 flex items-center justify-between gap-2">
+                                  <div className="text-sm font-black gold-text tracking-wider break-all">
+                                    {acc.account_no}
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setSelectedBankId(acc.id);
+                                      handleCopyAccount(acc.account_no, acc.id);
+                                    }}
+                                    className={`px-3 py-1.5 rounded-xl text-[11px] font-black flex items-center gap-1.5 shrink-0 transition-all active:scale-95 ${
+                                      copiedId === acc.id
+                                        ? 'bg-green-500 text-white'
+                                        : 'gold-bg text-black'
+                                    }`}
+                                  >
+                                    {copiedId === acc.id ? <Icons.Check size={12} /> : <Icons.Copy size={12} />}
+                                    <span>{copiedId === acc.id ? 'คัดลอกแล้ว' : 'คัดลอก'}</span>
+                                  </button>
+                                </div>
                               )}
                             </div>
-                            <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 mt-1 ${isSel ? 'border-gold-primary' : 'border-gray-600'}`}>
-                              {isSel && <div className="w-2.5 h-2.5 rounded-full gold-bg"></div>}
-                            </div>
                           </div>
-
-                          {acc.account_type !== 'promptpay' && (
-                            <div className="mt-3 pt-2.5 border-t border-white/5 flex flex-wrap items-center justify-between gap-2">
-                              <div className="text-sm font-black gold-text tracking-wider break-all">
-                                {acc.account_no}
-                              </div>
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setSelectedBankId(acc.id);
-                                  handleCopyAccount(acc.account_no, acc.id);
-                                }}
-                                className={`px-3 py-1.5 rounded-xl text-[11px] font-black flex items-center gap-1.5 shrink-0 transition-all active:scale-95 ${
-                                  copiedId === acc.id
-                                    ? 'bg-green-500 text-white'
-                                    : 'gold-bg text-black'
-                                }`}
-                              >
-                                {copiedId === acc.id ? <Icons.Check size={12} /> : <Icons.Copy size={12} />}
-                                <span>{copiedId === acc.id ? 'คัดลอกแล้ว' : 'คัดลอกเลขบัญชี'}</span>
-                              </button>
-                            </div>
-                          )}
                         </div>
                       );
                     })}
