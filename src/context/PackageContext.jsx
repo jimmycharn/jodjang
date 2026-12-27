@@ -134,6 +134,7 @@ export const PackageProvider = ({ children }) => {
     const defaultFeatures = {
       voice: false,
       slip_reader: false,
+      ai_chat: false,
       max_wallets: 1,
       wallet_edit: false,
       csv_export: false,
@@ -188,6 +189,7 @@ export const PackageProvider = ({ children }) => {
     };
 
     const rawSlip = raw.slip_reader !== undefined ? Boolean(raw.slip_reader) : Boolean(raw.voice);
+    const rawAiChat = raw.ai_chat !== undefined ? Boolean(raw.ai_chat) : Boolean(raw.voice);
     const walletEditActive = isFeatureActive('wallet_edit', Boolean(raw.wallet_edit));
 
     return {
@@ -195,6 +197,7 @@ export const PackageProvider = ({ children }) => {
       ...raw,
       voice: isFeatureActive('voice', Boolean(raw.voice)),
       slip_reader: isFeatureActive('slip_reader', rawSlip),
+      ai_chat: isFeatureActive('ai_chat', rawAiChat),
       max_wallets: walletEditActive ? (Number(raw.max_wallets) || 999) : 1,
       wallet_edit: walletEditActive,
       csv_export: isFeatureActive('csv_export', Boolean(raw.csv_export)),

@@ -2,16 +2,19 @@ import crypto from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import { verifyAiAccess } from './_authPackage.js';
 
-const SLIP_PROMPT = `วิเคราะห์รูปสลิปธนาคารไทยนี้และดึงข้อมูลออกมาเป็น JSON:
+const SLIP_PROMPT = `วิเคราะห์รูปสลิปโอนเงินธนาคารไทย หรือใบเสร็จร้านค้า/บิลค่าใช้จ่ายนี้ แล้วดึงข้อมูลออกมาเป็น JSON:
 {
-  "amount": <number, จำนวนเงินที่โอน>,
-  "date_raw": "<string, วันที่ตามที่เห็นในสลิป คัดลอกมาตรงๆ เช่น '18 ก.พ. 2569' หรือ '18/02/69'>",
-  "sender_name": "<string, ชื่อผู้โอนเงิน ตามที่ปรากฏในสลิป ถ้าไม่เห็นใส่ string ว่าง>",
-  "receiver_name": "<string, ชื่อผู้รับเงินหรือร้านค้าปลายทาง ตามที่ปรากฏในสลิป ถ้าไม่เห็นใส่ string ว่าง>",
+  "document_type": "<string, 'bank_slip' ถ้าเป็นสลิปโอนเงินธนาคาร, 'receipt' ถ้าเป็นใบเสร็จร้านค้า/ซูเปอร์มาร์เก็ต/ร้านอาหาร, 'bill' ถ้าเป็นบิลค่าน้ำ/ค่าไฟ/ค่าเน็ต/ค่าบริการ>",
+  "amount": <number, ยอดเงินสุทธิที่จ่าย/โอนจริงหลังหักส่วนลดและรวม VAT แล้ว>,
+  "date_raw": "<string, วันที่ตามที่เห็นในสลิปหรือใบเสร็จ คัดลอกมาตรงๆ เช่น '18 ก.พ. 2569' หรือ '18/02/69'>",
+  "merchant_name": "<string, ชื่อร้านค้า/ผู้ให้บริการกรณีเป็นใบเสร็จหรือบิล เช่น '7-Eleven', 'Lotus\\'s', 'การไฟฟ้านครหลวง' ถ้าเป็นสลิปโอนบุคคลใส่ string ว่าง>",
+  "items_summary": "<string, กรณีเป็นใบเสร็จร้านค้า ให้สรุปรายการสินค้าหลัก 2-3 อย่างสั้นๆ เช่น 'กาแฟ, ขนมปัง, น้ำดื่ม' ถ้าไม่มีใส่ string ว่าง>",
+  "sender_name": "<string, ชื่อผู้โอนเงินกรณีเป็นสลิปธนาคาร ถ้าไม่เห็นใส่ string ว่าง>",
+  "receiver_name": "<string, ชื่อผู้รับเงินหรือร้านค้าปลายทางกรณีเป็นสลิปธนาคาร ถ้าไม่เห็นใส่ string ว่าง>",
   "memo": "<string, บันทึกช่วยจำ/หมายเหตุในสลิป ถ้าไม่มีใส่ string ว่าง>",
-  "type": "<string, 'expense' ถ้าเป็นการโอนออก/จ่ายเงิน, 'income' ถ้าเป็นการรับเงิน>",
+  "type": "<string, 'expense' ถ้าเป็นการจ่ายเงิน/ใบเสร็จ/บิล/โอนออก, 'income' ถ้าเป็นการรับเงิน>",
   "note": "<string, คำอธิบายสั้นๆ>",
-  "ref": "<string, เลขอ้างอิงธุรกรรม ถ้าไม่มีให้ใส่ string ว่าง>"
+  "ref": "<string, เลขอ้างอิงธุรกรรมหรือเลขที่ใบเสร็จ ถ้าไม่มีให้ใส่ string ว่าง>"
 }
 ตอบเป็น JSON เท่านั้น ห้ามใส่ markdown หรือข้อความอื่น`;
 
@@ -192,7 +195,13 @@ export default async function handler(req, res) {
       return res.status(502).json({ success: false, error: 'Failed to parse Gemini response as JSON' });
     }
 
-    // 2. Resolve income / expense / self-transfer from user's own bank account names
+    // 2. Resolve document type (bank_slip vs receipt/bill) and income / expense / self-transfer
+    const docType = ['bank_slip', 'receipt', 'bill'].includes(parsed.document_type)
+      ? parsed.document_type
+      : (parsed.merchant_name && !parsed.sender_name ? 'receipt' : 'bank_slip');
+    const merchantName = String(parsed.merchant_name || '').trim();
+    const itemsSummary = String(parsed.items_summary || '').trim();
+
     const ownNamesList = String(userAccountNames || '')
       .split(/[,;\n]+/)
       .map(s => s.trim())
@@ -202,13 +211,25 @@ export default async function handler(req, res) {
     const receiverName = String(parsed.receiver_name || '').trim();
     const memo = String(parsed.memo || '').trim();
 
-    let resolvedType = parsed.type === 'income' ? 'income' : 'expense';
+    let resolvedType = (docType === 'receipt' || docType === 'bill')
+      ? 'expense'
+      : (parsed.type === 'income' ? 'income' : 'expense');
     let directionDetected = null;
     let isSelfTransfer = false;
     let counterparty = '';
     let finalNote = String(parsed.note || '').trim();
 
-    if (ownNamesList.length > 0) {
+    if (docType === 'receipt' || docType === 'bill') {
+      directionDetected = 'expense';
+      counterparty = merchantName || receiverName;
+      if (merchantName && itemsSummary) {
+        finalNote = `${merchantName}: ${itemsSummary}`;
+      } else if (merchantName) {
+        finalNote = finalNote && finalNote.includes(merchantName) ? finalNote : `${merchantName}${finalNote ? ` - ${finalNote}` : ''}`;
+      } else if (itemsSummary) {
+        finalNote = itemsSummary;
+      }
+    } else if (ownNamesList.length > 0) {
       const senderIsMe = matchesOwnAccount(senderName, ownNamesList);
       const receiverIsMe = matchesOwnAccount(receiverName, ownNamesList);
 
@@ -232,7 +253,7 @@ export default async function handler(req, res) {
     }
 
     if (!directionDetected) {
-      counterparty = resolvedType === 'income' ? senderName : receiverName;
+      counterparty = resolvedType === 'income' ? senderName : (receiverName || merchantName);
       if (!finalNote && counterparty) {
         finalNote = resolvedType === 'income' ? `รับโอนจาก ${counterparty}` : `โอนให้ ${counterparty}`;
       }
@@ -283,8 +304,11 @@ export default async function handler(req, res) {
 
     const finalPayload = {
       ...parsed,
+      documentType: docType,
+      merchantName,
+      itemsSummary,
       type: resolvedType,
-      note: finalNote || 'สลิปโอนเงิน',
+      note: finalNote || (docType === 'receipt' ? 'ใบเสร็จร้านค้า' : docType === 'bill' ? 'บิลค่าใช้จ่าย' : 'สลิปโอนเงิน'),
       sender_name: senderName,
       receiver_name: receiverName,
       memo,

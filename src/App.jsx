@@ -520,6 +520,7 @@ function App() {
           <ScreenDashboard
             activeWalletId={activeWalletId}
             setActiveWalletId={setActiveWalletId}
+            showNotification={showNotification}
             onSelectCategory={(preset) => {
               setHistoryPresetFilter(preset);
               setActiveTab('history');

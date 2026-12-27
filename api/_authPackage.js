@@ -82,6 +82,8 @@ export async function verifyAiAccess(req, supabaseAdmin, requiredFeature) {
   // Determine raw feature enabled flag
   const rawEnabled = requiredFeature === 'slip_reader'
     ? (raw.slip_reader !== undefined ? Boolean(raw.slip_reader) : Boolean(raw.voice))
+    : requiredFeature === 'ai_chat'
+    ? (raw.ai_chat !== undefined ? Boolean(raw.ai_chat) : Boolean(raw.voice))
     : Boolean(raw[requiredFeature]);
 
   if (!rawEnabled) {
