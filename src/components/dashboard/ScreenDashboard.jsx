@@ -9,6 +9,7 @@ import TrendChart from '../ui/TrendChart';
 import MonthlyComparisonChart from '../ui/MonthlyComparisonChart';
 import { Icons } from '../ui/Icons';
 import AskJodjangModal from '../ai/AskJodjangModal';
+import { useHorizontalArrowNav } from '../../hooks/useHorizontalArrowNav';
 
 const ScreenDashboard = ({ activeWalletId, setActiveWalletId, onSelectCategory, showNotification }) => {
   const { transactions, categories, wallets, savingsGoals, recurringTransactions } = useData();
@@ -127,25 +128,37 @@ const ScreenDashboard = ({ activeWalletId, setActiveWalletId, onSelectCategory, 
   );
 
   const hasAiChat = Boolean(pkgFeatures?.ai_chat);
+  const walletIds = useMemo(() => ['all', ...wallets.map(w => w.id)], [wallets]);
+  const { handleKeyDown: handleWalletKeyDown, setItemRef: setWalletRef, selectAt: selectWalletAt } =
+    useHorizontalArrowNav(walletIds, activeWalletId, setActiveWalletId);
 
   return (
     <div className="pb-40 pt-5 px-2.5 sm:px-4 min-h-screen bg-[#0a0a0a] flex flex-col max-w-md mx-auto w-full">
       {/* Wallet Filter */}
-      <div className="flex items-center mb-5 overflow-x-auto gap-2 hide-scroll pb-1.5">
+      <div
+        role="tablist"
+        aria-label="เลือกกระเป๋าเงิน"
+        onKeyDown={handleWalletKeyDown}
+        className="flex items-center mb-5 overflow-x-auto gap-2 hide-scroll pb-1.5"
+      >
         <button
-          onClick={() => setActiveWalletId('all')}
-          className={`px-4 py-2 rounded-2xl text-left whitespace-nowrap transition-all border ${activeWalletId === 'all' ? 'gold-bg text-black border-gold-primary shadow-lg shadow-gold-900/20' : 'bg-white/5 text-gray-400 border-white/5'}`}
+          ref={setWalletRef(0)}
+          type="button"
+          onClick={() => selectWalletAt(0)}
+          className={`px-4 py-2 rounded-2xl text-left whitespace-nowrap transition-all border outline-none ${activeWalletId === 'all' ? 'gold-bg text-black border-gold-primary shadow-lg shadow-gold-900/20' : 'bg-white/5 text-gray-400 border-white/5'}`}
         >
           <div className="font-black text-xs">ทั้งหมด</div>
           <div className={`text-[0.6875rem] font-bold mt-0.5 ${activeWalletId === 'all' ? 'text-black/75' : 'text-gray-500'}`}>
             {formatCurrency(walletBalances.total)}
           </div>
         </button>
-        {wallets.map(w => (
+        {wallets.map((w, idx) => (
           <button
             key={w.id}
-            onClick={() => setActiveWalletId(w.id)}
-            className={`px-4 py-2 rounded-2xl text-left whitespace-nowrap transition-all border ${activeWalletId === w.id ? 'gold-bg text-black border-gold-primary shadow-lg shadow-gold-900/20' : 'bg-white/5 text-gray-400 border-white/5'}`}
+            ref={setWalletRef(idx + 1)}
+            type="button"
+            onClick={() => selectWalletAt(idx + 1)}
+            className={`px-4 py-2 rounded-2xl text-left whitespace-nowrap transition-all border outline-none ${activeWalletId === w.id ? 'gold-bg text-black border-gold-primary shadow-lg shadow-gold-900/20' : 'bg-white/5 text-gray-400 border-white/5'}`}
           >
             <div className="font-black text-xs">{w.name}</div>
             <div className={`text-[0.6875rem] font-bold mt-0.5 ${activeWalletId === w.id ? 'text-black/75' : 'text-gray-500'}`}>

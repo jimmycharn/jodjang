@@ -10,6 +10,7 @@ const MonthlyComparisonChart = ({ transactions = [], activeWalletId = 'all' }) =
   const [rangeMonths, setRangeMonths] = useState(6); // 6 or 12
   const [selectedIdx, setSelectedIdx] = useState(null);
   const chartScrollRef = useRef(null);
+  const barRefs = useRef([]);
 
   useEffect(() => {
     if (rangeMonths === 12 && chartScrollRef.current) {
@@ -55,14 +56,38 @@ const MonthlyComparisonChart = ({ transactions = [], activeWalletId = 'all' }) =
     return m;
   }, [series]);
 
-  const activeItem = selectedIdx !== null && series[selectedIdx]
-    ? series[selectedIdx]
-    : series[series.length - 1];
+  const activeIdx = selectedIdx !== null && series[selectedIdx]
+    ? selectedIdx
+    : series.length - 1;
+  const activeItem = series[activeIdx];
+
+  const selectMonth = (idx) => {
+    const clamped = Math.max(0, Math.min(series.length - 1, idx));
+    setSelectedIdx(clamped);
+    const barEl = barRefs.current[clamped];
+    if (barEl && typeof barEl.scrollIntoView === 'function') {
+      barEl.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+    }
+  };
+
+  const handleKeyDown = (e) => {
+    if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      selectMonth(activeIdx - 1);
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      selectMonth(activeIdx + 1);
+    }
+  };
 
   const totalPeriodNet = series.reduce((s, x) => s + x.net, 0);
 
   return (
-    <div className="glass-dark rounded-2xl p-3.5 sm:p-4 mt-4 border border-white/10 space-y-3">
+    <div
+      tabIndex={0}
+      onKeyDown={handleKeyDown}
+      className="glass-dark rounded-2xl p-3.5 sm:p-4 mt-4 border border-white/10 space-y-3 outline-none"
+    >
       {/* Header & Range Toggle */}
       <div className="space-y-2">
         <div className="space-y-0.5">
@@ -95,7 +120,41 @@ const MonthlyComparisonChart = ({ transactions = [], activeWalletId = 'all' }) =
         <div className={`p-3 rounded-xl border space-y-2 ${
           isLight ? 'bg-slate-50 border-slate-200' : 'bg-white/[0.03] border-white/10'
         }`}>
-          <div className="text-xs font-black text-white">{activeItem.fullLabel}</div>
+          <div className="flex items-center justify-between gap-2">
+            <div className="text-xs font-black text-white">{activeItem.fullLabel}</div>
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onClick={() => selectMonth(activeIdx - 1)}
+                disabled={activeIdx <= 0}
+                aria-label="เดือนก่อนหน้า"
+                className={`w-6 h-6 rounded-lg flex items-center justify-center text-xs font-black border transition-all ${
+                  activeIdx <= 0
+                    ? 'opacity-30 cursor-not-allowed border-transparent text-gray-500'
+                    : isLight
+                      ? 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100 active:scale-90'
+                      : 'bg-white/5 border-white/10 text-gray-300 hover:text-white active:scale-90'
+                }`}
+              >
+                ‹
+              </button>
+              <button
+                type="button"
+                onClick={() => selectMonth(activeIdx + 1)}
+                disabled={activeIdx >= series.length - 1}
+                aria-label="เดือนถัดไป"
+                className={`w-6 h-6 rounded-lg flex items-center justify-center text-xs font-black border transition-all ${
+                  activeIdx >= series.length - 1
+                    ? 'opacity-30 cursor-not-allowed border-transparent text-gray-500'
+                    : isLight
+                      ? 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100 active:scale-90'
+                      : 'bg-white/5 border-white/10 text-gray-300 hover:text-white active:scale-90'
+                }`}
+              >
+                ›
+              </button>
+            </div>
+          </div>
           <div className="grid grid-cols-3 gap-2 text-center pt-1.5 border-t border-white/5">
             <div className="min-w-0">
               <div className="text-[0.6875rem] font-bold text-gray-500">รับ</div>
@@ -130,9 +189,10 @@ const MonthlyComparisonChart = ({ transactions = [], activeWalletId = 'all' }) =
               return (
                 <button
                   key={item.ym}
+                  ref={(el) => { barRefs.current[idx] = el; }}
                   type="button"
-                  onClick={() => setSelectedIdx(idx)}
-                  className={`flex-1 min-w-0 h-full flex flex-col justify-end items-center gap-1 rounded-lg p-0.5 transition-all ${
+                  onClick={() => selectMonth(idx)}
+                  className={`flex-1 min-w-0 h-full flex flex-col justify-end items-center gap-1 rounded-lg p-0.5 transition-all outline-none ${
                     isSel ? (isLight ? 'bg-amber-50/80 ring-1 ring-amber-300' : 'bg-white/5 ring-1 ring-gold-primary/40') : ''
                   }`}
                 >

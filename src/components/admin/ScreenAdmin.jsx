@@ -6,6 +6,7 @@ import ConfirmModal from '../ui/ConfirmModal';
 import { formatCurrency, toLocalDateString, formatThaiDate, generateId } from '../../lib/utils';
 import { isPromptPayId } from '../../lib/promptpay';
 import { useBackHandler } from '../../hooks/useBackHandler';
+import { useHorizontalArrowNav } from '../../hooks/useHorizontalArrowNav';
 import { processWithGemini } from '../../services/geminiService';
 
 const THAI_BANKS = [
@@ -536,6 +537,13 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
     return { ...u, topCategories, recentTx, userWallets };
   }, [selectedUser, userStats, allTransactions, allCategories, allWallets, thisMonth, thisMonthEnd]);
 
+  const adminTabIds = useMemo(() => ['overview', 'users', 'packages', 'banks', 'payments', 'ai'], []);
+  const { handleKeyDown: handleAdminTabKeyDown, setItemRef: setAdminTabRef, selectAt: selectAdminTabAt } =
+    useHorizontalArrowNav(adminTabIds, activeView, (tabId) => {
+      setActiveView(tabId);
+      setSelectedUser(null);
+    });
+
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#0a0a0a]">
@@ -561,7 +569,12 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
       </div>
 
       {/* Tab Navigation */}
-      <div className="flex gap-2 mb-6 overflow-x-auto hide-scroll pb-2">
+      <div
+        role="tablist"
+        aria-label="แท็บจัดการระบบ"
+        onKeyDown={handleAdminTabKeyDown}
+        className="flex gap-2 mb-6 overflow-x-auto hide-scroll pb-2"
+      >
         {[
           { id: 'overview', label: 'ภาพรวม', icon: <Icons.BarChart3 size={16} /> },
           { id: 'users', label: 'ผู้ใช้', icon: <Icons.Users size={16} /> },
@@ -574,11 +587,13 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
             badge: paymentRequests.filter(p => p.status === 'pending').length
           },
           { id: 'ai', label: 'AI', icon: <Icons.Sparkles size={16} /> },
-        ].map(tab => (
+        ].map((tab, idx) => (
           <button
             key={tab.id}
-            onClick={() => { setActiveView(tab.id); setSelectedUser(null); }}
-            className={`relative flex items-center gap-2 px-5 py-3 rounded-2xl font-black text-xs whitespace-nowrap transition-all border ${activeView === tab.id ? 'gold-bg text-black border-gold-primary shadow-lg shadow-gold-900/20' : 'bg-white/5 text-gray-500 border-white/5'}`}
+            ref={setAdminTabRef(idx)}
+            type="button"
+            onClick={() => selectAdminTabAt(idx)}
+            className={`relative flex items-center gap-2 px-5 py-3 rounded-2xl font-black text-xs whitespace-nowrap transition-all border outline-none ${activeView === tab.id ? 'gold-bg text-black border-gold-primary shadow-lg shadow-gold-900/20' : 'bg-white/5 text-gray-500 border-white/5'}`}
           >
             {tab.icon}
             {tab.label}
