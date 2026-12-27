@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react';
 import { useData } from '../../context/DataContext';
 import { usePackage } from '../../context/PackageContext';
+import { useTheme } from '../../context/ThemeContext';
 import { formatCurrency, toLocalDateString, isTransferTx, calculateWalletBalances } from '../../lib/utils';
 import { computeFinancialInsights } from '../../lib/financialInsights';
 import DonutChart from '../ui/DonutChart';
@@ -11,6 +12,8 @@ import AskJodjangModal from '../ai/AskJodjangModal';
 const ScreenDashboard = ({ activeWalletId, setActiveWalletId, onSelectCategory, showNotification }) => {
   const { transactions, categories, wallets, savingsGoals, recurringTransactions } = useData();
   const { features: pkgFeatures } = usePackage();
+  const { theme } = useTheme();
+  const isLight = theme === 'light';
   const [dashboardTab, setDashboardTab] = useState('expense');
   const [showAskAi, setShowAskAi] = useState(false);
   const today = new Date();
@@ -200,23 +203,18 @@ const ScreenDashboard = ({ activeWalletId, setActiveWalletId, onSelectCategory, 
       {/* Smart Financial Insights & Cashflow Forecast Card */}
       {insights && (
         <div className="glass-dark rounded-2xl p-3.5 sm:p-4 mb-4 border border-white/10 space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 min-w-0">
-              <div className="w-8 h-8 rounded-xl bg-gold-primary/15 text-gold-primary flex items-center justify-center shrink-0">
-                <Icons.Sparkles size={16} />
-              </div>
-              <div className="min-w-0">
-                <div className="text-sm font-black text-white leading-tight truncate">วิเคราะห์การเงินอัจฉริยะ</div>
-                <div className="text-xs text-gray-500 font-bold truncate">
-                  {insights.isCurrentMonth ? `คาดการณ์สิ้นเดือน (เหลือ ${insights.remainingDays} วัน)` : `สรุปเดือน${selMonth.label}`}
-                </div>
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0 flex-1">
+              <div className="text-sm font-black text-white leading-snug">วิเคราะห์การเงินอัจฉริยะ</div>
+              <div className="text-xs text-gray-500 font-bold leading-snug mt-0.5">
+                {insights.isCurrentMonth ? `คาดการณ์สิ้นเดือน (เหลือ ${insights.remainingDays} วัน)` : `สรุปเดือน${selMonth.label}`}
               </div>
             </div>
             {hasAiChat && (
               <button
                 type="button"
                 onClick={() => setShowAskAi(true)}
-                className="px-3 py-1.5 gold-bg text-black rounded-xl text-xs font-black flex items-center gap-1.5 shrink-0 active:scale-95 transition-all"
+                className="px-3 py-1.5 gold-bg text-black rounded-xl text-xs font-black flex items-center gap-1.5 shrink-0 active:scale-95 transition-all whitespace-nowrap"
               >
                 <Icons.Sparkles size={13} />
                 <span>ถาม AI</span>
@@ -224,58 +222,84 @@ const ScreenDashboard = ({ activeWalletId, setActiveWalletId, onSelectCategory, 
             )}
           </div>
 
-          {/* 3 Compact Metric Tiles */}
+          {/* 3 Metric Tiles - full text, never truncated */}
           <div className="grid grid-cols-3 gap-2">
-            <div className="p-2.5 rounded-xl bg-white/5 border border-white/5 min-w-0">
-              <div className="text-[0.6875rem] text-gray-500 font-bold truncate">
+            <div className="p-2.5 rounded-xl bg-white/5 border border-white/5 flex flex-col justify-between text-center">
+              <div className="text-[0.6875rem] text-gray-400 font-bold leading-tight">
                 {insights.isCurrentMonth ? 'คาดว่าเหลือเก็บ' : 'เหลือเก็บสุทธิ'}
               </div>
-              <div className={`text-sm font-black mt-0.5 truncate ${(insights.isCurrentMonth ? insights.projectedNet : insights.curNet) >= 0 ? 'text-green-500' : 'text-red-500'}`}>
+              <div className={`text-sm font-black mt-1.5 break-all leading-tight ${(insights.isCurrentMonth ? insights.projectedNet : insights.curNet) >= 0 ? 'text-green-500' : 'text-red-500'}`}>
                 {formatCurrency(insights.isCurrentMonth ? insights.projectedNet : insights.curNet)}
               </div>
             </div>
-            <div className="p-2.5 rounded-xl bg-white/5 border border-white/5 min-w-0">
-              <div className="text-[0.6875rem] text-gray-500 font-bold truncate">เทียบเดือนก่อน</div>
-              <div className={`text-sm font-black mt-0.5 truncate ${insights.expenseChangePct === null ? 'text-gray-400' : insights.expenseChangePct > 0 ? 'text-red-500' : 'text-green-500'}`}>
+            <div className="p-2.5 rounded-xl bg-white/5 border border-white/5 flex flex-col justify-between text-center">
+              <div className="text-[0.6875rem] text-gray-400 font-bold leading-tight">เทียบเดือนก่อน</div>
+              <div className={`text-sm font-black mt-1.5 leading-tight ${insights.expenseChangePct === null ? 'text-gray-400' : insights.expenseChangePct > 0 ? 'text-red-500' : 'text-green-500'}`}>
                 {insights.expenseChangePct === null ? '-' : `${insights.expenseChangePct > 0 ? '+' : ''}${insights.expenseChangePct}%`}
               </div>
             </div>
-            <div className="p-2.5 rounded-xl bg-white/5 border border-white/5 min-w-0">
-              <div className="text-[0.6875rem] text-gray-500 font-bold truncate">อัตราการออม</div>
-              <div className={`text-sm font-black mt-0.5 truncate ${insights.savingsRate === null ? 'text-gray-400' : insights.savingsRate >= 20 ? 'text-green-500' : insights.savingsRate >= 0 ? 'text-gold-primary' : 'text-red-500'}`}>
+            <div className="p-2.5 rounded-xl bg-white/5 border border-white/5 flex flex-col justify-between text-center">
+              <div className="text-[0.6875rem] text-gray-400 font-bold leading-tight">อัตราการออม</div>
+              <div className={`text-sm font-black mt-1.5 leading-tight ${insights.savingsRate === null ? 'text-gray-400' : insights.savingsRate >= 20 ? 'text-green-500' : insights.savingsRate >= 0 ? 'text-gold-primary' : 'text-red-500'}`}>
                 {insights.savingsRate === null ? '-' : `${insights.savingsRate}%`}
               </div>
             </div>
           </div>
 
-          {/* Budget Alerts & Top Spike Highlights */}
+          {/* Budget Alerts & Top Spike Highlights - full readable text */}
           {(insights.budgetAlerts.length > 0 || insights.topSpike) && (
-            <div className="space-y-1.5 pt-1 border-t border-white/5">
-              {insights.budgetAlerts.map(alert => (
-                <div
-                  key={alert.id}
-                  onClick={() => onSelectCategory?.({
-                    type: 'expense',
-                    categoryId: alert.id,
-                    startDate: selMonth.startDate,
-                    endDate: selMonth.endDate
-                  })}
-                  className={`flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-xs font-bold cursor-pointer active:scale-[0.99] transition-all ${
-                    alert.over ? 'bg-red-500/10 text-red-400 border border-red-500/20' : 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
-                  }`}
-                >
-                  <span className="truncate">
-                    {alert.over ? '⚠️ เกินงบ' : '⚡ ใกล้เต็มงบ'}: {alert.name} ({alert.pct}%)
-                  </span>
-                  <span className="shrink-0 font-black">
-                    {formatCurrency(alert.spent)}/{formatCurrency(alert.budget)}
-                  </span>
+            <div className="space-y-2 pt-1.5 border-t border-white/5">
+              {insights.budgetAlerts.length > 0 && (
+                <div className="space-y-1.5">
+                  <div className="text-xs font-bold text-gray-400 px-1">
+                    ⚠️ หมวดที่เกินงบ/ใกล้เกินงบ
+                  </div>
+                  {insights.budgetAlerts.map(alert => (
+                    <div
+                      key={alert.id}
+                      onClick={() => onSelectCategory?.({
+                        type: 'expense',
+                        categoryId: alert.id,
+                        startDate: selMonth.startDate,
+                        endDate: selMonth.endDate
+                      })}
+                      className={`flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 px-3 py-2 rounded-xl text-xs font-bold leading-snug cursor-pointer active:scale-[0.99] transition-all ${
+                        alert.over
+                          ? (isLight ? 'bg-red-50 text-red-600 border border-red-200' : 'bg-red-500/15 text-red-400 border border-red-500/30')
+                          : (isLight ? 'bg-amber-50 text-amber-800 border border-amber-300/80' : 'bg-amber-500/15 text-amber-300 border border-amber-500/30')
+                      }`}
+                    >
+                      <span>{alert.name} ({alert.pct}%)</span>
+                      <span className="font-black whitespace-nowrap">
+                        {formatCurrency(alert.spent)} / {formatCurrency(alert.budget)}
+                      </span>
+                    </div>
+                  ))}
                 </div>
-              ))}
+              )}
               {insights.topSpike && (
-                <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-white/[0.03] text-xs font-bold text-gray-400">
-                  <span className="truncate">📈 หมวด "{insights.topSpike.name}" เพิ่มขึ้นจากเดือนก่อน</span>
-                  <span className="shrink-0 font-black text-amber-400">+{insights.topSpike.pct}%</span>
+                <div className="space-y-1.5">
+                  <div className="text-xs font-bold text-gray-400 px-1">
+                    📈 หมวดที่เพิ่มขึ้นจากเดือนก่อน
+                  </div>
+                  <div
+                    onClick={() => onSelectCategory?.({
+                      type: 'expense',
+                      categoryId: insights.topSpike.id,
+                      startDate: selMonth.startDate,
+                      endDate: selMonth.endDate
+                    })}
+                    className={`flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 px-3 py-2 rounded-xl text-xs font-bold leading-snug cursor-pointer active:scale-[0.99] transition-all ${
+                      isLight
+                        ? 'bg-amber-50 text-amber-800 border border-amber-300/80'
+                        : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+                    }`}
+                  >
+                    <span>{insights.topSpike.name} (+{insights.topSpike.pct}%)</span>
+                    <span className="font-black whitespace-nowrap">
+                      {formatCurrency(insights.topSpike.prevSpent)} → {formatCurrency(insights.topSpike.spent)}
+                    </span>
+                  </div>
                 </div>
               )}
             </div>
