@@ -6,6 +6,7 @@ import { formatCurrency, toLocalDateString, isTransferTx, calculateWalletBalance
 import { computeFinancialInsights } from '../../lib/financialInsights';
 import DonutChart from '../ui/DonutChart';
 import TrendChart from '../ui/TrendChart';
+import MonthlyComparisonChart from '../ui/MonthlyComparisonChart';
 import { Icons } from '../ui/Icons';
 import AskJodjangModal from '../ai/AskJodjangModal';
 
@@ -246,8 +247,8 @@ const ScreenDashboard = ({ activeWalletId, setActiveWalletId, onSelectCategory, 
             </div>
           </div>
 
-          {/* Budget Alerts & Top Spike Highlights - full readable text */}
-          {(insights.budgetAlerts.length > 0 || insights.topSpike) && (
+          {/* Budget Alerts, Top Spike & Upcoming Recurring Bills - full readable text */}
+          {(insights.budgetAlerts.length > 0 || insights.topSpike || (insights.upcomingBills && insights.upcomingBills.length > 0)) && (
             <div className="space-y-2 pt-1.5 border-t border-white/5">
               {insights.budgetAlerts.length > 0 && (
                 <div className="space-y-1.5">
@@ -300,6 +301,30 @@ const ScreenDashboard = ({ activeWalletId, setActiveWalletId, onSelectCategory, 
                       {formatCurrency(insights.topSpike.prevSpent)} → {formatCurrency(insights.topSpike.spent)}
                     </span>
                   </div>
+                </div>
+              )}
+              {insights.upcomingBills && insights.upcomingBills.length > 0 && (
+                <div className="space-y-1.5">
+                  <div className="text-xs font-bold text-gray-400 px-1">
+                    🔔 รายการประจำใกล้ครบกำหนด
+                  </div>
+                  {insights.upcomingBills.map(bill => (
+                    <div
+                      key={bill.id}
+                      className={`flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 px-3 py-2 rounded-xl text-xs font-bold leading-snug ${
+                        isLight
+                          ? 'bg-blue-50 text-blue-700 border border-blue-200'
+                          : 'bg-blue-500/15 text-blue-300 border border-blue-500/30'
+                      }`}
+                    >
+                      <span>
+                        {bill.name} ({bill.daysUntil === 0 ? 'วันนี้' : `อีก ${bill.daysUntil} วัน`})
+                      </span>
+                      <span className="font-black whitespace-nowrap">
+                        {bill.type === 'income' ? '+' : '-'}{formatCurrency(bill.amount)}
+                      </span>
+                    </div>
+                  ))}
                 </div>
               )}
             </div>
@@ -398,6 +423,10 @@ const ScreenDashboard = ({ activeWalletId, setActiveWalletId, onSelectCategory, 
           })}
         </div>
       </div>
+
+      {/* 6 / 12-Month Income vs Expense Comparison Chart */}
+      <MonthlyComparisonChart transactions={transactions} activeWalletId={activeWalletId} />
+
       <AskJodjangModal
         isOpen={showAskAi}
         onClose={() => setShowAskAi(false)}

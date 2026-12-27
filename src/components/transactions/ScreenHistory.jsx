@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useData } from '../../context/DataContext';
 import { formatCurrency, toLocalDateString, formatThaiDate, filterCategoriesForWallet, calculateWalletBalances } from '../../lib/utils';
+import { collectAllTags, extractTags, hasTag } from '../../lib/tags';
 import { Icons } from '../ui/Icons';
 import ConfirmModal from '../ui/ConfirmModal';
 import ThaiDateInput from '../ui/ThaiDateInput';
@@ -29,6 +30,7 @@ const ScreenHistory = ({
 
   const filterType = filters?.filterType ?? 'all';
   const filterCatId = filters?.filterCatId ?? 'all';
+  const filterTag = filters?.filterTag ?? 'all';
   const startDate = filters?.startDate ?? defaultStartDate;
   const endDate = filters?.endDate ?? defaultEndDate;
   const searchQuery = filters?.searchQuery ?? '';
@@ -44,6 +46,7 @@ const ScreenHistory = ({
 
   const setFilterType = (val) => updateFilter({ filterType: val });
   const setFilterCatId = (val) => updateFilter({ filterCatId: val });
+  const setFilterTag = (val) => updateFilter({ filterTag: val });
   const setStartDate = (val) => updateFilter({ startDate: val });
   const setEndDate = (val) => updateFilter({ endDate: val });
   const setSearchQuery = (val) => updateFilter({ searchQuery: val });
@@ -55,15 +58,19 @@ const ScreenHistory = ({
     [wallets, transactions]
   );
 
+  const allTags = useMemo(() => collectAllTags(transactions), [transactions]);
+
   const activeFilterCount =
     (filterType !== 'all' ? 1 : 0) +
     (filterCatId !== 'all' ? 1 : 0) +
+    (filterTag !== 'all' ? 1 : 0) +
     (startDate !== defaultStartDate || endDate !== defaultEndDate ? 1 : 0);
 
   const resetFilters = () => {
     updateFilter({
       filterType: 'all',
       filterCatId: 'all',
+      filterTag: 'all',
       startDate: defaultStartDate,
       endDate: defaultEndDate
     });
@@ -194,6 +201,7 @@ const ScreenHistory = ({
     if (filterType !== 'all' && t.type !== filterType) return false;
     if (activeWalletId !== 'all' && t.walletId !== activeWalletId) return false;
     if (filterCatId !== 'all' && t.categoryId !== filterCatId) return false;
+    if (filterTag !== 'all' && !hasTag(t.note, filterTag)) return false;
     if (t.date < startDate || t.date > endDate) return false;
     if (searchQuery) {
       const query = searchQuery.toLowerCase();
@@ -309,6 +317,7 @@ const ScreenHistory = ({
             <span className="text-gray-400 truncate">
               กรองอยู่: {filterType !== 'all' ? (filterType === 'expense' ? 'รายจ่าย' : 'รายรับ') : 'ทั้งหมด'}
               {filterCatId !== 'all' ? ` • ${categories.find(c => c.id === filterCatId)?.name || ''}` : ''}
+              {filterTag !== 'all' ? ` • #${filterTag}` : ''}
               {(startDate !== defaultStartDate || endDate !== defaultEndDate) ? ` • ${formatThaiDate(startDate)} ถึง ${formatThaiDate(endDate)}` : ''}
             </span>
             <button onClick={resetFilters} className="gold-text font-black shrink-0">
@@ -370,6 +379,26 @@ const ScreenHistory = ({
                 </button>
               ))}
             </div>
+
+            {allTags.length > 0 && (
+              <div className="flex gap-2 overflow-x-auto hide-scroll">
+                <button
+                  onClick={() => setFilterTag('all')}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all border whitespace-nowrap ${filterTag === 'all' ? 'gold-bg text-black border-gold-primary' : 'bg-white/5 text-gray-500 border-white/5'}`}
+                >
+                  ทุก #แท็ก
+                </button>
+                {allTags.map(({ tag }) => (
+                  <button
+                    key={tag}
+                    onClick={() => setFilterTag(tag)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all border whitespace-nowrap ${filterTag === tag ? 'gold-bg text-black border-gold-primary' : 'bg-white/5 text-gray-500 border-white/5'}`}
+                  >
+                    #{tag}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -437,6 +466,18 @@ const ScreenHistory = ({
                         <div className="min-w-0 flex-1">
                           <div className="font-black text-white text-sm mb-0.5 truncate">{cat.name}</div>
                           <div className="text-xs text-gray-500 font-bold break-words [overflow-wrap:anywhere]">{t.note || 'ไม่มีบันทึก'}</div>
+                          {extractTags(t.note).length > 0 && (
+                            <div className="flex flex-wrap gap-1 mt-1">
+                              {extractTags(t.note).map(tag => (
+                                <span
+                                  key={tag}
+                                  className="px-1.5 py-0.5 rounded-md bg-gold-primary/15 gold-text text-[0.625rem] font-black"
+                                >
+                                  #{tag}
+                                </span>
+                              ))}
+                            </div>
+                          )}
                         </div>
                       </div>
                       <div className={`text-base font-black tracking-tight shrink-0 whitespace-nowrap text-right ${t.type === 'income' ? 'text-green-400 dark:text-green-400 text-green-600' : 'text-red-400 dark:text-red-400 text-red-600'}`}>

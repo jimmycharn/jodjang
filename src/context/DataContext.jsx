@@ -14,6 +14,8 @@ export const DataProvider = ({ children }) => {
   const [wallets, setWallets] = useState([]);
   const [savingsGoals, setSavingsGoals] = useState([]);
   const [recurringTransactions, setRecurringTransactions] = useState([]);
+  const [debts, setDebts] = useState([]);
+  const [installments, setInstallments] = useState([]);
   const [settings, setSettings] = useState({ cutoffDay: 1 });
   const [loading, setLoading] = useState(false);
 
@@ -28,6 +30,8 @@ export const DataProvider = ({ children }) => {
       setWallets([]);
       setSavingsGoals([]);
       setRecurringTransactions([]);
+      setDebts([]);
+      setInstallments([]);
       setSettings({ cutoffDay: 1 });
     }
   }, [userId]);
@@ -36,7 +40,7 @@ export const DataProvider = ({ children }) => {
     if (!userId) return;
     if (showLoader) setLoading(true);
     try {
-      const [txRes, catRes, walRes, savRes, setRes, recRes] = await Promise.all([
+      const [txRes, catRes, walRes, savRes, setRes, recRes, debtRes, instRes] = await Promise.all([
         fetchAllRows(() =>
           supabase
             .from('transactions')
@@ -49,8 +53,61 @@ export const DataProvider = ({ children }) => {
         supabase.from('wallets').select('*').eq('user_id', user.id),
         supabase.from('savings_goals').select('*').eq('user_id', user.id),
         supabase.from('settings').select('*').eq('user_id', user.id),
-        supabase.from('recurring_transactions').select('*').eq('user_id', user.id).order('day_of_month', { ascending: true })
+        supabase.from('recurring_transactions').select('*').eq('user_id', user.id).order('day_of_month', { ascending: true }),
+        supabase.from('debts').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
+        supabase.from('installments').select('*').eq('user_id', user.id).order('created_at', { ascending: false })
       ]);
+
+      // Load debts (with localStorage fallback if table hasn't been created yet)
+      const debtKey = `jodjang_debts_${user.id}`;
+      if (debtRes && !debtRes.error && Array.isArray(debtRes.data)) {
+        const mappedDebts = debtRes.data.map(d => ({
+          id: d.id,
+          direction: d.direction,
+          personName: d.person_name,
+          totalAmount: Number(d.total_amount || 0),
+          paidAmount: Number(d.paid_amount || 0),
+          dueDate: d.due_date || '',
+          walletId: d.wallet_id || '',
+          note: d.note || '',
+          status: d.status || 'open',
+          createdAt: d.created_at
+        }));
+        setDebts(mappedDebts);
+        try { localStorage.setItem(debtKey, JSON.stringify(mappedDebts)); } catch { /* ignore */ }
+      } else {
+        try {
+          const cached = JSON.parse(localStorage.getItem(debtKey) || '[]');
+          if (Array.isArray(cached)) setDebts(cached);
+        } catch { setDebts([]); }
+      }
+
+      // Load installments (with localStorage fallback if table hasn't been created yet)
+      const instKey = `jodjang_installments_${user.id}`;
+      if (instRes && !instRes.error && Array.isArray(instRes.data)) {
+        const mappedInst = instRes.data.map(it => ({
+          id: it.id,
+          name: it.name,
+          cardName: it.card_name || '',
+          totalAmount: Number(it.total_amount || 0),
+          totalMonths: Number(it.total_months || 1),
+          paidMonths: Number(it.paid_months || 0),
+          monthlyAmount: Number(it.monthly_amount || 0),
+          dueDay: Number(it.due_day || 1),
+          walletId: it.wallet_id || '',
+          categoryId: it.category_id || '',
+          note: it.note || '',
+          status: it.status || 'active',
+          createdAt: it.created_at
+        }));
+        setInstallments(mappedInst);
+        try { localStorage.setItem(instKey, JSON.stringify(mappedInst)); } catch { /* ignore */ }
+      } else {
+        try {
+          const cached = JSON.parse(localStorage.getItem(instKey) || '[]');
+          if (Array.isArray(cached)) setInstallments(cached);
+        } catch { setInstallments([]); }
+      }
 
       let loadedTx = (txRes.data || []).map(t => ({
         ...t,
@@ -483,6 +540,117 @@ export const DataProvider = ({ children }) => {
     }
   };
 
+  const saveDebt = async (item, isEdit = false) => {
+    if (!user) return { success: false };
+    const debtKey = `jodjang_debts_${user.id}`;
+    try {
+      const row = {
+        id: item.id,
+        user_id: user.id,
+        direction: item.direction,
+        person_name: item.personName,
+        total_amount: Number(item.totalAmount || 0),
+        paid_amount: Number(item.paidAmount || 0),
+        due_date: item.dueDate || null,
+        wallet_id: item.walletId || null,
+        note: item.note || '',
+        status: item.status || 'open'
+      };
+      const { error } = isEdit
+        ? await supabase.from('debts').update(row).eq('id', item.id).eq('user_id', user.id)
+        : await supabase.from('debts').insert(row);
+
+      setDebts(prev => {
+        const next = isEdit ? prev.map(d => (d.id === item.id ? item : d)) : [item, ...prev];
+        try { localStorage.setItem(debtKey, JSON.stringify(next)); } catch { /* ignore */ }
+        return next;
+      });
+
+      if (error && !/relation|does not exist|schema cache/i.test(error.message || '')) {
+        return { success: false, error: error.message };
+      }
+      return { success: true, localOnly: Boolean(error) };
+    } catch (error) {
+      return { success: false, error: error.message };
+    }
+  };
+
+  const deleteDebt = async (id) => {
+    if (!user) return { success: false };
+    const debtKey = `jodjang_debts_${user.id}`;
+    try {
+      const { error } = await supabase.from('debts').delete().eq('id', id).eq('user_id', user.id);
+      setDebts(prev => {
+        const next = prev.filter(d => d.id !== id);
+        try { localStorage.setItem(debtKey, JSON.stringify(next)); } catch { /* ignore */ }
+        return next;
+      });
+      if (error && !/relation|does not exist|schema cache/i.test(error.message || '')) {
+        return { success: false, error: error.message };
+      }
+      return { success: true };
+    } catch (error) {
+      return { success: false, error: error.message };
+    }
+  };
+
+  const saveInstallment = async (item, isEdit = false) => {
+    if (!user) return { success: false };
+    const instKey = `jodjang_installments_${user.id}`;
+    try {
+      const row = {
+        id: item.id,
+        user_id: user.id,
+        name: item.name,
+        card_name: item.cardName || '',
+        total_amount: Number(item.totalAmount || 0),
+        total_months: Number(item.totalMonths || 1),
+        paid_months: Number(item.paidMonths || 0),
+        monthly_amount: Number(item.monthlyAmount || 0),
+        due_day: Number(item.dueDay || 1),
+        wallet_id: item.walletId || null,
+        category_id: item.categoryId || null,
+        note: item.note || '',
+        status: item.status || 'active'
+      };
+      const { error } = isEdit
+        ? await supabase.from('installments').update(row).eq('id', item.id).eq('user_id', user.id)
+        : await supabase.from('installments').insert(row);
+
+      setInstallments(prev => {
+        const next = isEdit ? prev.map(it => (it.id === item.id ? item : it)) : [item, ...prev];
+        try { localStorage.setItem(instKey, JSON.stringify(next)); } catch { /* ignore */ }
+        return next;
+      });
+
+      if (error && !/relation|does not exist|schema cache/i.test(error.message || '')) {
+        return { success: false, error: error.message };
+      }
+      return { success: true, localOnly: Boolean(error) };
+    } catch (error) {
+      return { success: false, error: error.message };
+    }
+  };
+
+  const deleteInstallment = async (id) => {
+    if (!user) return { success: false };
+    const instKey = `jodjang_installments_${user.id}`;
+    try {
+      const { error } = await supabase.from('installments').delete().eq('id', id).eq('user_id', user.id);
+      setInstallments(prev => {
+        const next = prev.filter(it => it.id !== id);
+        try { localStorage.setItem(instKey, JSON.stringify(next)); } catch { /* ignore */ }
+        return next;
+      });
+      if (error && !/relation|does not exist|schema cache/i.test(error.message || '')) {
+        return { success: false, error: error.message };
+      }
+      return { success: true };
+    } catch (error) {
+      return { success: false, error: error.message };
+    }
+  };
+
   const saveUserSetting = async (key, value) => {
     if (!user) return { success: false, error: 'กรุณาเข้าสู่ระบบ' };
     try {
@@ -518,6 +686,8 @@ export const DataProvider = ({ children }) => {
       wallets, setWallets,
       savingsGoals, setSavingsGoals,
       recurringTransactions, setRecurringTransactions,
+      debts, setDebts,
+      installments, setInstallments,
       settings, setSettings,
       loading,
       fetchAllData,
@@ -532,6 +702,10 @@ export const DataProvider = ({ children }) => {
       deleteSavingsGoal,
       saveRecurringTransaction,
       deleteRecurringTransaction,
+      saveDebt,
+      deleteDebt,
+      saveInstallment,
+      deleteInstallment,
       transferBetweenWallets,
       saveUserSetting
     }}>

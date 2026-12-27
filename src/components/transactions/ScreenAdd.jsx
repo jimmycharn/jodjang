@@ -8,6 +8,7 @@ import { toLocalDateString, formatThaiDateLong, generateId, filterCategoriesForW
 import { processWithGemini, processAudioWithGemini } from '../../services/geminiService';
 import { readSlipWithAI, findLearnedCategoryForCounterparty } from '../../lib/slipReader';
 import { captureVoiceSmart } from '../../lib/voiceInput';
+import { collectAllTags } from '../../lib/tags';
 
 const DRAFT_KEY = 'jodjang_add_draft';
 const LAST_PREFS_KEY = 'jodjang_last_tx_prefs';
@@ -733,15 +734,45 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
                   </div>
                 </div>
               </div>
-              <div className="relative">
-                <label className="text-xs font-black text-gray-500 uppercase tracking-wider mb-1.5 block ml-1">รายละเอียด</label>
+              <div className="relative space-y-2">
+                <label className="text-xs font-black text-gray-500 uppercase tracking-wider block ml-1">รายละเอียด (ใส่ #แท็ก ได้)</label>
                 <input
                   type="text"
                   value={note}
                   onChange={e => setNote(e.target.value)}
                   className="w-full p-3.5 bg-white/5 border border-white/10 rounded-xl outline-none text-sm font-bold text-white focus:border-gold-primary/30 transition-all"
-                  placeholder="บันทึกเพิ่มเติม..."
+                  placeholder="บันทึกเพิ่มเติม เช่น กาแฟ #งาน #ทริปญี่ปุ่น..."
                 />
+                {(() => {
+                  const userTags = collectAllTags(transactions).slice(0, 6).map(x => x.tag);
+                  const quickTags = userTags.length > 0 ? userTags : ['ลดหย่อนภาษี', 'ทริปเที่ยว', 'งาน'];
+                  return (
+                    <div className="flex items-center gap-1.5 overflow-x-auto hide-scroll pb-0.5">
+                      {quickTags.map(tag => {
+                        const token = `#${tag}`;
+                        const active = note.toLowerCase().includes(token.toLowerCase());
+                        return (
+                          <button
+                            key={tag}
+                            type="button"
+                            onClick={() => {
+                              if (active) {
+                                setNote(prev => prev.replace(new RegExp(`\\s?#${tag}`, 'i'), '').trim());
+                              } else {
+                                setNote(prev => (prev.trim() ? `${prev.trim()} ${token}` : token));
+                              }
+                            }}
+                            className={`px-2.5 py-1 rounded-lg text-[0.6875rem] font-black whitespace-nowrap border transition-all ${
+                              active ? 'gold-bg text-black border-gold-primary' : 'bg-white/5 text-gray-400 border-white/10 hover:text-white'
+                            }`}
+                          >
+                            {token}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
               </div>
               <div className="space-y-2.5">
                 <button

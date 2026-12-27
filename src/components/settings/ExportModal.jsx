@@ -1,11 +1,14 @@
 import { useState } from 'react';
 import { useData } from '../../context/DataContext';
+import { useAuth } from '../../context/AuthContext';
 import { toLocalDateString } from '../../lib/utils';
+import { openPdfFinancialReport } from '../../lib/pdfReport';
 import { Icons } from '../ui/Icons';
 import ThaiDateInput from '../ui/ThaiDateInput';
 
 const ExportModal = ({ isOpen, onClose }) => {
   const { transactions, categories, wallets } = useData();
+  const { user } = useAuth();
   const [startDate, setStartDate] = useState(toLocalDateString(new Date(new Date().getFullYear(), 0, 1)));
   const [endDate, setEndDate] = useState(toLocalDateString(new Date()));
 
@@ -62,13 +65,13 @@ const ExportModal = ({ isOpen, onClose }) => {
         <button onClick={onClose} className="text-gray-500 hover:text-white transition-colors">
           <Icons.X />
         </button>
-        <h2 className="text-xl font-black text-white tracking-tight">ส่งออกข้อมูล (CSV)</h2>
+        <h2 className="text-xl font-black text-white tracking-tight">ส่งออกข้อมูล (CSV / PDF)</h2>
         <div className="w-6" />
       </div>
 
       <div className="px-2.5 sm:px-4 py-4 flex-1 overflow-y-auto bg-[#0a0a0a] pb-32">
         <p className="text-xs text-gray-500 font-bold mb-3.5 px-0.5">
-          เลือกช่วงวันที่ที่ต้องการส่งออกเป็นไฟล์ CSV (รองรับภาษาไทยใน Excel)
+          เลือกช่วงวันที่ที่ต้องการส่งออกเป็นไฟล์ CSV (สำหรับ Excel) หรือรายงานสรุปพร้อมกราฟ (PDF)
         </p>
 
         <div className="glass-dark rounded-2xl p-3.5 sm:p-4 border border-white/10 space-y-3.5">
@@ -88,14 +91,33 @@ const ExportModal = ({ isOpen, onClose }) => {
               className="w-full p-3.5 bg-white/5 border border-white/10 rounded-xl text-sm font-bold text-white focus-within:border-gold-primary/30 transition-all"
             />
           </div>
-          <div className="pt-2">
+          <div className="pt-2 space-y-2.5">
             <button
               onClick={handleExport}
               className="w-full py-4 gold-bg text-black rounded-xl font-black text-base shadow-xl shadow-gold-900/20 active:scale-[0.98] transition-all"
             >
               <div className="flex items-center justify-center gap-2">
                 <Icons.Download size={18} />
-                <span>ดาวน์โหลด CSV</span>
+                <span>ดาวน์โหลด CSV (Excel)</span>
+              </div>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                openPdfFinancialReport({
+                  transactions,
+                  categories,
+                  wallets,
+                  startDate,
+                  endDate,
+                  userName: user?.name || user?.email || ''
+                });
+              }}
+              className="w-full py-3.5 bg-white/5 border border-gold-primary/40 gold-text rounded-xl font-black text-sm hover:border-gold-primary active:scale-[0.98] transition-all"
+            >
+              <div className="flex items-center justify-center gap-2">
+                <Icons.BarChart3 size={18} />
+                <span>สร้างรายงานสรุปพร้อมกราฟ (PDF)</span>
               </div>
             </button>
           </div>

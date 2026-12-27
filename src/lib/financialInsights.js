@@ -54,17 +54,30 @@ export function computeFinancialInsights({
 
   let upcomingRecurringExpense = 0;
   let upcomingRecurringIncome = 0;
-  if (isCurrentMonth && remainingDays > 0) {
+  const upcomingBills = [];
+  if (isCurrentMonth && remainingDays >= 0) {
     for (const r of recurringTransactions) {
       if (!r.isActive) continue;
       if (activeWalletId !== 'all' && r.walletId !== activeWalletId) continue;
       if (r.lastGeneratedMonth === currentMonthKey) continue;
       const effDay = Math.min(Number(r.dayOfMonth) || 1, daysInMonth);
-      if (effDay > today.getDate()) {
+      const daysUntil = effDay - today.getDate();
+      if (daysUntil > 0) {
         if (r.type === 'income') upcomingRecurringIncome += Number(r.amount || 0);
         else upcomingRecurringExpense += Number(r.amount || 0);
       }
+      if (daysUntil >= 0 && daysUntil <= 3) {
+        upcomingBills.push({
+          id: r.id,
+          name: r.name,
+          type: r.type,
+          amount: Number(r.amount || 0),
+          dueDay: effDay,
+          daysUntil
+        });
+      }
     }
+    upcomingBills.sort((a, b) => a.daysUntil - b.daysUntil);
   }
 
   const dailyBurn = curExpense / elapsedDays;
@@ -150,6 +163,7 @@ export function computeFinancialInsights({
     upcomingRecurringExpense,
     upcomingRecurringIncome,
     budgetAlerts: budgetAlerts.slice(0, 3),
-    topSpike
+    topSpike,
+    upcomingBills: upcomingBills.slice(0, 3)
   };
 }

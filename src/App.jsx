@@ -568,49 +568,53 @@ function App() {
 
         {/* Bottom Navigation - Hide when adding/editing transaction or in select mode */}
         {activeTab !== 'add' && !historySelectMode && (
-        <nav className="fixed bottom-2 left-0 right-0 mx-auto w-[calc(100%-2rem)] glass-dark border border-white/10 px-2 py-2.5 grid grid-cols-5 items-center z-50 max-w-md rounded-2xl shadow-2xl">
-          <button
-            onClick={() => setActiveTab('dashboard')}
-            className={`flex flex-col items-center gap-0.5 py-1 transition-all ${activeTab === 'dashboard' ? 'gold-text' : 'text-gray-500 hover:text-gray-300'}`}
-          >
-            <Icons.PieChart size={20} />
-            <span className="text-[0.625rem] font-bold">สรุป</span>
-          </button>
-          <button
-            onClick={() => setActiveTab('history')}
-            className={`flex flex-col items-center gap-0.5 py-1 transition-all ${activeTab === 'history' ? 'gold-text' : 'text-gray-500 hover:text-gray-300'}`}
-          >
-            <Icons.List size={20} />
-            <span className="text-[0.625rem] font-bold">ประวัติ</span>
-          </button>
-          <button
-            onClick={() => setActiveTab('savings')}
-            className={`flex flex-col items-center gap-0.5 py-1 transition-all ${activeTab === 'savings' ? 'gold-text' : 'text-gray-500 hover:text-gray-300'}`}
-          >
-            <Icons.Star size={20} />
-            <span className="text-[0.625rem] font-bold">ออม</span>
-          </button>
-          <button
-            onClick={() => setActiveTab('settings')}
-            className={`flex flex-col items-center gap-0.5 py-1 transition-all ${activeTab === 'settings' ? 'gold-text' : 'text-gray-500 hover:text-gray-300'}`}
-          >
-            <Icons.Settings size={20} />
-            <span className="text-[0.625rem] font-bold">ตั้งค่า</span>
-          </button>
-          <button
-            onClick={() => setActiveTab('me')}
-            className={`flex flex-col items-center gap-0.5 py-1 transition-all ${activeTab === 'me' ? 'gold-text' : 'text-gray-500 hover:text-gray-300'}`}
-          >
-            <Icons.User size={20} />
-            <span className="text-[0.625rem] font-bold">ฉัน</span>
-          </button>
-          <button
-            onClick={() => { setEditTx(null); setPrefillTx(null); setHistoryReturnTarget(null); setActiveTab('add'); }}
-            className="absolute left-1/2 -translate-x-1/2 -top-14 w-16 h-16 gold-bg rounded-2xl flex items-center justify-center text-black border-[5px] border-[#0a0a0a] active:scale-90 transition-all nav-add-glow"
-          >
-            <Icons.PlusCircle size={30} />
-          </button>
-        </nav>
+        <div className="fixed bottom-2 inset-x-0 z-50 pointer-events-none">
+          <div className="max-w-md mx-auto px-2.5 sm:px-4">
+            <nav className="relative pointer-events-auto w-full glass-dark border border-white/10 px-2 py-2.5 grid grid-cols-5 items-center rounded-2xl shadow-2xl">
+              <button
+                onClick={() => setActiveTab('dashboard')}
+                className={`flex flex-col items-center gap-0.5 py-1 transition-all ${activeTab === 'dashboard' ? 'gold-text' : 'text-gray-500 hover:text-gray-300'}`}
+              >
+                <Icons.PieChart size={20} />
+                <span className="text-[0.625rem] font-bold">สรุป</span>
+              </button>
+              <button
+                onClick={() => setActiveTab('history')}
+                className={`flex flex-col items-center gap-0.5 py-1 transition-all ${activeTab === 'history' ? 'gold-text' : 'text-gray-500 hover:text-gray-300'}`}
+              >
+                <Icons.List size={20} />
+                <span className="text-[0.625rem] font-bold">ประวัติ</span>
+              </button>
+              <button
+                onClick={() => setActiveTab('savings')}
+                className={`flex flex-col items-center gap-0.5 py-1 transition-all ${activeTab === 'savings' ? 'gold-text' : 'text-gray-500 hover:text-gray-300'}`}
+              >
+                <Icons.Star size={20} />
+                <span className="text-[0.625rem] font-bold">ออม</span>
+              </button>
+              <button
+                onClick={() => setActiveTab('settings')}
+                className={`flex flex-col items-center gap-0.5 py-1 transition-all ${activeTab === 'settings' ? 'gold-text' : 'text-gray-500 hover:text-gray-300'}`}
+              >
+                <Icons.Settings size={20} />
+                <span className="text-[0.625rem] font-bold">ตั้งค่า</span>
+              </button>
+              <button
+                onClick={() => setActiveTab('me')}
+                className={`flex flex-col items-center gap-0.5 py-1 transition-all ${activeTab === 'me' ? 'gold-text' : 'text-gray-500 hover:text-gray-300'}`}
+              >
+                <Icons.User size={20} />
+                <span className="text-[0.625rem] font-bold">ฉัน</span>
+              </button>
+              <button
+                onClick={() => { setEditTx(null); setPrefillTx(null); setHistoryReturnTarget(null); setActiveTab('add'); }}
+                className="absolute left-1/2 -translate-x-1/2 -top-14 w-16 h-16 gold-bg rounded-2xl flex items-center justify-center text-black border-[5px] border-[#0a0a0a] active:scale-90 transition-all nav-add-glow"
+              >
+                <Icons.PlusCircle size={30} />
+              </button>
+            </nav>
+          </div>
+        </div>
         )}
 
         {/* Notification */}
@@ -643,7 +647,7 @@ function App() {
 
         {/* Quick Action Floating Buttons (Slip Left + Voice Right) - Aligned with navbar */}
         {activeTab !== 'add' && !historySelectMode && (
-          <div className="fixed bottom-[84px] left-0 right-0 mx-auto max-w-md px-4 flex justify-between items-center pointer-events-none z-50">
+          <div className="fixed bottom-[84px] left-0 right-0 mx-auto max-w-md px-2.5 sm:px-4 flex justify-between items-center pointer-events-none z-50">
             <div>
               {pkgFeatures.slip_reader && (
                 <>
