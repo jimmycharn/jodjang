@@ -60,11 +60,14 @@ export const DataProvider = ({ children }) => {
 
       // Auto-generate any due recurring transactions for the current month
       if (recRes.data && !recRes.error) {
+        let localRecNotes = {};
+        try { localRecNotes = JSON.parse(localStorage.getItem('recurring_notes') || '{}'); } catch { localRecNotes = {}; }
         const mappedRec = recRes.data.map(r => ({
           ...r,
           categoryId: r.category_id,
           walletId: r.wallet_id,
           dayOfMonth: r.day_of_month,
+          note: r.note ?? localRecNotes[r.id] ?? '',
           isActive: r.is_active !== false,
           lastGeneratedMonth: r.last_generated_month
         }));
@@ -96,7 +99,7 @@ export const DataProvider = ({ children }) => {
               type: item.type,
               category_id: item.categoryId || null,
               amount: Number(item.amount),
-              note: item.name,
+              note: (item.note || '').trim() || item.name,
               wallet_id: item.walletId || null,
               user_id: user.id
             };
@@ -422,6 +425,7 @@ export const DataProvider = ({ children }) => {
   const saveRecurringTransaction = async (item, isEdit = false) => {
     if (!user) return { success: false };
     try {
+      const cleanNote = (item.note || '').trim();
       const row = {
         id: item.id,
         user_id: user.id,
@@ -431,13 +435,31 @@ export const DataProvider = ({ children }) => {
         category_id: item.categoryId || null,
         wallet_id: item.walletId || null,
         day_of_month: Number(item.dayOfMonth),
+        note: cleanNote,
         is_active: item.isActive !== false,
         last_generated_month: item.lastGeneratedMonth || null
       };
 
-      const { error } = isEdit
+      // Cache note locally as fallback if DB column hasn't been migrated yet
+      try {
+        const cached = JSON.parse(localStorage.getItem('recurring_notes') || '{}');
+        cached[item.id] = cleanNote;
+        localStorage.setItem('recurring_notes', JSON.stringify(cached));
+      } catch {
+        // ignore storage errors
+      }
+
+      let { error } = isEdit
         ? await supabase.from('recurring_transactions').update(row).eq('id', item.id).eq('user_id', user.id)
         : await supabase.from('recurring_transactions').insert(row);
+
+      if (error && /column.*note/i.test(error.message || '')) {
+        const { note: _ignored, ...rowWithoutNote } = row;
+        const retry = isEdit
+          ? await supabase.from('recurring_transactions').update(rowWithoutNote).eq('id', item.id).eq('user_id', user.id)
+          : await supabase.from('recurring_transactions').insert(rowWithoutNote);
+        error = retry.error;
+      }
 
       if (error) return { success: false, error: error.message };
       return { success: true };

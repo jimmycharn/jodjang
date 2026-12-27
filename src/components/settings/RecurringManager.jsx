@@ -23,6 +23,7 @@ const RecurringManager = ({ onClose, showNotification, requestConfirm }) => {
   const [name, setName] = useState('');
   const [amount, setAmount] = useState('');
   const [dayOfMonth, setDayOfMonth] = useState('1');
+  const [note, setNote] = useState('');
   const [categoryId, setCategoryId] = useState('');
   const [walletId, setWalletId] = useState('');
   const [saving, setSaving] = useState(false);
@@ -93,6 +94,7 @@ const RecurringManager = ({ onClose, showNotification, requestConfirm }) => {
       setName(item.name || '');
       setAmount(String(item.amount || ''));
       setDayOfMonth(String(item.dayOfMonth || 1));
+      setNote(item.note || '');
       setCategoryId(item.categoryId || '');
       const itemWalId = item.walletId || primaryWalletId;
       setWalletId(isWalletLocked(itemWalId, wallets, pkgFeatures) ? primaryWalletId : itemWalId);
@@ -103,6 +105,7 @@ const RecurringManager = ({ onClose, showNotification, requestConfirm }) => {
       setName('');
       setAmount('');
       setDayOfMonth('1');
+      setNote('');
       const firstCat = filterCategoriesForWallet(categories, defaultWalletId, defaultType)[0];
       setCategoryId(firstCat?.id || '');
       setWalletId(defaultWalletId);
@@ -150,6 +153,7 @@ const RecurringManager = ({ onClose, showNotification, requestConfirm }) => {
       type,
       amount: amountNum,
       dayOfMonth: dayNum,
+      note: note.trim(),
       categoryId: categoryId || null,
       walletId: targetWalletId,
       isActive: editing ? editing.isActive : true,
@@ -288,10 +292,13 @@ const RecurringManager = ({ onClose, showNotification, requestConfirm }) => {
                           {item.type === 'income' ? 'รายรับ' : 'รายจ่าย'}
                         </span>
                         <span className="text-[0.6875rem] font-bold text-gold-primary">
-                          ทุกวันที่ {item.dayOfMonth}
+                          {Number(item.dayOfMonth) >= 31 ? 'ทุกสิ้นเดือน' : `ทุกวันที่ ${item.dayOfMonth}`}
                         </span>
                       </div>
                       <div className="font-black text-white text-sm truncate">{item.name}</div>
+                      {item.note && item.note.trim() && item.note.trim() !== item.name?.trim() && (
+                        <div className="text-xs text-gray-400 font-bold truncate mt-0.5">{item.note}</div>
+                      )}
                       <div className="text-xs text-gray-500 font-bold mt-1 flex items-center gap-1.5 flex-wrap">
                         <span>{cat?.name || 'ไม่ระบุหมวด'} • {wal?.name || 'ไม่ระบุกระเป๋า'}</span>
                         {isWalletLocked(item.walletId, wallets, pkgFeatures) && (
@@ -379,6 +386,25 @@ const RecurringManager = ({ onClose, showNotification, requestConfirm }) => {
                 />
               </div>
 
+              {/* Wallet (placed right under Name so category list follows chosen wallet) */}
+              <div>
+                <label className="text-xs font-black text-gray-500 uppercase tracking-wider ml-1">กระเป๋าเงิน</label>
+                <select
+                  value={walletId}
+                  onChange={e => handleWalletChange(e.target.value)}
+                  className="w-full mt-1 p-3.5 bg-white/5 border border-white/10 rounded-xl text-white font-bold text-sm outline-none"
+                >
+                  {wallets.map(w => {
+                    const locked = isWalletLocked(w.id, wallets, pkgFeatures);
+                    return (
+                      <option key={w.id} value={w.id} disabled={locked} className="bg-[#1a1a1a]">
+                        {locked ? `🔒 ${w.name} (อัปเกรดเพื่อปลดล็อก)` : w.name}
+                      </option>
+                    );
+                  })}
+                </select>
+              </div>
+
               {/* Amount + Day */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
@@ -392,15 +418,19 @@ const RecurringManager = ({ onClose, showNotification, requestConfirm }) => {
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-black text-gray-500 uppercase tracking-wider ml-1">ทุกวันที่ (1-31)</label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={31}
-                    value={dayOfMonth}
+                  <label className="text-xs font-black text-gray-500 uppercase tracking-wider ml-1">รอบวันที่</label>
+                  <select
+                    value={String(dayOfMonth)}
                     onChange={e => setDayOfMonth(e.target.value)}
                     className="w-full mt-1 p-3.5 bg-white/5 border border-white/10 rounded-xl text-white font-black text-sm outline-none focus:border-gold-primary/40"
-                  />
+                  >
+                    <option value="31" className="bg-[#1a1a1a]">ทุกสิ้นเดือน</option>
+                    {Array.from({ length: 30 }, (_, i) => i + 1).map(d => (
+                      <option key={d} value={String(d)} className="bg-[#1a1a1a]">
+                        ทุกวันที่ {d}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
 
@@ -418,23 +448,16 @@ const RecurringManager = ({ onClose, showNotification, requestConfirm }) => {
                 </select>
               </div>
 
-              {/* Wallet */}
+              {/* Note / Details (recorded into the generated transaction's note) */}
               <div>
-                <label className="text-xs font-black text-gray-500 uppercase tracking-wider ml-1">กระเป๋าเงิน</label>
-                <select
-                  value={walletId}
-                  onChange={e => handleWalletChange(e.target.value)}
-                  className="w-full mt-1 p-3.5 bg-white/5 border border-white/10 rounded-xl text-white font-bold text-sm outline-none"
-                >
-                  {wallets.map(w => {
-                    const locked = isWalletLocked(w.id, wallets, pkgFeatures);
-                    return (
-                      <option key={w.id} value={w.id} disabled={locked} className="bg-[#1a1a1a]">
-                        {locked ? `🔒 ${w.name} (อัปเกรดเพื่อปลดล็อก)` : w.name}
-                      </option>
-                    );
-                  })}
-                </select>
+                <label className="text-xs font-black text-gray-500 uppercase tracking-wider ml-1">รายละเอียด (โน้ต)</label>
+                <input
+                  type="text"
+                  value={note}
+                  onChange={e => setNote(e.target.value)}
+                  placeholder="รายละเอียดที่จะบันทึกลงโน้ต (เว้นว่างจะใช้ชื่อรายการ)"
+                  className="w-full mt-1 p-3.5 bg-white/5 border border-white/10 rounded-xl text-white font-bold text-sm outline-none focus:border-gold-primary/40"
+                />
               </div>
 
               <button

@@ -12,10 +12,15 @@ CREATE TABLE IF NOT EXISTS public.recurring_transactions (
   category_id TEXT,
   wallet_id TEXT,
   day_of_month INTEGER NOT NULL CHECK (day_of_month BETWEEN 1 AND 31),
+  note TEXT,
   is_active BOOLEAN DEFAULT TRUE,
   last_generated_month TEXT,
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
+
+-- สำหรับตารางที่สร้างไว้แล้วก่อนหน้านี้: เพิ่มคอลัมน์ note
+ALTER TABLE public.recurring_transactions
+  ADD COLUMN IF NOT EXISTS note TEXT;
 
 CREATE INDEX IF NOT EXISTS idx_recurring_transactions_user_id
   ON public.recurring_transactions(user_id);

@@ -714,35 +714,39 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
 
           {/* Category Selection */}
           <div className="glass-dark flex-1 rounded-t-2xl p-4 sm:p-5 pb-32 shadow-2xl overflow-y-auto border-t border-white/10">
-            <form onSubmit={handleSubmit} className="space-y-5">
+            <form onSubmit={handleSubmit} className="space-y-4">
               {/* Horizontal scrollable category pills */}
-              <div className="overflow-x-auto hide-scroll -mx-1 px-1">
-                <div className="flex gap-2.5 pb-1.5" style={{ width: 'max-content' }}>
-                  {availableCategories.map(cat => (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      onClick={() => setCategoryId(cat.id)}
-                      className={`flex items-center gap-2 px-3.5 py-2.5 rounded-full transition-all whitespace-nowrap ${categoryId === cat.id ? 'ring-2 ring-gold-primary shadow-lg' : 'hover:bg-white/10'}`}
-                      style={{ 
-                        backgroundColor: categoryId === cat.id ? cat.color : 'rgba(255,255,255,0.05)',
-                        boxShadow: categoryId === cat.id ? `0 4px 15px -3px ${cat.color}66` : 'none'
-                      }}
-                    >
-                      <div
-                        className="w-7 h-7 rounded-full text-white flex items-center justify-center font-black text-xs"
-                        style={{ backgroundColor: categoryId === cat.id ? 'rgba(0,0,0,0.2)' : cat.color }}
+              <div>
+                <label className="text-xs font-black text-gray-500 uppercase tracking-wider mb-2 block ml-1">หมวดหมู่</label>
+                <div className="overflow-x-auto hide-scroll -mx-1 px-1">
+                  <div className="flex gap-2.5 pb-1.5" style={{ width: 'max-content' }}>
+                    {availableCategories.map(cat => (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => setCategoryId(cat.id)}
+                        className={`flex items-center gap-2 px-3.5 py-2.5 rounded-full transition-all whitespace-nowrap ${categoryId === cat.id ? 'ring-2 ring-gold-primary shadow-lg' : 'hover:bg-white/10'}`}
+                        style={{ 
+                          backgroundColor: categoryId === cat.id ? cat.color : 'rgba(255,255,255,0.05)',
+                          boxShadow: categoryId === cat.id ? `0 4px 15px -3px ${cat.color}66` : 'none'
+                        }}
                       >
-                        {cat.name[0]}
-                      </div>
-                      <span className={`text-sm font-bold ${categoryId === cat.id ? 'text-white' : 'text-gray-400'}`}>
-                        {cat.name}
-                      </span>
-                    </button>
-                  ))}
+                        <div
+                          className="w-7 h-7 rounded-full text-white flex items-center justify-center font-black text-xs"
+                          style={{ backgroundColor: categoryId === cat.id ? 'rgba(0,0,0,0.2)' : cat.color }}
+                        >
+                          {cat.name[0]}
+                        </div>
+                        <span className={`text-sm font-bold ${categoryId === cat.id ? 'text-white' : 'text-gray-400'}`}>
+                          {cat.name}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
               <div className="relative">
+                <label className="text-xs font-black text-gray-500 uppercase tracking-wider mb-1.5 block ml-1">รายละเอียด</label>
                 <input
                   type="text"
                   value={note}
