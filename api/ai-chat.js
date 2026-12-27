@@ -27,8 +27,9 @@ export default async function handler(req, res) {
   }
 
   const geminiApiKey = process.env.GEMINI_API_KEY;
-  if (!geminiApiKey) {
-    return res.status(500).json({ success: false, error: 'ยังไม่ได้ตั้งค่า GEMINI_API_KEY บนเซิร์ฟเวอร์' });
+  const openRouterKey = process.env.OPENROUTER_API_KEY;
+  if (!geminiApiKey && !openRouterKey) {
+    return res.status(500).json({ success: false, error: 'ยังไม่ได้ตั้งค่า GEMINI_API_KEY หรือ OPENROUTER_API_KEY บนเซิร์ฟเวอร์' });
   }
 
   const supabaseAdmin = getSupabaseAdmin();
@@ -51,13 +52,13 @@ export default async function handler(req, res) {
     : new Date().toISOString().split('T')[0];
 
   const systemPrompt = `คุณคือ "Jodjang AI" ผู้ช่วยวิเคราะห์การเงินส่วนตัวอัจฉริยะในแอป Jodjang
-วันที่ปัจจุบัน: ${dateStr}
+วันที่ปัจจุบัน: ${dateStr} (ใช้ปี พ.ศ. ตามฟิลด์ todayThaiBE / currentMonthThaiBE ในข้อมูลด้านล่างเสมอ ห้ามแปลงปี พ.ศ. ผิด)
 
 ## กฎสำคัญ
 1. ตอบเป็นภาษาไทยที่สุภาพ กระชับ อ่านง่าย ใช้ข้อย่อย (•) และใส่ตัวเลขเงินพร้อมเครื่องหมาย ฿ ให้ชัดเจน
 2. อ้างอิง **เฉพาะข้อมูลจริง** ในข้อมูลสรุปการเงินของผู้ใช้ด้านล่าง ห้ามแต่งหรือเดาตัวเลขเองเด็ดขาด
-3. หากไม่พบรายการที่ตรงกับคำถาม ให้บอกตามตรงว่าไม่พบรายการในช่วงข้อมูลที่มี
-4. หากผู้ใช้ขอคำแนะนำ ให้แนะนำเชิงปฏิบัติที่ทำได้จริงโดยอ้างอิงจากตัวเลขจริงของเขา
+3. หากผู้ใช้ถามถึงรายการเฉพาะเจาะจง (เช่น ก๋วยเตี๋ยว, กาแฟ, ชื่อคน/ร้าน) ให้ดูทั้งใน "keywordMatches" และใน "currentMonthTransactions" (ฟิลด์ n=โน้ต, c=หมวด, a=จำนวนเงิน, t=in/out, d=วันที่) แล้วรวมยอดจริงให้ครบถ้วน
+4. หากไม่พบรายการที่ตรงกับคำถามเลยจริงๆ ค่อยบอกตามตรงว่าไม่พบรายการ
 5. ตอบกระชับ ไม่เกิน 180 คำ ยกเว้นผู้ใช้ขอรายละเอียดทั้งหมด
 
 ## ข้อมูลการเงินจริงของผู้ใช้
@@ -80,31 +81,102 @@ ${safeContext}`;
 
   const startedAt = Date.now();
   try {
-    const modelName = 'gemini-2.5-flash-lite';
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${geminiApiKey}`;
-
-    const resp = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents,
-        systemInstruction: { parts: [{ text: systemPrompt }] },
-        generationConfig: {
-          temperature: 0.3,
-          maxOutputTokens: 700
+    // Load admin-configured OpenRouter chat model & routing mode
+    let orModelChat = 'google/gemini-2.5-flash-lite';
+    let orRoutingMode = 'fallback';
+    if (supabaseAdmin) {
+      try {
+        const { data: setRows } = await supabaseAdmin
+          .from('app_settings')
+          .select('key, value')
+          .in('key', ['or_model_chat', 'or_routing_mode']);
+        for (const r of (setRows || [])) {
+          if (r.key === 'or_model_chat' && r.value) orModelChat = r.value.trim();
+          if (r.key === 'or_routing_mode' && r.value) orRoutingMode = r.value.trim();
         }
-      })
-    });
+      } catch {
+        // use defaults
+      }
+    }
 
-    const data = await resp.json().catch(() => ({}));
+    let answer = null;
+    let usedProvider = 'gemini_chat';
+    let inputTokens = null;
+    let lastError = null;
+    let lastWasQuota = false;
+
+    const tryGeminiDirect = async () => {
+      if (!geminiApiKey) return;
+      const modelName = 'gemini-2.5-flash-lite';
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${geminiApiKey}`;
+      const resp = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents,
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          generationConfig: { temperature: 0.3, maxOutputTokens: 700 }
+        })
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (resp.ok) {
+        answer = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || null;
+        usedProvider = 'gemini_chat';
+        inputTokens = data.usageMetadata?.promptTokenCount || null;
+      } else {
+        const msg = data.error?.message || `HTTP ${resp.status}`;
+        lastError = msg;
+        lastWasQuota = resp.status === 429 || msg.includes('quota') || msg.includes('RESOURCE_EXHAUSTED');
+      }
+    };
+
+    const tryOpenRouter = async () => {
+      if (!openRouterKey) return;
+      const orMessages = [
+        { role: 'system', content: systemPrompt },
+        ...safeHistory.map(m => ({ role: m.role === 'model' ? 'assistant' : 'user', content: m.parts[0].text })),
+        { role: 'user', content: safeQuestion }
+      ];
+      const orResp = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${openRouterKey}`,
+          'HTTP-Referer': 'https://jodjang.vercel.app',
+          'X-Title': 'Jodjang'
+        },
+        body: JSON.stringify({
+          model: orModelChat,
+          messages: orMessages,
+          temperature: 0.3,
+          max_tokens: 700
+        })
+      });
+      const orData = await orResp.json().catch(() => ({}));
+      if (orResp.ok) {
+        answer = orData.choices?.[0]?.message?.content?.trim() || null;
+        usedProvider = `openrouter:${orModelChat}`;
+        inputTokens = orData.usage?.prompt_tokens || null;
+        lastWasQuota = false;
+      } else {
+        lastError = orData.error?.message || `OpenRouter HTTP ${orResp.status}`;
+      }
+    };
+
+    if (orRoutingMode === 'openrouter_first' && openRouterKey) {
+      await tryOpenRouter();
+      if (!answer) await tryGeminiDirect();
+    } else {
+      await tryGeminiDirect();
+      if (!answer) await tryOpenRouter();
+    }
+
     const latencyMs = Date.now() - startedAt;
 
-    if (!resp.ok) {
-      const msg = data.error?.message || `HTTP ${resp.status}`;
-      const isQuota = resp.status === 429 || msg.includes('quota') || msg.includes('RESOURCE_EXHAUSTED');
+    if (!answer) {
       await logAiRun(supabaseAdmin, {
         user_id: access.userId,
-        provider: 'gemini_chat',
+        provider: usedProvider,
         input_text: safeQuestion.slice(0, 200),
         result: null,
         latency_ms: latencyMs,
@@ -112,23 +184,19 @@ ${safeContext}`;
         input_tokens: null,
         cost_usd: 0,
         success: false,
-        error_message: msg
+        error_message: lastError || 'Empty response'
       });
-      return res.status(isQuota ? 429 : 502).json({
+      return res.status(lastWasQuota ? 429 : 502).json({
         success: false,
-        error: isQuota ? 'AI ใช้งานครบโควต้าชั่วคราว กรุณารอสักครู่แล้วลองใหม่' : `ไม่สามารถตอบคำถามได้: ${msg}`
+        error: lastWasQuota
+          ? 'AI ใช้งานครบโควต้าชั่วคราว กรุณารอสักครู่แล้วลองใหม่'
+          : `ไม่สามารถตอบคำถามได้: ${lastError || 'กรุณาลองใหม่'}`
       });
     }
 
-    const answer = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-    if (!answer) {
-      return res.status(502).json({ success: false, error: 'AI ไม่สามารถสร้างคำตอบได้ กรุณาลองใหม่' });
-    }
-
-    const inputTokens = data.usageMetadata?.promptTokenCount || null;
     await logAiRun(supabaseAdmin, {
       user_id: access.userId,
-      provider: 'gemini_chat',
+      provider: usedProvider,
       input_text: safeQuestion.slice(0, 200),
       result: { answerPreview: answer.slice(0, 240) },
       latency_ms: latencyMs,
@@ -141,7 +209,7 @@ ${safeContext}`;
     return res.status(200).json({
       success: true,
       answer,
-      meta: { provider: 'gemini_chat', latencyMs, inputTokens }
+      meta: { provider: usedProvider, latencyMs, inputTokens }
     });
   } catch (error) {
     return res.status(502).json({

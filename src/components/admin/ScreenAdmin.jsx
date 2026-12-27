@@ -23,6 +23,36 @@ const THAI_BANKS = [
 
 const SUPERADMIN_EMAIL = 'yuttasakk@gmail.com';
 
+const OPENROUTER_MODEL_OPTIONS = {
+  vision: [
+    { value: 'google/gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash Lite (แนะนำ — เร็ว ประหยัด อ่านไทยแม่น)' },
+    { value: 'google/gemini-2.5-flash', label: 'Gemini 2.5 Flash (แม่นสูงขึ้น เหมาะกับบิลยาว)' },
+    { value: 'google/gemini-2.0-flash-001', label: 'Gemini 2.0 Flash (เสถียร รวดเร็ว)' },
+    { value: 'openai/gpt-4o-mini', label: 'GPT-4o mini (OpenAI ประหยัด)' },
+    { value: 'openai/gpt-4.1-mini', label: 'GPT-4.1 mini (OpenAI แม่นสูง)' }
+  ],
+  audio: [
+    { value: 'google/gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash Lite (แนะนำ — รองรับเสียงไทย ถูกมาก)' },
+    { value: 'google/gemini-2.5-flash', label: 'Gemini 2.5 Flash (ฟังชัดขึ้นในที่เสียงดัง)' },
+    { value: 'google/gemini-2.0-flash-001', label: 'Gemini 2.0 Flash (รองรับเสียง เสถียร)' }
+  ],
+  chat: [
+    { value: 'google/gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash Lite (แนะนำ — เร็ว คุ้มสุด)' },
+    { value: 'google/gemini-2.5-flash', label: 'Gemini 2.5 Flash (วิเคราะห์ลึกขึ้น)' },
+    { value: 'openai/gpt-4o-mini', label: 'GPT-4o mini (ตอบสุภาพ กระชับ)' },
+    { value: 'openai/gpt-4.1-mini', label: 'GPT-4.1 mini (คำนวณและสรุปแม่น)' },
+    { value: 'deepseek/deepseek-chat-v3-0324', label: 'DeepSeek V3 (ราคาถูกมาก วิเคราะห์ดี)' },
+    { value: 'anthropic/claude-3.5-haiku', label: 'Claude 3.5 Haiku (สำนวนภาษาไทยสวย)' }
+  ],
+  text: [
+    { value: 'google/gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash Lite (แนะนำ — เร็ว ประหยัด)' },
+    { value: 'google/gemini-2.5-flash', label: 'Gemini 2.5 Flash (แม่นสูง)' },
+    { value: 'openai/gpt-4o-mini', label: 'GPT-4o mini (JSON แม่น)' },
+    { value: 'deepseek/deepseek-chat-v3-0324', label: 'DeepSeek V3 (ราคาประหยัด)' },
+    { value: 'meta-llama/llama-3.3-70b-instruct', label: 'Llama 3.3 70B (โอเพนซอร์สเร็ว)' }
+  ]
+};
+
 const formatThaiDateTime = (iso) => {
   if (!iso) return '-';
   const d = new Date(iso);
@@ -53,6 +83,13 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
   const [paymentRequests, setPaymentRequests] = useState([]);
   const [aiProvider, setAiProvider] = useState('gemini_groq');
   const [jevConfidence, setJevConfidence] = useState(75);
+  const [orRoutingMode, setOrRoutingMode] = useState('fallback');
+  const [orModels, setOrModels] = useState({
+    vision: 'google/gemini-2.5-flash-lite',
+    audio: 'google/gemini-2.5-flash-lite',
+    chat: 'google/gemini-2.5-flash-lite',
+    text: 'google/gemini-2.5-flash-lite'
+  });
   const [aiLogs, setAiLogs] = useState([]);
   const [aiSaving, setAiSaving] = useState(false);
   const [benchText, setBenchText] = useState('ซื้อไก่ทอด 50 บาทเมื่อวาน');
@@ -150,7 +187,15 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
             .order('created_at', { ascending: false })
             .order('id', { ascending: false })
         ),
-        supabase.from('app_settings').select('key, value').in('key', ['ai_provider', 'jev_confidence_threshold'])
+        supabase.from('app_settings').select('key, value').in('key', [
+          'ai_provider',
+          'jev_confidence_threshold',
+          'or_routing_mode',
+          'or_model_vision',
+          'or_model_audio',
+          'or_model_chat',
+          'or_model_text'
+        ])
       ]);
 
       let orResp = initialOrResp;
@@ -174,13 +219,19 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
       if (aiLogsRes.data && !aiLogsRes.error) setAiLogs(aiLogsRes.data);
       if (aiSetRes.data && !aiSetRes.error) {
         const rows = Array.isArray(aiSetRes.data) ? aiSetRes.data : [aiSetRes.data];
-        const provRow = rows.find(r => r.key === 'ai_provider');
-        const confRow = rows.find(r => r.key === 'jev_confidence_threshold');
-        if (provRow?.value) setAiProvider(provRow.value);
-        if (confRow?.value !== undefined) {
-          const parsed = parseInt(confRow.value, 10);
+        const byKey = Object.fromEntries(rows.map(r => [r.key, r.value]));
+        if (byKey.ai_provider) setAiProvider(byKey.ai_provider);
+        if (byKey.jev_confidence_threshold !== undefined) {
+          const parsed = parseInt(byKey.jev_confidence_threshold, 10);
           if (!isNaN(parsed) && parsed >= 30 && parsed <= 100) setJevConfidence(parsed);
         }
+        if (byKey.or_routing_mode) setOrRoutingMode(byKey.or_routing_mode);
+        setOrModels(prev => ({
+          vision: byKey.or_model_vision || prev.vision,
+          audio: byKey.or_model_audio || prev.audio,
+          chat: byKey.or_model_chat || prev.chat,
+          text: byKey.or_model_text || prev.text
+        }));
       }
     } catch (err) {
       setOpenRouterUsage({
@@ -1956,6 +2007,90 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
               </button>
             </div>
           )}
+
+          {/* OpenRouter Per-Task Model Selection */}
+          <div className="glass-dark p-3.5 sm:p-4 rounded-2xl border border-white/10 space-y-3.5">
+            <div>
+              <h3 className="text-sm font-black text-white">ตั้งค่าโมเดล OpenRouter แยกตามงาน</h3>
+              <p className="text-xs text-gray-500 font-bold mt-0.5">
+                เลือกโมเดลสำหรับแต่ละฟีเจอร์ได้อิสระ (ค่าเริ่มต้นเป็นรุ่นที่คุ้มและแม่นภาษาไทยที่สุด)
+              </p>
+            </div>
+
+            {/* Routing Mode Toggle */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-black text-gray-500">โหมดการใช้งาน OpenRouter</label>
+              <div className="grid grid-cols-2 gap-2 bg-white/5 p-1 rounded-xl border border-white/10">
+                <button
+                  type="button"
+                  onClick={() => setOrRoutingMode('fallback')}
+                  className={`py-2 px-2 rounded-lg text-xs font-black transition-all ${
+                    orRoutingMode === 'fallback' ? 'gold-bg text-black shadow-sm' : 'text-gray-400 hover:text-white'
+                  }`}
+                >
+                  ใช้ฟรี Gemini ก่อน + สำรอง OR
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOrRoutingMode('openrouter_first')}
+                  className={`py-2 px-2 rounded-lg text-xs font-black transition-all ${
+                    orRoutingMode === 'openrouter_first' ? 'gold-bg text-black shadow-sm' : 'text-gray-400 hover:text-white'
+                  }`}
+                >
+                  ใช้ OpenRouter เป็นหลัก
+                </button>
+              </div>
+            </div>
+
+            {/* Per-task Model Dropdowns */}
+            {[
+              { key: 'vision', label: 'วิเคราะห์ภาพ (สลิป / ใบเสร็จ / บิล)', options: OPENROUTER_MODEL_OPTIONS.vision },
+              { key: 'audio', label: 'วิเคราะห์เสียง (อัดเสียงพูดภาษาไทย)', options: OPENROUTER_MODEL_OPTIONS.audio },
+              { key: 'chat', label: 'ตอบคำถามการเงิน (ถาม Jodjang AI)', options: OPENROUTER_MODEL_OPTIONS.chat },
+              { key: 'text', label: 'วิเคราะห์ข้อความ & อื่นๆ', options: OPENROUTER_MODEL_OPTIONS.text }
+            ].map(item => (
+              <div key={item.key} className="space-y-1">
+                <label className="text-xs font-black text-gray-400">{item.label}</label>
+                <select
+                  value={orModels[item.key]}
+                  onChange={e => setOrModels(prev => ({ ...prev, [item.key]: e.target.value }))}
+                  className="w-full p-3 bg-white/5 border border-white/10 rounded-xl text-white font-bold text-xs outline-none focus:border-gold-primary/40"
+                >
+                  {item.options.map(opt => (
+                    <option key={opt.value} value={opt.value} className="bg-[#1a1a1a]">
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ))}
+
+            <button
+              type="button"
+              disabled={aiSaving}
+              onClick={async () => {
+                setAiSaving(true);
+                const nowIso = new Date().toISOString();
+                const rows = [
+                  { key: 'or_routing_mode', value: orRoutingMode, updated_at: nowIso },
+                  { key: 'or_model_vision', value: orModels.vision, updated_at: nowIso },
+                  { key: 'or_model_audio', value: orModels.audio, updated_at: nowIso },
+                  { key: 'or_model_chat', value: orModels.chat, updated_at: nowIso },
+                  { key: 'or_model_text', value: orModels.text, updated_at: nowIso }
+                ];
+                const { error } = await supabase.from('app_settings').upsert(rows, { onConflict: 'key' });
+                setAiSaving(false);
+                if (error) {
+                  showNotification?.('บันทึกโมเดล OpenRouter ไม่สำเร็จ: ' + error.message, 'error');
+                  return;
+                }
+                showNotification?.('บันทึกการตั้งค่าโมเดล OpenRouter เรียบร้อยแล้ว', 'success');
+              }}
+              className="w-full py-3 gold-bg text-black rounded-xl text-xs font-black shadow-lg active:scale-[0.98] transition-all disabled:opacity-50"
+            >
+              {aiSaving ? 'กำลังบันทึก...' : 'บันทึกการตั้งค่าโมเดล OpenRouter'}
+            </button>
+          </div>
 
           {/* Live Side-by-Side Benchmark */}
           <div className="glass-dark p-5 rounded-2xl border border-white/10 space-y-3">

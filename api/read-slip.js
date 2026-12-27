@@ -116,9 +116,10 @@ export default async function handler(req, res) {
   }
 
   const geminiApiKey = process.env.GEMINI_API_KEY;
-  if (!geminiApiKey) {
-    console.error('Read slip environment is not configured. Missing GEMINI_API_KEY');
-    return res.status(500).json({ success: false, error: 'ยังไม่ได้ตั้งค่า GEMINI_API_KEY บนเซิร์ฟเวอร์' });
+  const openRouterKey = process.env.OPENROUTER_API_KEY;
+  if (!geminiApiKey && !openRouterKey) {
+    console.error('Read slip environment is not configured. Missing GEMINI_API_KEY and OPENROUTER_API_KEY');
+    return res.status(500).json({ success: false, error: 'ยังไม่ได้ตั้งค่า GEMINI_API_KEY หรือ OPENROUTER_API_KEY บนเซิร์ฟเวอร์' });
   }
 
   const supabaseAdmin = getSupabaseAdmin();
@@ -143,9 +144,25 @@ export default async function handler(req, res) {
 
   const startedAt = Date.now();
   try {
-    // 1. Read slip text via Gemini Vision + fetch app AI settings in parallel
-    const [visionResp, appSettingsRes] = await Promise.all([
-      fetch(
+    // 1. Fetch app AI settings first so we know routing mode & chosen OpenRouter vision model
+    const appSettingsRes = supabaseAdmin
+      ? await supabaseAdmin
+          .from('app_settings')
+          .select('key, value')
+          .in('key', ['ai_provider', 'jev_confidence_threshold', 'or_routing_mode', 'or_model_vision'])
+      : { data: [] };
+
+    const appRows = appSettingsRes?.data || [];
+    const orRoutingMode = appRows.find(r => r.key === 'or_routing_mode')?.value || 'fallback';
+    const orModelVision = appRows.find(r => r.key === 'or_model_vision')?.value || 'google/gemini-2.5-flash-lite';
+
+    let text = null;
+    let visionEngine = 'slip_gemini';
+    let lastVisionErr = null;
+
+    const tryGeminiVision = async () => {
+      if (!geminiApiKey) return;
+      const visionResp = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=${geminiApiKey}`,
         {
           method: 'POST',
@@ -163,24 +180,65 @@ export default async function handler(req, res) {
             }
           })
         }
-      ),
-      supabaseAdmin
-        ? supabaseAdmin.from('app_settings').select('key, value').in('key', ['ai_provider', 'jev_confidence_threshold'])
-        : Promise.resolve({ data: [] })
-    ]);
+      );
+      if (!visionResp.ok) {
+        const errorData = await visionResp.json().catch(() => ({}));
+        lastVisionErr = `Gemini Error: ${visionResp.status} - ${errorData.error?.message || 'failed'}`;
+        return;
+      }
+      const visionData = await visionResp.json().catch(() => ({}));
+      text = visionData.candidates?.[0]?.content?.parts?.[0]?.text || null;
+      if (text) visionEngine = 'slip_gemini';
+    };
 
-    if (!visionResp.ok) {
-      const errorData = await visionResp.json().catch(() => ({}));
-      return res.status(502).json({
-        success: false,
-        error: `Gemini Error: ${visionResp.status} - ${errorData.error?.message || JSON.stringify(errorData)}`
+    const tryOpenRouterVision = async () => {
+      if (!openRouterKey) return;
+      const dataUrl = `data:${mimeType};base64,${base64Data}`;
+      const orResp = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${openRouterKey}`,
+          'HTTP-Referer': 'https://jodjang.vercel.app',
+          'X-Title': 'Jodjang'
+        },
+        body: JSON.stringify({
+          model: orModelVision,
+          messages: [
+            {
+              role: 'user',
+              content: [
+                { type: 'text', text: SLIP_PROMPT },
+                { type: 'image_url', image_url: { url: dataUrl } }
+              ]
+            }
+          ],
+          temperature: 0.1,
+          response_format: { type: 'json_object' }
+        })
       });
+      const orData = await orResp.json().catch(() => ({}));
+      if (!orResp.ok) {
+        lastVisionErr = `OpenRouter Vision Error: ${orData.error?.message || orResp.status}`;
+        return;
+      }
+      text = orData.choices?.[0]?.message?.content || null;
+      if (text) visionEngine = `slip_openrouter:${orModelVision}`;
+    };
+
+    if (orRoutingMode === 'openrouter_first' && openRouterKey) {
+      await tryOpenRouterVision();
+      if (!text) await tryGeminiVision();
+    } else {
+      await tryGeminiVision();
+      if (!text) await tryOpenRouterVision();
     }
 
-    const visionData = await visionResp.json();
-    const text = visionData.candidates?.[0]?.content?.parts?.[0]?.text;
     if (!text) {
-      return res.status(502).json({ success: false, error: 'ไม่ได้รับผลลัพธ์จาก Gemini' });
+      return res.status(502).json({
+        success: false,
+        error: lastVisionErr || 'ไม่ได้รับผลลัพธ์จาก AI อ่านสลิป'
+      });
     }
 
     let parsed = null;
@@ -264,10 +322,8 @@ export default async function handler(req, res) {
     }
 
     // 3. Classify category with TypeSafe Jev AI (when Admin enabled Jev / Hybrid)
-    const appRows = appSettingsRes?.data || [];
     const aiProvider = appRows.find(r => r.key === 'ai_provider')?.value || 'gemini_groq';
     const thresholdPct = parseInt(appRows.find(r => r.key === 'jev_confidence_threshold')?.value || '75', 10) || 75;
-    const openRouterKey = process.env.OPENROUTER_API_KEY;
 
     let categoryName = parsed.categoryName || '';
     let confidence = null;
@@ -326,7 +382,7 @@ export default async function handler(req, res) {
       await supabaseAdmin.from('ai_logs').insert({
         id: 'ailog_' + crypto.randomBytes(6).toString('hex'),
         user_id: access.userId,
-        provider: jevInputTokens ? 'slip_jev' : 'slip_gemini',
+        provider: jevInputTokens ? 'slip_jev' : visionEngine,
         input_text: (finalPayload.note || '[slip_image]').slice(0, 200),
         result: {
           amount: finalPayload.amount,

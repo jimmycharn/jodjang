@@ -42,19 +42,29 @@ const getSupabaseAdmin = () => {
 };
 
 const getAiConfig = async (supabaseAdmin) => {
-  if (!supabaseAdmin) return { provider: 'gemini_groq', confidenceThreshold: 75 };
+  const defaults = {
+    provider: 'gemini_groq',
+    confidenceThreshold: 75,
+    orRoutingMode: 'fallback',
+    orModelText: 'google/gemini-2.5-flash-lite',
+    orModelAudio: 'google/gemini-2.5-flash-lite'
+  };
+  if (!supabaseAdmin) return defaults;
   try {
     const { data } = await supabaseAdmin
       .from('app_settings')
       .select('key, value')
-      .in('key', ['ai_provider', 'jev_confidence_threshold']);
+      .in('key', ['ai_provider', 'jev_confidence_threshold', 'or_routing_mode', 'or_model_text', 'or_model_audio']);
     const rows = data || [];
-    const provider = rows.find(r => r.key === 'ai_provider')?.value || 'gemini_groq';
+    const provider = rows.find(r => r.key === 'ai_provider')?.value || defaults.provider;
     const rawThreshold = parseInt(rows.find(r => r.key === 'jev_confidence_threshold')?.value || '75', 10);
     const confidenceThreshold = !isNaN(rawThreshold) && rawThreshold >= 30 && rawThreshold <= 100 ? rawThreshold : 75;
-    return { provider, confidenceThreshold };
+    const orRoutingMode = rows.find(r => r.key === 'or_routing_mode')?.value || defaults.orRoutingMode;
+    const orModelText = rows.find(r => r.key === 'or_model_text')?.value || defaults.orModelText;
+    const orModelAudio = rows.find(r => r.key === 'or_model_audio')?.value || defaults.orModelAudio;
+    return { provider, confidenceThreshold, orRoutingMode, orModelText, orModelAudio };
   } catch {
-    return { provider: 'gemini_groq', confidenceThreshold: 75 };
+    return defaults;
   }
 };
 
@@ -310,22 +320,111 @@ const extractAmountAndDate = (text, todayDate) => {
   return { amount, date, note };
 };
 
-const runGeminiOrGroq = async (text, systemPrompt, geminiApiKey, groqApiKey) => {
-  let geminiErrorMsg = null;
+const callOpenRouterText = async (text, systemPrompt, openRouterKey, model) => {
+  const resp = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${openRouterKey}`,
+      'HTTP-Referer': 'https://jodjang.vercel.app',
+      'X-Title': 'Jodjang'
+    },
+    body: JSON.stringify({
+      model: model || 'google/gemini-2.5-flash-lite',
+      messages: [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: text }
+      ],
+      response_format: { type: 'json_object' },
+      temperature: 0.2
+    })
+  });
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok) {
+    throw new Error(data.error?.message || `OpenRouter HTTP ${resp.status}`);
+  }
+  const content = data.choices?.[0]?.message?.content;
+  if (!content) throw new Error('Empty response from OpenRouter');
+  return JSON.parse(content);
+};
+
+const callOpenRouterAudio = async (audioBase64, audioMimeType, systemPrompt, openRouterKey, model) => {
+  const fmt = audioMimeType.includes('mp4') ? 'mp4'
+    : audioMimeType.includes('ogg') ? 'ogg'
+    : audioMimeType.includes('wav') ? 'wav'
+    : audioMimeType.includes('mp3') || audioMimeType.includes('mpeg') ? 'mp3'
+    : 'webm';
+
+  const audioInstruction = `${systemPrompt}
+
+## คำสั่งเพิ่มเติมสำหรับไฟล์เสียง
+- ฟังเสียงพูดภาษาไทยจากไฟล์เสียงแนบ ถอดข้อความที่พูดใส่ในฟิลด์ "transcript" แล้ววิเคราะห์เป็นรายรับหรือรายจ่ายตามกฎด้านบน
+- หากไฟล์เสียงเงียบ ไม่มีเสียงพูด หรือฟังไม่รู้เรื่อง ให้ใส่ "transcript": "" และ "amount": 0
+- ตอบ JSON เท่านั้น โดยมีฟิลด์: "transcript", "amount", "type", "categoryName", "date", "note"`;
+
+  const resp = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${openRouterKey}`,
+      'HTTP-Referer': 'https://jodjang.vercel.app',
+      'X-Title': 'Jodjang'
+    },
+    body: JSON.stringify({
+      model: model || 'google/gemini-2.5-flash-lite',
+      messages: [
+        { role: 'system', content: audioInstruction },
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: 'ฟังเสียงภาษาไทยนี้ ถอดคำพูดเป็นข้อความ และวิเคราะห์เป็น JSON รายรับรายจ่าย' },
+            { type: 'input_audio', input_audio: { data: audioBase64, format: fmt } }
+          ]
+        }
+      ],
+      response_format: { type: 'json_object' },
+      temperature: 0.2
+    })
+  });
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok) {
+    throw new Error(data.error?.message || `OpenRouter Audio HTTP ${resp.status}`);
+  }
+  const content = data.choices?.[0]?.message?.content;
+  if (!content) throw new Error('Empty response from OpenRouter Audio');
+  return JSON.parse(content);
+};
+
+const runGeminiOrGroq = async (text, systemPrompt, geminiApiKey, groqApiKey, openRouterKey = null, orRoutingMode = 'fallback', orModelText = 'google/gemini-2.5-flash-lite') => {
+  let lastErrorMsg = null;
+
+  if (orRoutingMode === 'openrouter_first' && openRouterKey) {
+    try {
+      const data = await callOpenRouterText(text, systemPrompt, openRouterKey, orModelText);
+      return { data, engine: `openrouter:${orModelText}` };
+    } catch (error) {
+      lastErrorMsg = error.message;
+      console.warn('OpenRouter text failed, falling back:', error.message);
+    }
+  }
 
   if (geminiApiKey) {
     try {
       const data = await callGemini(text, systemPrompt, geminiApiKey);
       return { data, engine: 'gemini' };
     } catch (error) {
-      geminiErrorMsg = error.message;
-      if (!groqApiKey) {
-        if (error.message === 'QUOTA_EXCEEDED') {
-          throw Object.assign(new Error('Gemini API quota หมด กรุณารอสักครู่แล้วลองใหม่'), { status: 429 });
-        }
-        throw Object.assign(new Error(`Gemini Error: ${error.message}`), { status: 502 });
-      }
-      console.warn('Gemini failed, falling back to Groq:', error.message);
+      lastErrorMsg = error.message;
+      console.warn('Gemini failed, trying fallback:', error.message);
+    }
+  }
+
+  if (orRoutingMode !== 'openrouter_first' && openRouterKey) {
+    try {
+      const data = await callOpenRouterText(text, systemPrompt, openRouterKey, orModelText);
+      return { data, engine: `openrouter:${orModelText}` };
+    } catch (error) {
+      lastErrorMsg = error.message;
+      console.warn('OpenRouter fallback failed, trying Groq:', error.message);
     }
   }
 
@@ -334,12 +433,15 @@ const runGeminiOrGroq = async (text, systemPrompt, geminiApiKey, groqApiKey) => 
       const data = await callGroq(text, systemPrompt, groqApiKey);
       return { data, engine: 'groq' };
     } catch (error) {
-      const detail = geminiErrorMsg ? ` (Gemini: ${geminiErrorMsg})` : '';
+      const detail = lastErrorMsg ? ` (${lastErrorMsg})` : '';
       throw Object.assign(new Error(`Groq Error: ${error.message}${detail}`), { status: 502 });
     }
   }
 
-  throw Object.assign(new Error('ยังไม่ได้ตั้งค่า GEMINI_API_KEY หรือ GROQ_API_KEY บนเซิร์ฟเวอร์'), { status: 500 });
+  if (lastErrorMsg === 'QUOTA_EXCEEDED') {
+    throw Object.assign(new Error('Gemini API quota หมด กรุณารอสักครู่แล้วลองใหม่'), { status: 429 });
+  }
+  throw Object.assign(new Error(lastErrorMsg || 'ยังไม่ได้ตั้งค่า GEMINI_API_KEY, OPENROUTER_API_KEY หรือ GROQ_API_KEY บนเซิร์ฟเวอร์'), { status: 502 });
 };
 
 export default async function handler(req, res) {
@@ -374,8 +476,8 @@ export default async function handler(req, res) {
   const startedAt = Date.now();
 
   if (isAudioMode) {
-    if (!geminiApiKey) {
-      return res.status(500).json({ success: false, error: 'ยังไม่ได้ตั้งค่า GEMINI_API_KEY สำหรับวิเคราะห์เสียง' });
+    if (!geminiApiKey && !openRouterKey) {
+      return res.status(500).json({ success: false, error: 'ยังไม่ได้ตั้งค่า GEMINI_API_KEY หรือ OPENROUTER_API_KEY สำหรับวิเคราะห์เสียง' });
     }
     const cleanBase64 = audioBase64.replace(/^data:[^,]+,/i, '').trim();
     if (!cleanBase64 || cleanBase64.length > 3_500_000) {
@@ -386,7 +488,39 @@ export default async function handler(req, res) {
       : 'audio/webm';
 
     try {
-      const audioData = await callGeminiAudio(cleanBase64, safeMime, systemPrompt, geminiApiKey);
+      let audioData = null;
+      let audioEngine = 'gemini_audio';
+      let lastAudioErr = null;
+
+      const tryGeminiAud = async () => {
+        if (!geminiApiKey) return;
+        try {
+          audioData = await callGeminiAudio(cleanBase64, safeMime, systemPrompt, geminiApiKey);
+          audioEngine = 'gemini_audio';
+        } catch (err) {
+          lastAudioErr = err;
+        }
+      };
+      const tryOrAud = async () => {
+        if (!openRouterKey) return;
+        try {
+          audioData = await callOpenRouterAudio(cleanBase64, safeMime, systemPrompt, openRouterKey, aiConfig.orModelAudio);
+          audioEngine = `openrouter_audio:${aiConfig.orModelAudio}`;
+        } catch (err) {
+          lastAudioErr = err;
+        }
+      };
+
+      if (aiConfig.orRoutingMode === 'openrouter_first' && openRouterKey) {
+        await tryOrAud();
+        if (!audioData) await tryGeminiAud();
+      } else {
+        await tryGeminiAud();
+        if (!audioData) await tryOrAud();
+      }
+
+      if (!audioData) throw lastAudioErr || new Error('ไม่สามารถวิเคราะห์เสียงได้');
+
       const latencyMs = Date.now() - startedAt;
       const transcript = String(audioData?.transcript || '').trim();
 
@@ -394,14 +528,14 @@ export default async function handler(req, res) {
         return res.status(200).json({
           success: false,
           error: 'ไม่ได้ยินเสียงพูด กรุณาลองพูดใหม่อีกครั้ง',
-          meta: { provider: 'gemini_audio', latencyMs }
+          meta: { provider: audioEngine, latencyMs }
         });
       }
 
       if (!shouldSkipLog) {
         await logAiRun(supabaseAdmin, {
           user_id: callerUserId,
-          provider: 'gemini_audio',
+          provider: audioEngine,
           input_text: (transcript || '[voice audio]').slice(0, 200),
           result: audioData,
           latency_ms: latencyMs,
@@ -415,7 +549,7 @@ export default async function handler(req, res) {
       return res.status(200).json({
         success: true,
         data: audioData,
-        meta: { provider: 'gemini_audio', latencyMs }
+        meta: { provider: audioEngine, latencyMs }
       });
     } catch (error) {
       const latencyMs = Date.now() - startedAt;
@@ -470,7 +604,7 @@ export default async function handler(req, res) {
         throw Object.assign(new Error('ยังไม่ได้ตั้งค่า OPENROUTER_API_KEY บนเซิร์ฟเวอร์'), { status: 500 });
       }
       const [llmRes, jevRes] = await Promise.all([
-        runGeminiOrGroq(safeText, systemPrompt, geminiApiKey, groqApiKey),
+        runGeminiOrGroq(safeText, systemPrompt, geminiApiKey, groqApiKey, openRouterKey, aiConfig.orRoutingMode, aiConfig.orModelText),
         callJevClassify(safeText, categories, openRouterKey)
       ]);
       finalData = {
@@ -483,7 +617,7 @@ export default async function handler(req, res) {
       inputTokens = jevRes.inputTokens;
       costUsd = jevRes.costUsd;
     } else {
-      const llmRes = await runGeminiOrGroq(safeText, systemPrompt, geminiApiKey, groqApiKey);
+      const llmRes = await runGeminiOrGroq(safeText, systemPrompt, geminiApiKey, groqApiKey, openRouterKey, aiConfig.orRoutingMode, aiConfig.orModelText);
       finalData = llmRes.data;
       usedEngine = llmRes.engine;
     }

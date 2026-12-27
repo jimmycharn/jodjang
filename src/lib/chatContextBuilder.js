@@ -64,17 +64,28 @@ export function buildChatFinancialContext({
     return Object.values(m).sort((a, b) => b.amount - a.amount).slice(0, 15);
   };
 
-  // 3. Keyword-matched exact totals from user's question (e.g., "กาแฟ", "ค่าบ้าน", person name)
+  // 3. Keyword-matched exact totals from user's question (Thai-aware via Intl.Segmenter)
   const stopWords = new Set([
-    'เดือนนี้', 'เดือนที่แล้ว', 'ปีนี้', 'วันนี้', 'เมื่อวาน', 'ทั้งหมด', 'เท่าไร', 'กี่บาท',
-    'จ่าย', 'รับ', 'รายจ่าย', 'รายรับ', 'ค่า', 'ไป', 'แล้ว', 'หน่อย', 'สรุป', 'เทียบ',
-    'กับ', 'ของ', 'ใน', 'ที่', 'มี', 'เป็น', 'ไหม', 'บ้าง', 'เงิน', 'หมวด', 'กระเป๋า'
+    'เดือน', 'เดือนนี้', 'เดือนที่แล้ว', 'ปีนี้', 'ปี', 'วันนี้', 'เมื่อวาน', 'ทั้งหมด', 'เท่าไร', 'เท่าไหร่', 'กี่', 'บาท',
+    'จ่าย', 'รับ', 'รายจ่าย', 'รายรับ', 'ค่า', 'ไป', 'แล้ว', 'หน่อย', 'สรุป', 'เทียบ', 'รวม', 'ยอด',
+    'กับ', 'ของ', 'ใน', 'ที่', 'มี', 'เป็น', 'ไหม', 'บ้าง', 'เงิน', 'หมวด', 'กระเป๋า', 'นี้', 'กิน', 'ซื้อ', 'ใช้', 'ได้', 'ให้', 'ดู'
   ]);
-  const tokens = String(question || '')
-    .toLowerCase()
-    .replace(/[?!.,()"'`฿]/g, ' ')
-    .split(/\s+/)
-    .filter(tok => tok.length >= 2 && !stopWords.has(tok));
+
+  let rawSegments = [];
+  const cleanQ = String(question || '').toLowerCase().replace(/[?!.,()"'`฿]/g, ' ');
+  if (typeof Intl !== 'undefined' && Intl.Segmenter) {
+    try {
+      const seg = new Intl.Segmenter('th', { granularity: 'word' });
+      for (const part of seg.segment(cleanQ)) {
+        if (part.isWordLike) rawSegments.push(part.segment.trim());
+      }
+    } catch {
+      rawSegments = cleanQ.split(/\s+/);
+    }
+  } else {
+    rawSegments = cleanQ.split(/\s+/);
+  }
+  const tokens = Array.from(new Set(rawSegments.filter(tok => tok.length >= 2 && !stopWords.has(tok))));
 
   let keywordMatches = null;
   if (tokens.length > 0) {
@@ -109,17 +120,25 @@ export function buildChatFinancialContext({
     }
   }
 
-  // 4. Recent 15 transactions
-  const recentTransactions = scopedTx.slice(0, 15).map(t => ({
-    date: t.date,
-    type: t.type,
-    amount: Number(t.amount),
-    category: catMap.get(t.categoryId)?.name || 'อื่นๆ',
-    note: String(t.note || '').slice(0, 60)
-  }));
+  // 4. Current month transactions (compact) + recent fallback so AI can inspect exact notes directly
+  const curMonthTx = scopedTx
+    .filter(t => String(t.date || '').slice(0, 7) === curYM)
+    .slice(0, 80)
+    .map(t => ({
+      d: t.date,
+      t: t.type === 'income' ? 'in' : 'out',
+      a: Number(t.amount),
+      c: catMap.get(t.categoryId)?.name || 'อื่นๆ',
+      n: String(t.note || '').slice(0, 50)
+    }));
+
+  const thaiDateLabel = today.toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric' });
+  const thaiMonthLabel = today.toLocaleDateString('th-TH', { month: 'long', year: 'numeric' });
 
   const payload = {
     today: toLocalDateString(today),
+    todayThaiBE: thaiDateLabel,
+    currentMonthThaiBE: thaiMonthLabel,
     scope: activeWalletId === 'all' ? 'ทุกกระเป๋า (ไม่รวมยอดโอนระหว่างกระเป๋า)' : `กระเป๋า: ${walMap.get(activeWalletId)?.name || activeWalletId}`,
     wallets: wallets.map(w => ({
       name: w.name,
@@ -154,7 +173,7 @@ export function buildChatFinancialContext({
         dayOfMonth: r.dayOfMonth
       })),
     keywordMatches,
-    recentTransactions
+    currentMonthTransactions: curMonthTx
   };
 
   return JSON.stringify(payload);
