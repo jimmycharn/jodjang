@@ -5,8 +5,9 @@ import { usePackage } from '../../context/PackageContext';
 import { Icons } from '../ui/Icons';
 import ThaiDateInput from '../ui/ThaiDateInput';
 import { toLocalDateString, formatThaiDateLong, generateId, filterCategoriesForWallet, getPrimaryWalletId, isWalletLocked } from '../../lib/utils';
-import { processWithGemini } from '../../services/geminiService';
+import { processWithGemini, processAudioWithGemini } from '../../services/geminiService';
 import { readSlipWithAI, findLearnedCategoryForCounterparty } from '../../lib/slipReader';
+import { captureVoiceSmart } from '../../lib/voiceInput';
 
 const DRAFT_KEY = 'jodjang_add_draft';
 const LAST_PREFS_KEY = 'jodjang_last_tx_prefs';
@@ -132,93 +133,66 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
   const preserveDateRef = useRef(Boolean(editTx || prefillTx));
 
   const handleVoiceInput = async () => {
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    const isLine = /Line/i.test(navigator.userAgent);
-
-    if (isLine || !SpeechRecognition) {
-      showNotification(isLine ? 'LINE ไม่รองรับเสียง กรุณาเปิดใน Chrome/Safari' : 'เบราว์เซอร์นี้ไม่รองรับการสั่งงานด้วยเสียง กรุณาเปิดใน Chrome', 'error');
-      return;
-    }
-
-    // กดซ้ำเพื่อหยุด
-    if (isListening && recogRef.current) {
-      try {
-        recogRef.current.stop();
-      } catch {
-        // ignore
-      }
-      return;
-    }
-
-    // เรียก SpeechRecognition.start() ทันทีในจังหวะแตะปุ่ม (ไม่เรียก getUserMedia ก่อนเพื่อกันไมค์ชนกันบน Android)
-    const transcript = await new Promise((resolve) => {
-      let resolved = false;
-      const recognition = new SpeechRecognition();
-      recognition.lang = 'th-TH';
-      recognition.interimResults = false;
-      recognition.continuous = false;
-      recognition.maxAlternatives = 1;
-
-      recogRef.current = recognition;
-
-      recognition.onstart = () => {
-        setIsListening(true);
-        showNotification('🎤 กำลังฟัง... พูดรายการได้เลย');
-      };
-
-      recognition.onresult = (event) => {
-        if (!resolved) {
-          resolved = true;
-          resolve(event.results?.[0]?.[0]?.transcript || '');
-        }
-      };
-
-      recognition.onerror = (event) => {
-        if (!resolved) {
-          resolved = true;
-          const errCode = event.error;
-          if (errCode === 'no-speech') {
-            showNotification('ไม่ได้ยินเสียง ลองพูดใหม่', 'error');
-          } else if (errCode === 'audio-capture') {
-            showNotification('ไม่สามารถเปิดไมโครโฟนได้ กรุณาเช็คว่าไม่มีแอปอื่นใช้ไมค์อยู่', 'error');
-          } else if (errCode === 'not-allowed') {
-            showNotification('กรุณาอนุญาตการใช้ไมโครโฟนในการตั้งค่าเบราว์เซอร์', 'error');
-          } else if (errCode === 'service-not-allowed') {
-            showNotification('เครื่องนี้ยังไม่เปิดบริการรับเสียง กรุณาเปิดใน Chrome และเปิดใช้งานแอป Google', 'error');
-          } else if (errCode === 'network') {
-            showNotification('เชื่อมต่อระบบรับเสียงไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ต', 'error');
-          } else if (errCode === 'language-not-supported') {
-            showNotification('เครื่องนี้ไม่รองรับการรับเสียงภาษาไทย', 'error');
-          } else if (errCode && errCode !== 'aborted') {
-            showNotification(`ไม่สามารถรับเสียงได้ (${errCode})`, 'error');
-          }
-          resolve('');
-        }
-      };
-
-      recognition.onend = () => {
-        recogRef.current = null;
-        if (!resolved) {
-          resolved = true;
-          resolve('');
-        }
-      };
-
-      try {
-        recognition.start();
-      } catch (e) {
-        recogRef.current = null;
-        resolved = true;
-        showNotification('ไม่สามารถเริ่มฟังเสียงได้ กรุณาลองใหม่อีกครั้ง', 'error');
-        resolve('');
-      }
+    const voiceResult = await captureVoiceSmart({
+      controllerRef: recogRef,
+      onListeningChange: setIsListening,
+      showNotification
     });
+    if (!voiceResult) return;
 
-    setIsListening(false);
-    recogRef.current = null;
+    if (voiceResult.mode === 'audio') {
+      setAiLoading(true);
+      showNotification('กำลังวิเคราะห์เสียงด้วย AI...');
+      const walletCategories = filterCategoriesForWallet(categories, walletId);
+      const res = await processAudioWithGemini(voiceResult.audioBase64, voiceResult.audioMimeType, walletCategories);
+      setAiLoading(false);
 
-    if (transcript && transcript.trim()) {
-      const spokenText = aiText.trim() ? `${aiText.trim()} ${transcript.trim()}` : transcript.trim();
+      if (res.success) {
+        const d = res.data;
+        if (d.transcript) setAiText(d.transcript);
+        const scopedCats = filterCategoriesForWallet(categories, walletId, d.type);
+        const cat = scopedCats.find(c =>
+          c.name.toLowerCase() === (d.categoryName || '').toLowerCase() || (d.categoryName || '').includes(c.name)
+        ) || scopedCats.find(c => c.name === 'อื่นๆ') || scopedCats[0];
+
+        const parsedAmount = Number(d.amount);
+        const hasValidAmount = Number.isFinite(parsedAmount) && parsedAmount > 0;
+
+        const txData = {
+          amount: hasValidAmount ? parsedAmount : 0,
+          type: d.type,
+          date: d.date,
+          note: d.note,
+          categoryId: cat?.id || '',
+          walletId
+        };
+
+        setAmount(hasValidAmount ? String(parsedAmount) : '');
+        setType(d.type);
+        setNote(d.note);
+        setDate(d.date);
+        preserveDateRef.current = true;
+        if (cat) setCategoryId(cat.id);
+
+        if (!hasValidAmount) {
+          setUseAiMode(false);
+          showNotification('ไม่พบจำนวนเงิน กรุณาระบุราคาแล้วกดบันทึก', 'warning');
+          return;
+        }
+        if (txData.categoryId && txData.walletId) {
+          processSave(txData);
+        } else {
+          setUseAiMode(false);
+          showNotification('AI วิเคราะห์เสร็จแล้ว กรุณาตรวจสอบหมวดหมู่', 'warning');
+        }
+      } else {
+        showNotification(res.error, 'error');
+      }
+      return;
+    }
+
+    if (voiceResult.transcript) {
+      const spokenText = aiText.trim() ? `${aiText.trim()} ${voiceResult.transcript}` : voiceResult.transcript;
       setAiText(spokenText);
       showNotification(`กำลังวิเคราะห์: "${spokenText}"...`);
       await handleAI(spokenText);

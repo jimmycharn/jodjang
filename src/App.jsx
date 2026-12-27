@@ -13,8 +13,9 @@ import ScreenSavings from './components/savings/ScreenSavings';
 import ScreenSettings from './components/settings/ScreenSettings';
 import ScreenMe from './components/profile/ScreenMe';
 import ScreenAdmin from './components/admin/ScreenAdmin';
-import { processWithGemini } from './services/geminiService';
+import { processWithGemini, processAudioWithGemini } from './services/geminiService';
 import { readSlipWithAI, findLearnedCategoryForCounterparty } from './lib/slipReader';
+import { captureVoiceSmart } from './lib/voiceInput';
 import { generateId, toLocalDateString, formatThaiDateLong, filterCategoriesForWallet, getPrimaryWalletId, isWalletLocked } from './lib/utils';
 import { useBackHandler } from './hooks/useBackHandler';
 
@@ -117,101 +118,27 @@ function App() {
   });
 
   const handleGlobalVoiceAdd = async () => {
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    const isLine = /Line/i.test(navigator.userAgent);
-
-    if (isLine || !SpeechRecognition) {
-      showNotification(isLine ? 'LINE ไม่รองรับเสียง กรุณาเปิดใน Chrome/Safari' : 'เบราว์เซอร์นี้ไม่รองรับการสั่งงานด้วยเสียง กรุณาเปิดใน Chrome', 'error');
-      return;
-    }
-
-    // กดซ้ำเพื่อหยุดและวิเคราะห์
-    if (isGlobalListening && globalRecogRef.current) {
-      try {
-        globalRecogRef.current.stop();
-      } catch {
-        // ignore
-      }
-      return;
-    }
-
-    // เรียก SpeechRecognition.start() ทันทีในจังหวะแตะปุ่ม (ไม่เรียก getUserMedia ก่อนเพื่อกันไมค์ชนกันบน Android)
-    const transcript = await new Promise((resolve) => {
-      let resolved = false;
-      const recognition = new SpeechRecognition();
-      recognition.lang = 'th-TH';
-      recognition.interimResults = false;
-      recognition.continuous = false;
-      recognition.maxAlternatives = 1;
-
-      globalRecogRef.current = recognition;
-
-      recognition.onstart = () => {
-        setIsGlobalListening(true);
-        showNotification('🎤 กำลังฟัง... พูดรายการได้เลย');
-      };
-
-      recognition.onresult = (event) => {
-        if (!resolved) {
-          resolved = true;
-          resolve(event.results?.[0]?.[0]?.transcript || '');
-        }
-      };
-
-      recognition.onerror = (event) => {
-        if (!resolved) {
-          resolved = true;
-          const errCode = event.error;
-          if (errCode === 'no-speech') {
-            showNotification('ไม่ได้ยินเสียง ลองพูดใหม่อีกครั้ง', 'error');
-          } else if (errCode === 'audio-capture') {
-            showNotification('ไม่สามารถเปิดไมโครโฟนได้ กรุณาเช็คว่าไม่มีแอปอื่นใช้ไมค์อยู่', 'error');
-          } else if (errCode === 'not-allowed') {
-            showNotification('กรุณาอนุญาตการใช้ไมโครโฟนในการตั้งค่าเบราว์เซอร์', 'error');
-          } else if (errCode === 'service-not-allowed') {
-            showNotification('เครื่องนี้ยังไม่เปิดบริการรับเสียง กรุณาเปิดใน Chrome และเปิดใช้งานแอป Google', 'error');
-          } else if (errCode === 'network') {
-            showNotification('เชื่อมต่อระบบรับเสียงไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ต', 'error');
-          } else if (errCode === 'language-not-supported') {
-            showNotification('เครื่องนี้ไม่รองรับการรับเสียงภาษาไทย', 'error');
-          } else if (errCode && errCode !== 'aborted') {
-            showNotification(`ไม่สามารถรับเสียงได้ (${errCode})`, 'error');
-          }
-          resolve('');
-        }
-      };
-
-      recognition.onend = () => {
-        globalRecogRef.current = null;
-        if (!resolved) {
-          resolved = true;
-          resolve('');
-        }
-      };
-
-      try {
-        recognition.start();
-      } catch (e) {
-        globalRecogRef.current = null;
-        resolved = true;
-        showNotification('ไม่สามารถเริ่มฟังเสียงได้ กรุณาลองใหม่อีกครั้ง', 'error');
-        resolve('');
-      }
+    const voiceResult = await captureVoiceSmart({
+      controllerRef: globalRecogRef,
+      onListeningChange: setIsGlobalListening,
+      showNotification
     });
-
-    setIsGlobalListening(false);
-    globalRecogRef.current = null;
-
-    if (!transcript.trim()) return;
-
-    showNotification(`กำลังวิเคราะห์: "${transcript}"...`);
+    if (!voiceResult) return;
 
     const rawTargetWalletId = activeWalletId === 'all' ? (getPrimaryWalletId(wallets) || wallets[0]?.id || '') : activeWalletId;
     const targetWalletId = isWalletLocked(rawTargetWalletId, wallets, pkgFeatures)
       ? (getPrimaryWalletId(wallets) || wallets[0]?.id || '')
       : rawTargetWalletId;
     const walletCategories = filterCategoriesForWallet(categories, targetWalletId);
-    const res = await processWithGemini(transcript, walletCategories);
+
+    let res;
+    if (voiceResult.mode === 'audio') {
+      showNotification('กำลังวิเคราะห์เสียงด้วย AI...');
+      res = await processAudioWithGemini(voiceResult.audioBase64, voiceResult.audioMimeType, walletCategories);
+    } else {
+      showNotification(`กำลังวิเคราะห์: "${voiceResult.transcript}"...`);
+      res = await processWithGemini(voiceResult.transcript, walletCategories);
+    }
     
     if (res.success) {
       const d = res.data;

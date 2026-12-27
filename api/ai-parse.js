@@ -103,6 +103,58 @@ const callGemini = async (text, systemPrompt, apiKey) => {
   throw new Error('No response from Gemini');
 };
 
+const callGeminiAudio = async (audioBase64, audioMimeType, systemPrompt, apiKey) => {
+  const modelName = 'gemini-2.5-flash-lite';
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
+
+  const audioInstruction = `${systemPrompt}
+
+## คำสั่งเพิ่มเติมสำหรับไฟล์เสียง
+- ฟังเสียงพูดภาษาไทยจากไฟล์เสียงแนบ ถอดข้อความที่พูดใส่ในฟิลด์ "transcript" แล้ววิเคราะห์เป็นรายรับหรือรายจ่ายตามกฎด้านบน
+- หากไฟล์เสียงเงียบ ไม่มีเสียงพูด หรือฟังไม่รู้เรื่อง ให้ใส่ "transcript": "" และ "amount": 0
+- ตอบ JSON เท่านั้น โดยมีฟิลด์: "transcript", "amount", "type", "categoryName", "date", "note"`;
+
+  const payload = {
+    contents: [
+      {
+        parts: [
+          {
+            inlineData: {
+              mimeType: audioMimeType || 'audio/webm',
+              data: audioBase64
+            }
+          },
+          {
+            text: 'ฟังเสียงภาษาไทยนี้ ถอดคำพูดเป็นข้อความ และวิเคราะห์เป็น JSON รายรับรายจ่าย'
+          }
+        ]
+      }
+    ],
+    systemInstruction: { parts: [{ text: audioInstruction }] },
+    generationConfig: { response_mime_type: 'application/json' }
+  };
+
+  const resp = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+
+  if (resp.status === 429) {
+    throw new Error('QUOTA_EXCEEDED');
+  }
+  if (!resp.ok) {
+    const err = await resp.json().catch(() => ({}));
+    throw new Error(err.error?.message || `HTTP ${resp.status}`);
+  }
+
+  const data = await resp.json();
+  const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text;
+  if (!rawText) throw new Error('No response from Gemini');
+
+  return JSON.parse(rawText);
+};
+
 const callGroq = async (text, systemPrompt, apiKey) => {
   const url = 'https://api.groq.com/openai/v1/chat/completions';
 
@@ -299,11 +351,12 @@ export default async function handler(req, res) {
   const groqApiKey = process.env.GROQ_API_KEY;
   const openRouterKey = process.env.OPENROUTER_API_KEY;
 
-  const { text, categories = [], todayDate, overrideProvider, skipLog = false } = req.body || {};
-  if (!text || typeof text !== 'string' || !text.trim()) {
+  const { text, audioBase64, audioMimeType, categories = [], todayDate, overrideProvider, skipLog = false } = req.body || {};
+  const isAudioMode = typeof audioBase64 === 'string' && audioBase64.length > 0;
+  if (!isAudioMode && (!text || typeof text !== 'string' || !text.trim())) {
     return res.status(400).json({ success: false, error: 'ข้อมูลไม่ครบถ้วน' });
   }
-  const safeText = text.trim().slice(0, 500);
+  const safeText = isAudioMode ? '' : text.trim().slice(0, 500);
   const systemPrompt = buildServerSystemPrompt(categories, todayDate);
 
   const supabaseAdmin = getSupabaseAdmin();
@@ -319,6 +372,74 @@ export default async function handler(req, res) {
   const confidenceThreshold = aiConfig.confidenceThreshold;
   const shouldSkipLog = Boolean(access.isAdmin && skipLog);
   const startedAt = Date.now();
+
+  if (isAudioMode) {
+    if (!geminiApiKey) {
+      return res.status(500).json({ success: false, error: 'ยังไม่ได้ตั้งค่า GEMINI_API_KEY สำหรับวิเคราะห์เสียง' });
+    }
+    const cleanBase64 = audioBase64.replace(/^data:audio\/[^;]+;base64,/i, '').trim();
+    if (!cleanBase64 || cleanBase64.length > 3_500_000) {
+      return res.status(400).json({ success: false, error: 'ไฟล์เสียงไม่ถูกต้องหรือมีขนาดใหญ่เกินไป' });
+    }
+    const safeMime = (typeof audioMimeType === 'string' && audioMimeType.startsWith('audio/'))
+      ? audioMimeType.split(';')[0].trim()
+      : 'audio/webm';
+
+    try {
+      const audioData = await callGeminiAudio(cleanBase64, safeMime, systemPrompt, geminiApiKey);
+      const latencyMs = Date.now() - startedAt;
+      const transcript = String(audioData?.transcript || '').trim();
+
+      if (!transcript && !(Number(audioData?.amount) > 0)) {
+        return res.status(200).json({
+          success: false,
+          error: 'ไม่ได้ยินเสียงพูด กรุณาลองพูดใหม่อีกครั้ง',
+          meta: { provider: 'gemini_audio', latencyMs }
+        });
+      }
+
+      if (!shouldSkipLog) {
+        await logAiRun(supabaseAdmin, {
+          user_id: callerUserId,
+          provider: 'gemini_audio',
+          input_text: (transcript || '[voice audio]').slice(0, 200),
+          result: audioData,
+          latency_ms: latencyMs,
+          confidence: null,
+          input_tokens: null,
+          cost_usd: 0,
+          success: true
+        });
+      }
+
+      return res.status(200).json({
+        success: true,
+        data: audioData,
+        meta: { provider: 'gemini_audio', latencyMs }
+      });
+    } catch (error) {
+      const latencyMs = Date.now() - startedAt;
+      if (!shouldSkipLog) {
+        await logAiRun(supabaseAdmin, {
+          user_id: callerUserId,
+          provider: 'gemini_audio',
+          input_text: '[voice audio]',
+          result: null,
+          latency_ms: latencyMs,
+          confidence: null,
+          input_tokens: null,
+          cost_usd: 0,
+          success: false,
+          error_message: error.message
+        });
+      }
+      const status = error.message === 'QUOTA_EXCEEDED' ? 429 : 502;
+      const errMsg = error.message === 'QUOTA_EXCEEDED'
+        ? 'Gemini API quota หมด กรุณารอสักครู่แล้วลองใหม่'
+        : `วิเคราะห์เสียงไม่สำเร็จ: ${error.message}`;
+      return res.status(status).json({ success: false, error: errMsg, meta: { provider: 'gemini_audio', latencyMs } });
+    }
+  }
 
   try {
     let finalData = null;

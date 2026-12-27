@@ -83,4 +83,37 @@ export const processWithGemini = async (text, categories, options = {}) => {
   }
 };
 
+export const processAudioWithGemini = async (audioBase64, audioMimeType, categories) => {
+  const todayDate = toLocalDateString(new Date());
+
+  try {
+    const { data: { session } } = await supabase.auth.getSession();
+    const headers = { 'Content-Type': 'application/json' };
+    if (session?.access_token) {
+      headers.Authorization = `Bearer ${session.access_token}`;
+    }
+
+    const response = await fetch('/api/ai-parse', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        audioBase64,
+        audioMimeType,
+        categories: (categories || []).map(c => ({ name: c.name, type: c.type })),
+        todayDate
+      })
+    });
+
+    const result = await response.json().catch(() => ({}));
+
+    if (!response.ok || !result.success) {
+      return { success: false, error: result.error || `HTTP ${response.status}`, meta: result.meta };
+    }
+
+    return { success: true, data: result.data, meta: result.meta };
+  } catch (error) {
+    return { success: false, error: `ไม่สามารถเชื่อมต่อ AI ได้: ${error.message}` };
+  }
+};
+
 export default processWithGemini;
