@@ -377,7 +377,7 @@ export default async function handler(req, res) {
     if (!geminiApiKey) {
       return res.status(500).json({ success: false, error: 'ยังไม่ได้ตั้งค่า GEMINI_API_KEY สำหรับวิเคราะห์เสียง' });
     }
-    const cleanBase64 = audioBase64.replace(/^data:audio\/[^;]+;base64,/i, '').trim();
+    const cleanBase64 = audioBase64.replace(/^data:[^,]+,/i, '').trim();
     if (!cleanBase64 || cleanBase64.length > 3_500_000) {
       return res.status(400).json({ success: false, error: 'ไฟล์เสียงไม่ถูกต้องหรือมีขนาดใหญ่เกินไป' });
     }
