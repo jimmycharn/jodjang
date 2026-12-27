@@ -134,29 +134,23 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
   const handleVoiceInput = async () => {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     const isLine = /Line/i.test(navigator.userAgent);
-    
+
     if (isLine || !SpeechRecognition) {
-      showNotification(isLine ? 'LINE ไม่รองรับเสียง กรุณาเปิดใน Chrome/Safari' : 'เบราว์เซอร์ไม่รองรับการสั่งงานด้วยเสียง', 'error');
+      showNotification(isLine ? 'LINE ไม่รองรับเสียง กรุณาเปิดใน Chrome/Safari' : 'เบราว์เซอร์นี้ไม่รองรับการสั่งงานด้วยเสียง กรุณาเปิดใน Chrome', 'error');
       return;
     }
 
     // กดซ้ำเพื่อหยุด
     if (isListening && recogRef.current) {
-      recogRef.current.stop();
+      try {
+        recogRef.current.stop();
+      } catch {
+        // ignore
+      }
       return;
     }
 
-    // ขอ permission ไมโครโฟนล่วงหน้า
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      stream.getTracks().forEach(track => track.stop());
-    } catch (e) {
-      showNotification('กรุณาอนุญาตการใช้ไมโครโฟน', 'error');
-      return;
-    }
-
-    setIsListening(true);
-
+    // เรียก SpeechRecognition.start() ทันทีในจังหวะแตะปุ่ม (ไม่เรียก getUserMedia ก่อนเพื่อกันไมค์ชนกันบน Android)
     const transcript = await new Promise((resolve) => {
       let resolved = false;
       const recognition = new SpeechRecognition();
@@ -167,18 +161,36 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
 
       recogRef.current = recognition;
 
+      recognition.onstart = () => {
+        setIsListening(true);
+        showNotification('🎤 กำลังฟัง... พูดรายการได้เลย');
+      };
+
       recognition.onresult = (event) => {
         if (!resolved) {
           resolved = true;
-          resolve(event.results[0][0].transcript);
+          resolve(event.results?.[0]?.[0]?.transcript || '');
         }
       };
 
       recognition.onerror = (event) => {
         if (!resolved) {
           resolved = true;
-          if (event.error === 'no-speech') {
+          const errCode = event.error;
+          if (errCode === 'no-speech') {
             showNotification('ไม่ได้ยินเสียง ลองพูดใหม่', 'error');
+          } else if (errCode === 'audio-capture') {
+            showNotification('ไม่สามารถเปิดไมโครโฟนได้ กรุณาเช็คว่าไม่มีแอปอื่นใช้ไมค์อยู่', 'error');
+          } else if (errCode === 'not-allowed') {
+            showNotification('กรุณาอนุญาตการใช้ไมโครโฟนในการตั้งค่าเบราว์เซอร์', 'error');
+          } else if (errCode === 'service-not-allowed') {
+            showNotification('เครื่องนี้ยังไม่เปิดบริการรับเสียง กรุณาเปิดใน Chrome และเปิดใช้งานแอป Google', 'error');
+          } else if (errCode === 'network') {
+            showNotification('เชื่อมต่อระบบรับเสียงไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ต', 'error');
+          } else if (errCode === 'language-not-supported') {
+            showNotification('เครื่องนี้ไม่รองรับการรับเสียงภาษาไทย', 'error');
+          } else if (errCode && errCode !== 'aborted') {
+            showNotification(`ไม่สามารถรับเสียงได้ (${errCode})`, 'error');
           }
           resolve('');
         }
@@ -195,7 +207,9 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
       try {
         recognition.start();
       } catch (e) {
+        recogRef.current = null;
         resolved = true;
+        showNotification('ไม่สามารถเริ่มฟังเสียงได้ กรุณาลองใหม่อีกครั้ง', 'error');
         resolve('');
       }
     });
