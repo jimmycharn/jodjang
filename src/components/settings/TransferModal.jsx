@@ -59,14 +59,14 @@ const TransferModal = ({ onClose, showNotification }) => {
         <div className="w-6" />
       </div>
 
-      <div className="px-4 py-5 flex-1 overflow-y-auto bg-[#0a0a0a] pb-32">
-        <div className="glass-dark rounded-2xl p-5 border border-white/10 space-y-4">
+      <div className="px-2.5 sm:px-4 py-4 flex-1 overflow-y-auto bg-[#0a0a0a] pb-32">
+        <div className="glass-dark rounded-2xl p-3.5 sm:p-4 border border-white/10 space-y-3.5">
           <div className="space-y-1.5">
-            <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest ml-1">จากกระเป๋า</label>
+            <label className="text-xs font-black text-gray-500 uppercase tracking-wider ml-1">จากกระเป๋า</label>
             <select
               value={fromId}
               onChange={e => setFromId(e.target.value)}
-              className="w-full p-4 bg-white/5 border border-white/10 rounded-xl outline-none font-black text-white text-sm focus:border-gold-primary/30 transition-all appearance-none"
+              className="w-full p-3.5 bg-white/5 border border-white/10 rounded-xl outline-none font-black text-white text-sm focus:border-gold-primary/30 transition-all appearance-none"
             >
               {wallets.map(w => (
                 <option key={w.id} value={w.id} className="bg-[#1a1a1a]">{w.name}</option>
@@ -81,11 +81,11 @@ const TransferModal = ({ onClose, showNotification }) => {
           </div>
           
           <div className="space-y-1.5">
-            <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest ml-1">ไปยังกระเป๋า</label>
+            <label className="text-xs font-black text-gray-500 uppercase tracking-wider ml-1">ไปยังกระเป๋า</label>
             <select
               value={toId}
               onChange={e => setToId(e.target.value)}
-              className="w-full p-4 bg-white/5 border border-white/10 rounded-xl outline-none font-black text-white text-sm focus:border-gold-primary/30 transition-all appearance-none"
+              className="w-full p-3.5 bg-white/5 border border-white/10 rounded-xl outline-none font-black text-white text-sm focus:border-gold-primary/30 transition-all appearance-none"
             >
               {wallets.map(w => (
                 <option key={w.id} value={w.id} className="bg-[#1a1a1a]">{w.name}</option>
@@ -94,23 +94,23 @@ const TransferModal = ({ onClose, showNotification }) => {
           </div>
           
           <div className="space-y-1.5">
-            <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest ml-1">จำนวนเงิน (฿)</label>
+            <label className="text-xs font-black text-gray-500 uppercase tracking-wider ml-1">จำนวนเงิน (฿)</label>
             <input
               type="number"
               value={amount}
               onChange={e => setAmount(e.target.value)}
-              className="w-full p-4 bg-white/5 border border-white/10 rounded-xl outline-none font-black text-white focus:border-gold-primary/30 transition-all text-center text-2xl"
+              className="w-full p-3.5 bg-white/5 border border-white/10 rounded-xl outline-none font-black text-white focus:border-gold-primary/30 transition-all text-center text-2xl"
               placeholder="0.00"
             />
           </div>
           
           <div className="space-y-1.5">
-            <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest ml-1">บันทึกช่วยจำ</label>
+            <label className="text-xs font-black text-gray-500 uppercase tracking-wider ml-1">บันทึกช่วยจำ</label>
             <input
               type="text"
               value={note}
               onChange={e => setNote(e.target.value)}
-              className="w-full p-4 bg-white/5 border border-white/10 rounded-xl outline-none font-bold text-white text-sm focus:border-gold-primary/30 transition-all"
+              className="w-full p-3.5 bg-white/5 border border-white/10 rounded-xl outline-none font-bold text-white text-sm focus:border-gold-primary/30 transition-all"
               placeholder="บันทึกช่วยจำ..."
             />
           </div>

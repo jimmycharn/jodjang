@@ -66,26 +66,26 @@ const ExportModal = ({ isOpen, onClose }) => {
         <div className="w-6" />
       </div>
 
-      <div className="px-4 py-5 flex-1 overflow-y-auto bg-[#0a0a0a] pb-32">
-        <p className="text-xs text-gray-500 font-bold mb-4 px-1">
+      <div className="px-2.5 sm:px-4 py-4 flex-1 overflow-y-auto bg-[#0a0a0a] pb-32">
+        <p className="text-xs text-gray-500 font-bold mb-3.5 px-0.5">
           เลือกช่วงวันที่ที่ต้องการส่งออกเป็นไฟล์ CSV (รองรับภาษาไทยใน Excel)
         </p>
 
-        <div className="glass-dark rounded-2xl p-5 border border-white/10 space-y-4">
+        <div className="glass-dark rounded-2xl p-3.5 sm:p-4 border border-white/10 space-y-3.5">
           <div>
-            <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-1.5 block ml-1">ตั้งแต่วันที่</label>
+            <label className="text-xs font-black text-gray-500 uppercase tracking-wider mb-1.5 block ml-1">ตั้งแต่วันที่</label>
             <ThaiDateInput
               value={startDate}
               onChange={setStartDate}
-              className="w-full p-4 bg-white/5 border border-white/10 rounded-xl font-bold text-white focus-within:border-gold-primary/30 transition-all"
+              className="w-full p-3.5 bg-white/5 border border-white/10 rounded-xl text-sm font-bold text-white focus-within:border-gold-primary/30 transition-all"
             />
           </div>
           <div>
-            <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-1.5 block ml-1">ถึงวันที่</label>
+            <label className="text-xs font-black text-gray-500 uppercase tracking-wider mb-1.5 block ml-1">ถึงวันที่</label>
             <ThaiDateInput
               value={endDate}
               onChange={setEndDate}
-              className="w-full p-4 bg-white/5 border border-white/10 rounded-xl font-bold text-white focus-within:border-gold-primary/30 transition-all"
+              className="w-full p-3.5 bg-white/5 border border-white/10 rounded-xl text-sm font-bold text-white focus-within:border-gold-primary/30 transition-all"
             />
           </div>
           <div className="pt-2">

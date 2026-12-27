@@ -150,7 +150,7 @@ const CategoryManager = ({ onClose, requestConfirm, showNotification }) => {
         <div className="w-6" />
       </div>
 
-      <div className="px-4 py-5 flex-1 overflow-y-auto bg-[#0a0a0a] pb-32">
+      <div className="px-2.5 sm:px-4 py-4 flex-1 overflow-y-auto bg-[#0a0a0a] pb-32">
         {/* Wallet Filter Pills */}
         <div className="flex items-center gap-2 overflow-x-auto hide-scroll pb-2 mb-4">
           <button
@@ -221,7 +221,7 @@ const CategoryManager = ({ onClose, requestConfirm, showNotification }) => {
                   if (didDragRef.current) return;
                   openEditor(c);
                 }}
-                className={`glass-dark p-4 rounded-2xl flex items-center justify-between border border-white/10 hover:border-gold-primary/30 transition-all cursor-pointer group select-none ${draggedId === c.id ? 'opacity-50 scale-95 border-gold-primary border-dashed' : ''}`}
+                className={`glass-dark p-3.5 sm:p-4 rounded-2xl flex items-center justify-between border border-white/10 hover:border-gold-primary/30 transition-all cursor-pointer group select-none ${draggedId === c.id ? 'opacity-50 scale-95 border-gold-primary border-dashed' : ''}`}
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <div
@@ -242,7 +242,7 @@ const CategoryManager = ({ onClose, requestConfirm, showNotification }) => {
                   ></div>
                   <div className="min-w-0 pointer-events-none">
                     <div className="font-black text-white text-sm truncate">{c.name}</div>
-                    <div className="text-[10px] font-bold text-gray-400 mt-0.5 flex items-center gap-1.5">
+                    <div className="text-[0.6875rem] font-bold text-gray-400 mt-0.5 flex items-center gap-1.5">
                       <span className={`px-2 py-0.5 rounded-md ${c.walletId ? 'bg-gold-primary/15 text-gold-primary' : 'bg-white/5 text-gray-400'}`}>
                         {getWalletName(c.walletId)}
                       </span>
@@ -270,26 +270,26 @@ const CategoryManager = ({ onClose, requestConfirm, showNotification }) => {
 
       {isModalOpen && (
         <div className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm flex items-end justify-center">
-          <div className="glass-dark w-full max-w-md rounded-t-[3rem] p-8 pb-36 animate-slide-up border-t border-white/10 shadow-2xl max-h-[90vh] overflow-y-auto">
-            <h3 className="text-2xl font-black text-white mb-8 tracking-tight">ข้อมูลหมวดหมู่</h3>
-            <div className="space-y-6">
+          <div className="glass-dark w-full max-w-md rounded-t-3xl p-4 sm:p-6 pb-36 animate-slide-up border-t border-white/10 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <h3 className="text-xl font-black text-white mb-5 tracking-tight">ข้อมูลหมวดหมู่</h3>
+            <div className="space-y-4">
               <div>
-                <label className="text-xs font-black text-gray-500 uppercase tracking-widest mb-2 block">ชื่อหมวดหมู่</label>
+                <label className="text-xs font-black text-gray-500 uppercase tracking-wider mb-1.5 block">ชื่อหมวดหมู่</label>
                 <input
                   type="text"
                   value={tempName}
                   onChange={e => setTempName(e.target.value)}
-                  className="w-full p-5 bg-white/5 border border-white/10 rounded-2xl outline-none font-black text-white focus:border-gold-primary/30 transition-all"
+                  className="w-full p-3.5 bg-white/5 border border-white/10 rounded-xl outline-none font-black text-sm text-white focus:border-gold-primary/30 transition-all"
                   placeholder="เช่น อาหาร, ค่าแชร์..."
                 />
               </div>
 
               <div>
-                <label className="text-xs font-black text-gray-500 uppercase tracking-widest mb-2 block">ผูกกับกระเป๋าเงิน</label>
+                <label className="text-xs font-black text-gray-500 uppercase tracking-wider mb-1.5 block">ผูกกับกระเป๋าเงิน</label>
                 <select
                   value={tempWalletId}
                   onChange={e => setTempWalletId(e.target.value)}
-                  className="w-full p-5 bg-white/5 border border-white/10 rounded-2xl outline-none font-black text-white focus:border-gold-primary/30 transition-all"
+                  className="w-full p-3.5 bg-white/5 border border-white/10 rounded-xl outline-none font-black text-sm text-white focus:border-gold-primary/30 transition-all"
                 >
                   <option value="" className="bg-[#1a1a1a]">ใช้ร่วมกัน (ทุกกระเป๋า)</option>
                   {wallets.map(w => (
@@ -300,40 +300,40 @@ const CategoryManager = ({ onClose, requestConfirm, showNotification }) => {
 
               {tab === 'expense' && (
                 <div>
-                  <label className="text-xs font-black text-gray-500 uppercase tracking-widest mb-2 block">งบประจำเดือน (ไม่บังคับ)</label>
+                  <label className="text-xs font-black text-gray-500 uppercase tracking-wider mb-1.5 block">งบประจำเดือน (ไม่บังคับ)</label>
                   <input
                     type="number"
                     value={tempBudget}
                     onChange={e => setTempBudget(e.target.value)}
-                    className="w-full p-5 bg-white/5 border border-white/10 rounded-2xl outline-none font-black text-white focus:border-gold-primary/30 transition-all"
+                    className="w-full p-3.5 bg-white/5 border border-white/10 rounded-xl outline-none font-black text-sm text-white focus:border-gold-primary/30 transition-all"
                     placeholder="0"
                   />
                 </div>
               )}
 
               <div>
-                <label className="text-xs font-black text-gray-500 uppercase tracking-widest mb-2 block">สีประจำหมวด</label>
-                <div className="flex gap-4 items-center">
+                <label className="text-xs font-black text-gray-500 uppercase tracking-wider mb-1.5 block">สีประจำหมวด</label>
+                <div className="flex gap-3 items-center">
                   <input
                     type="color"
                     value={tempColor}
                     onChange={e => setTempColor(e.target.value)}
-                    className="w-20 h-20 bg-transparent border-none cursor-pointer rounded-2xl overflow-hidden"
+                    className="w-16 h-16 bg-transparent border-none cursor-pointer rounded-xl overflow-hidden"
                   />
                   <div className="flex-1 text-xs font-bold text-gray-400">เลือกสีที่ช่วยให้คุณจดจำหมวดหมู่ได้ง่ายขึ้น</div>
                 </div>
               </div>
 
-              <div className="pt-4 space-y-3">
+              <div className="pt-2 space-y-2.5">
                 <button
                   onClick={handleSave}
-                  className="w-full py-5 gold-bg text-black rounded-2xl font-black text-lg shadow-xl shadow-gold-900/20"
+                  className="w-full py-3.5 gold-bg text-black rounded-xl font-black text-base shadow-xl shadow-gold-900/20"
                 >
                   บันทึกข้อมูล
                 </button>
                 <button
                   onClick={() => setIsModalOpen(false)}
-                  className="w-full py-4 text-gray-500 font-black text-sm hover:text-white transition-colors"
+                  className="w-full py-3 text-gray-500 font-black text-sm hover:text-white transition-colors"
                 >
                   ยกเลิก
                 </button>

@@ -156,7 +156,7 @@ const DonutChart = ({ data, total }) => {
           {formatCurrency(displayTotal).replace('฿', '')}
         </div>
         {!hasData && (
-          <div className="text-[10px] font-bold text-gray-500 mt-1">ยังไม่มีรายการ</div>
+          <div className="text-[0.6875rem] font-bold text-gray-500 mt-1">ยังไม่มีรายการ</div>
         )}
       </div>
     </div>

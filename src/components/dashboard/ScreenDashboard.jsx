@@ -105,15 +105,15 @@ const ScreenDashboard = ({ activeWalletId, setActiveWalletId, onSelectCategory }
   }).sort((a, b) => b.value - a.value);
 
   return (
-    <div className="pb-40 pt-6 px-4 min-h-screen bg-[#0a0a0a] flex flex-col max-w-md mx-auto w-full">
+    <div className="pb-40 pt-5 px-2.5 sm:px-4 min-h-screen bg-[#0a0a0a] flex flex-col max-w-md mx-auto w-full">
       {/* Wallet Filter */}
-      <div className="flex items-center mb-8 overflow-x-auto gap-3 hide-scroll pb-2">
+      <div className="flex items-center mb-5 overflow-x-auto gap-2 hide-scroll pb-1.5">
         <button
           onClick={() => setActiveWalletId('all')}
-          className={`px-5 py-2.5 rounded-2xl text-left whitespace-nowrap transition-all border ${activeWalletId === 'all' ? 'gold-bg text-black border-gold-primary shadow-lg shadow-gold-900/20' : 'bg-white/5 text-gray-400 border-white/5'}`}
+          className={`px-4 py-2 rounded-2xl text-left whitespace-nowrap transition-all border ${activeWalletId === 'all' ? 'gold-bg text-black border-gold-primary shadow-lg shadow-gold-900/20' : 'bg-white/5 text-gray-400 border-white/5'}`}
         >
           <div className="font-black text-xs">ทั้งหมด</div>
-          <div className={`text-[10px] font-bold mt-0.5 ${activeWalletId === 'all' ? 'text-black/75' : 'text-gray-500'}`}>
+          <div className={`text-[0.6875rem] font-bold mt-0.5 ${activeWalletId === 'all' ? 'text-black/75' : 'text-gray-500'}`}>
             {formatCurrency(walletBalances.total)}
           </div>
         </button>
@@ -121,10 +121,10 @@ const ScreenDashboard = ({ activeWalletId, setActiveWalletId, onSelectCategory }
           <button
             key={w.id}
             onClick={() => setActiveWalletId(w.id)}
-            className={`px-5 py-2.5 rounded-2xl text-left whitespace-nowrap transition-all border ${activeWalletId === w.id ? 'gold-bg text-black border-gold-primary shadow-lg shadow-gold-900/20' : 'bg-white/5 text-gray-400 border-white/5'}`}
+            className={`px-4 py-2 rounded-2xl text-left whitespace-nowrap transition-all border ${activeWalletId === w.id ? 'gold-bg text-black border-gold-primary shadow-lg shadow-gold-900/20' : 'bg-white/5 text-gray-400 border-white/5'}`}
           >
             <div className="font-black text-xs">{w.name}</div>
-            <div className={`text-[10px] font-bold mt-0.5 ${activeWalletId === w.id ? 'text-black/75' : 'text-gray-500'}`}>
+            <div className={`text-[0.6875rem] font-bold mt-0.5 ${activeWalletId === w.id ? 'text-black/75' : 'text-gray-500'}`}>
               {formatCurrency(walletBalances.byId[w.id] ?? 0)}
             </div>
           </button>
@@ -132,45 +132,45 @@ const ScreenDashboard = ({ activeWalletId, setActiveWalletId, onSelectCategory }
       </div>
 
       {/* Header */}
-      <div className="flex justify-between items-center mb-6">
+      <div className="flex justify-between items-center mb-4 px-0.5">
         <h2 className="text-2xl font-black text-white tracking-tight">สรุปข้อมูล</h2>
         <div className="relative">
           <select
             value={selMonth.value}
             onChange={e => setSelMonth(monthOptions[e.target.value])}
-            className="bg-white/5 border border-white/10 rounded-2xl px-4 py-2 text-xs font-bold text-gray-300 outline-none appearance-none pr-8"
+            className="bg-white/5 border border-white/10 rounded-2xl px-3.5 py-2 text-xs font-bold text-gray-300 outline-none appearance-none pr-7"
           >
             {monthOptions.map(opt => (
               <option key={opt.value} value={opt.value} className="bg-[#1a1a1a]">{opt.label}</option>
             ))}
           </select>
-          <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-gray-500">▼</div>
+          <div className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-gray-500 text-xs">▼</div>
         </div>
       </div>
 
       {/* Net Balance Card */}
-      <div className="glass-dark p-8 rounded-2xl shadow-2xl mb-8 text-center border border-white/10 relative overflow-hidden">
+      <div className="glass-dark p-4 sm:p-5 rounded-2xl shadow-2xl mb-4 text-center border border-white/10 relative overflow-hidden">
         <div className="absolute top-0 left-0 w-full h-1 gold-bg opacity-50"></div>
         
         {/* Toggle for monthly vs cumulative */}
-        <div className="flex justify-center mb-3">
+        <div className="flex justify-center mb-2.5">
           <div className="flex gap-1 bg-white/5 p-1 rounded-full border border-white/10">
             <button
               onClick={() => setShowCumulative(false)}
-              className={`px-4 py-1.5 rounded-full font-black text-[10px] transition-all ${!showCumulative ? 'gold-bg text-black shadow-lg' : 'text-gray-500'}`}
+              className={`px-3.5 py-1.5 rounded-full font-black text-[0.6875rem] transition-all ${!showCumulative ? 'gold-bg text-black shadow-lg' : 'text-gray-500'}`}
             >
               เหลือเก็บ
             </button>
             <button
               onClick={() => setShowCumulative(true)}
-              className={`px-4 py-1.5 rounded-full font-black text-[10px] transition-all ${showCumulative ? 'gold-bg text-black shadow-lg' : 'text-gray-500'}`}
+              className={`px-3.5 py-1.5 rounded-full font-black text-[0.6875rem] transition-all ${showCumulative ? 'gold-bg text-black shadow-lg' : 'text-gray-500'}`}
             >
               เหลือเก็บสะสม
             </button>
           </div>
         </div>
 
-        <div className="text-5xl font-black text-white tracking-tighter mb-4">
+        <div className="text-4xl sm:text-5xl font-black text-white tracking-tighter mb-3">
           {formatCurrency(showCumulative ? cumulativeSavings : monthlySavings).replace('฿', '')}
           <span className="text-lg gold-text ml-1">฿</span>
         </div>
@@ -178,31 +178,31 @@ const ScreenDashboard = ({ activeWalletId, setActiveWalletId, onSelectCategory }
       </div>
 
       {/* Income/Expense Toggle */}
-      <div className="grid grid-cols-2 gap-4 mb-8">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-3 mb-4">
         <div
           onClick={() => setDashboardTab('expense')}
-          className={`p-5 rounded-xl border transition-all cursor-pointer ${dashboardTab === 'expense' ? 'bg-white/5 border-gold-primary/30 scale-[1.02] dark:bg-white/5 bg-red-500/10 dark:border-gold-primary/30 border-red-500/30' : 'bg-white/5 border-transparent opacity-40 dark:bg-white/5 bg-red-500/5'}`}
+          className={`p-3.5 sm:p-4 rounded-2xl border transition-all cursor-pointer ${dashboardTab === 'expense' ? 'bg-white/5 border-gold-primary/30 scale-[1.01] dark:bg-white/5 bg-red-500/10 dark:border-gold-primary/30 border-red-500/30' : 'bg-white/5 border-transparent opacity-40 dark:bg-white/5 bg-red-500/5'}`}
         >
-          <div className="text-sm text-gray-500 font-black uppercase tracking-widest mb-2">รายจ่าย</div>
-          <div className="text-2xl font-black text-white dark:text-white text-red-600">{formatCurrency(totalExpAll).replace('฿', '')}</div>
-          <div className="text-xs text-gold-primary dark:text-gold-primary text-red-500 font-bold mt-1 opacity-80">เฉลี่ย {formatCurrency(avgExp)}/วัน</div>
+          <div className="text-xs text-gray-500 font-black uppercase tracking-wider mb-1.5">รายจ่าย</div>
+          <div className="text-xl sm:text-2xl font-black text-white dark:text-white text-red-600 truncate">{formatCurrency(totalExpAll).replace('฿', '')}</div>
+          <div className="text-xs text-gold-primary dark:text-gold-primary text-red-500 font-bold mt-1 opacity-80 truncate">เฉลี่ย {formatCurrency(avgExp)}/วัน</div>
         </div>
         <div
           onClick={() => setDashboardTab('income')}
-          className={`p-5 rounded-xl border transition-all cursor-pointer ${dashboardTab === 'income' ? 'bg-white/5 border-gold-primary/30 scale-[1.02] dark:bg-white/5 bg-green-500/10 dark:border-gold-primary/30 border-green-500/30' : 'bg-white/5 border-transparent opacity-40 dark:bg-white/5 bg-green-500/5'}`}
+          className={`p-3.5 sm:p-4 rounded-2xl border transition-all cursor-pointer ${dashboardTab === 'income' ? 'bg-white/5 border-gold-primary/30 scale-[1.01] dark:bg-white/5 bg-green-500/10 dark:border-gold-primary/30 border-green-500/30' : 'bg-white/5 border-transparent opacity-40 dark:bg-white/5 bg-green-500/5'}`}
         >
-          <div className="text-sm text-gray-500 font-black uppercase tracking-widest mb-2">รายรับ</div>
-          <div className="text-2xl font-black text-white dark:text-white text-green-600">{formatCurrency(totalIncAll).replace('฿', '')}</div>
-          <div className="text-xs text-gold-primary dark:text-gold-primary text-green-500 font-bold mt-1 opacity-80">เฉลี่ย {formatCurrency(avgInc)}/วัน</div>
+          <div className="text-xs text-gray-500 font-black uppercase tracking-wider mb-1.5">รายรับ</div>
+          <div className="text-xl sm:text-2xl font-black text-white dark:text-white text-green-600 truncate">{formatCurrency(totalIncAll).replace('฿', '')}</div>
+          <div className="text-xs text-gold-primary dark:text-gold-primary text-green-500 font-bold mt-1 opacity-80 truncate">เฉลี่ย {formatCurrency(avgInc)}/วัน</div>
         </div>
       </div>
 
       {/* Chart & Categories */}
-      <div className="glass-dark rounded-2xl p-8 shadow-2xl flex-1 flex flex-col items-center border border-white/10">
-        <div className="mb-10">
+      <div className="glass-dark rounded-2xl p-4 sm:p-5 shadow-2xl flex-1 flex flex-col items-center border border-white/10">
+        <div className="mb-6">
           <DonutChart key={animKey} data={chartData} total={totalDisplay} />
         </div>
-        <div key={animKey} className="space-y-6 w-full">
+        <div key={animKey} className="space-y-4 w-full">
           {chartData.map((cat, idx) => {
             const category = categories.find(c => c.id === cat.id);
             const budget = category?.budget || 0;
@@ -222,10 +222,10 @@ const ScreenDashboard = ({ activeWalletId, setActiveWalletId, onSelectCategory }
                 })}
                 className="group cursor-pointer active:scale-[0.99] transition-transform"
               >
-                <div className="flex justify-between text-xs mb-2 font-bold px-1">
+                <div className="flex justify-between text-xs mb-1.5 font-bold px-0.5">
                   <span className="text-gray-400 group-hover:text-white transition-colors flex items-center gap-1">
                     {cat.name}
-                    <span className="text-[10px] opacity-40 group-hover:opacity-100 transition-opacity">›</span>
+                    <span className="text-[0.6875rem] opacity-40 group-hover:opacity-100 transition-opacity">›</span>
                   </span>
                   <div className="text-right">
                     <span className="text-white">{formatCurrency(cat.value)}</span>

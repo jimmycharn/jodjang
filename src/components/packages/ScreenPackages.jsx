@@ -232,7 +232,7 @@ const ScreenPackages = ({ onClose, showNotification }) => {
   if (step === 'success' && selectedPkg) {
     const expiresAt = subscription?.expires_at ? new Date(subscription.expires_at) : null;
     return (
-      <div className="fixed inset-0 bg-[#0a0a0a] z-[60] flex flex-col items-center justify-center max-w-md mx-auto w-full animate-scale-in p-8">
+      <div className="fixed inset-0 bg-[#0a0a0a] z-[60] flex flex-col items-center justify-center max-w-md mx-auto w-full animate-scale-in px-4 py-6">
         <div className="w-24 h-24 rounded-full bg-green-500/20 flex items-center justify-center mb-8 animate-pulse">
           <Icons.Check size={48} className="text-green-400" />
         </div>
@@ -268,7 +268,7 @@ const ScreenPackages = ({ onClose, showNotification }) => {
   // 2. Pending Manual Review Screen (when SlipOK cannot auto-verify)
   if (step === 'pending' && selectedPkg) {
     return (
-      <div className="fixed inset-0 bg-[#0a0a0a] z-[60] flex flex-col items-center justify-center max-w-md mx-auto w-full animate-scale-in p-8 text-center">
+      <div className="fixed inset-0 bg-[#0a0a0a] z-[60] flex flex-col items-center justify-center max-w-md mx-auto w-full animate-scale-in px-4 py-6 text-center">
         <div className="w-24 h-24 rounded-full bg-amber-500/20 flex items-center justify-center mb-8">
           <Icons.Clock size={48} className="text-amber-400" />
         </div>
@@ -291,19 +291,19 @@ const ScreenPackages = ({ onClose, showNotification }) => {
   if (step === 'slip' && selectedPkg) {
     return (
       <div className="fixed inset-0 bg-[#0a0a0a] z-[60] flex flex-col max-w-md mx-auto w-full animate-slide-up">
-        <div className="py-4 px-4 border-b border-white/10 flex items-center gap-3">
+        <div className="py-3.5 px-3 sm:px-4 border-b border-white/10 flex items-center gap-3">
           <button onClick={() => setStep('payment')} className="text-gray-500 hover:text-white transition-colors">
             <Icons.ArrowLeft size={24} />
           </button>
           <div>
             <h2 className="text-xl font-black text-white tracking-tight">ยืนยันด้วยสลิป</h2>
-            <p className="text-[11px] text-gray-500 font-bold">ตรวจสอบอัตโนมัติผ่าน SlipOK</p>
+            <p className="text-xs text-gray-500 font-bold">ตรวจสอบอัตโนมัติผ่าน SlipOK</p>
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-3 py-4 space-y-4">
+        <div className="flex-1 overflow-y-auto px-2.5 sm:px-4 py-3.5 space-y-3.5">
           {/* Summary Banner */}
-          <div className="glass-dark p-4 rounded-2xl border border-white/10 flex justify-between items-center gap-3">
+          <div className="glass-dark p-3.5 sm:p-4 rounded-2xl border border-white/10 flex justify-between items-center gap-3">
             <div className="min-w-0">
               <div className="text-xs text-gray-500 font-bold">แพ็คเกจที่เลือก</div>
               <div className="text-sm font-black text-white break-words">{selectedPkg.name} ({selectedPkg.duration_days} วัน)</div>
@@ -372,7 +372,7 @@ const ScreenPackages = ({ onClose, showNotification }) => {
     const hasFutureExpiry = Boolean(currentExpiryDate && currentExpiryDate > new Date());
     return (
       <div className="fixed inset-0 bg-[#0a0a0a] z-[60] flex flex-col max-w-md mx-auto w-full animate-slide-up">
-        <div className="py-4 px-4 border-b border-white/10 flex items-center gap-3">
+        <div className="py-3.5 px-3 sm:px-4 border-b border-white/10 flex items-center gap-3">
           <button onClick={() => { setStep('list'); setSelectedPkg(null); }} className="text-gray-500 hover:text-white transition-colors">
             <Icons.ArrowLeft size={24} />
           </button>
@@ -381,14 +381,14 @@ const ScreenPackages = ({ onClose, showNotification }) => {
           </h2>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-3 py-4 space-y-4">
+        <div className="flex-1 overflow-y-auto px-2.5 sm:px-4 py-3.5 space-y-3.5">
           {isRenewing && hasFutureExpiry && (
             <div className="p-3.5 rounded-xl bg-green-500/10 border border-green-500/25 text-xs font-bold text-green-500 leading-relaxed">
               ต่ออายุล่วงหน้า: ระบบจะบวกเพิ่ม +{selectedPkg.duration_days} วัน ต่อจากวันหมดอายุเดิม ({currentExpiryDate.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' })}) ให้โดยไม่เสียวันที่เหลือครับ
             </div>
           )}
           {/* Package Summary */}
-          <div className="glass-dark p-4 rounded-2xl border border-white/10">
+          <div className="glass-dark p-3.5 sm:p-4 rounded-2xl border border-white/10">
             <div className="flex items-center gap-3 mb-3">
               <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${getPackageColor(selectedPkg.slug).bg} ${getPackageColor(selectedPkg.slug).text}`}>
                 {getPackageIcon(selectedPkg.slug)}
@@ -427,7 +427,7 @@ const ScreenPackages = ({ onClose, showNotification }) => {
           ) : (
             <>
               {/* Payment Channels from SuperAdmin */}
-              <div className="glass-dark p-4 rounded-2xl border border-white/10">
+              <div className="glass-dark p-3.5 sm:p-4 rounded-2xl border border-white/10">
                 <h3 className="text-xs font-black text-gray-400 uppercase tracking-widest mb-3">ช่องทางชำระเงิน</h3>
                 {bankAccounts.length === 0 ? (
                   <div className="text-center py-6 text-xs text-amber-400 font-bold">
@@ -563,7 +563,7 @@ const ScreenPackages = ({ onClose, showNotification }) => {
   // 5. Package List Screen
   return (
     <div className="fixed inset-0 bg-[#0a0a0a] z-[60] flex flex-col max-w-md mx-auto w-full animate-slide-up">
-      <div className="py-4 px-4 border-b border-white/10 flex items-center gap-3">
+      <div className="py-3.5 px-3 sm:px-4 border-b border-white/10 flex items-center gap-3">
         <button onClick={onClose} className="text-gray-500 hover:text-white transition-colors">
           <Icons.ArrowLeft size={24} />
         </button>
@@ -573,7 +573,7 @@ const ScreenPackages = ({ onClose, showNotification }) => {
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-3 py-4 space-y-3.5 pb-32">
+      <div className="flex-1 overflow-y-auto px-2.5 sm:px-4 py-3.5 space-y-3 pb-32">
         {userVisiblePackages.map(pkg => {
           const colors = getPackageColor(pkg.slug);
           const isCurrent = currentPackage?.id === pkg.id;
@@ -583,21 +583,21 @@ const ScreenPackages = ({ onClose, showNotification }) => {
             <div
               key={pkg.id}
               onClick={() => handleSelectPackage(pkg)}
-              className={`glass-dark p-4 rounded-2xl border transition-all cursor-pointer active:scale-[0.98] ${isCurrent ? `${colors.border} ring-1 ring-gold-primary/20` : 'border-white/10 hover:border-white/20'}`}
+              className={`glass-dark p-3.5 sm:p-4 rounded-2xl border transition-all cursor-pointer active:scale-[0.98] ${isCurrent ? `${colors.border} ring-1 ring-gold-primary/20` : 'border-white/10 hover:border-white/20'}`}
             >
               {/* Header */}
-              <div className="flex items-center gap-4 mb-4">
-                <div className={`w-14 h-14 rounded-2xl flex items-center justify-center ${colors.bg} ${colors.text}`}>
+              <div className="flex items-center gap-3 mb-3">
+                <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${colors.bg} ${colors.text}`}>
                   {getPackageIcon(pkg.slug)}
                 </div>
-                <div className="flex-1">
-                  <div className="flex items-center gap-2">
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <h3 className="text-lg font-black text-white">{pkg.name}</h3>
                     {isCurrent && (
-                      <span className="px-2 py-0.5 rounded-lg gold-bg text-black text-[10px] font-black">ใช้อยู่</span>
+                      <span className="px-2 py-0.5 rounded-lg gold-bg text-black text-[0.6875rem] font-black">ใช้อยู่</span>
                     )}
                     {pkg.slug === 'yearly' && !isCurrent && (
-                      <span className="px-2 py-0.5 rounded-lg bg-green-500/20 text-green-400 text-[10px] font-black">คุ้มสุด</span>
+                      <span className="px-2 py-0.5 rounded-lg bg-green-500/20 text-green-400 text-[0.6875rem] font-black">คุ้มสุด</span>
                     )}
                   </div>
                   <p className="text-xs text-gray-500 font-bold">{pkg.description}</p>
@@ -634,7 +634,7 @@ const ScreenPackages = ({ onClose, showNotification }) => {
                       <span>
                         {feat.label}
                         {enabled && limitDays > 0 && (
-                          <span className="ml-1.5 text-[10px] font-black text-amber-400">({limitDays} วัน)</span>
+                          <span className="ml-1.5 text-[0.6875rem] font-black text-amber-400">({limitDays} วัน)</span>
                         )}
                       </span>
                     </div>

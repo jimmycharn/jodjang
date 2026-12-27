@@ -38,8 +38,8 @@ const ScreenAuth = () => {
   };
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center px-3 py-6 bg-[#0a0a0a]">
-      <div className="glass-dark p-5 rounded-2xl shadow-2xl w-full max-w-md mx-auto animate-scale-in border border-white/10">
+    <div className="min-h-screen flex flex-col items-center justify-center px-2.5 sm:px-4 py-5 bg-[#0a0a0a]">
+      <div className="glass-dark p-4 sm:p-5 rounded-2xl shadow-2xl w-full max-w-md mx-auto animate-scale-in border border-white/10">
         <div className="text-center mb-7">
           <img
             src="/icon-192.png"

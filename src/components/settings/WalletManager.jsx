@@ -87,7 +87,7 @@ const WalletManager = ({ onClose, requestConfirm }) => {
         <div className="w-6" />
       </div>
 
-      <div className="px-4 py-5 flex-1 overflow-y-auto bg-[#0a0a0a] pb-32">
+      <div className="px-2.5 sm:px-4 py-4 flex-1 overflow-y-auto bg-[#0a0a0a] pb-32">
         {/* Add Button at Top */}
         <button
           onClick={() => openEditor(null)}
@@ -106,18 +106,18 @@ const WalletManager = ({ onClose, requestConfirm }) => {
               onDragOver={(e) => onDragOver(e, index)}
               onDragEnd={onDragEnd}
               onClick={() => openEditor(w)}
-              className={`glass-dark p-4 rounded-2xl flex justify-between items-center border border-white/10 hover:border-gold-primary/30 transition-all cursor-pointer group select-none ${draggedItem === w ? 'opacity-50 scale-95 border-gold-primary border-dashed' : ''}`}
+              className={`glass-dark p-3.5 sm:p-4 rounded-2xl flex justify-between items-center border border-white/10 hover:border-gold-primary/30 transition-all cursor-pointer group select-none ${draggedItem === w ? 'opacity-50 scale-95 border-gold-primary border-dashed' : ''}`}
             >
-              <div className="flex items-center gap-5 pointer-events-none">
+              <div className="flex items-center gap-3.5 pointer-events-none min-w-0">
                 <div
-                  className="w-12 h-12 rounded-2xl flex items-center justify-center text-black shadow-lg group-hover:scale-110 transition-transform"
+                  className="w-11 h-11 shrink-0 rounded-2xl flex items-center justify-center text-black shadow-lg group-hover:scale-105 transition-transform"
                   style={{ backgroundColor: w.color, boxShadow: `0 6px 15px -4px ${w.color}66` }}
                 >
-                  <Icons.Wallet size={24} />
+                  <Icons.Wallet size={22} />
                 </div>
-                <span className="font-black text-white text-sm">{w.name}</span>
+                <span className="font-black text-white text-sm truncate">{w.name}</span>
               </div>
-              <div className="flex items-center gap-4">
+              <div className="flex items-center gap-2.5 shrink-0">
                 <span className="text-gold-primary font-black text-sm pointer-events-none">
                   ฿{(w.initialbalance || 0).toLocaleString()}
                 </span>
@@ -143,48 +143,48 @@ const WalletManager = ({ onClose, requestConfirm }) => {
 
       {isModalOpen && (
         <div className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm flex items-end justify-center">
-          <div className="glass-dark w-full max-w-md rounded-t-[3rem] p-8 pb-36 animate-slide-up border-t border-white/10 shadow-2xl max-h-[90vh] overflow-y-auto">
-            <h3 className="text-2xl font-black text-white mb-8 tracking-tight">ข้อมูลกระเป๋าเงิน</h3>
-            <div className="space-y-6">
+          <div className="glass-dark w-full max-w-md rounded-t-3xl p-4 sm:p-6 pb-36 animate-slide-up border-t border-white/10 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <h3 className="text-xl font-black text-white mb-5 tracking-tight">ข้อมูลกระเป๋าเงิน</h3>
+            <div className="space-y-4">
               <div>
-                <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-2 block">ชื่อกระเป๋าเงิน</label>
+                <label className="text-xs font-black text-gray-500 uppercase tracking-wider mb-1.5 block">ชื่อกระเป๋าเงิน</label>
                 <input
                   type="text"
                   value={tempName}
                   onChange={e => setTempName(e.target.value)}
-                  className="w-full p-5 bg-white/5 border border-white/10 rounded-2xl outline-none font-black text-white focus:border-gold-primary/30 transition-all"
+                  className="w-full p-3.5 bg-white/5 border border-white/10 rounded-xl outline-none font-black text-sm text-white focus:border-gold-primary/30 transition-all"
                   placeholder="เช่น เงินสด, บัญชีหลัก..."
                 />
               </div>
               <div>
-                <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-2 block">ยอดเงินเริ่มต้น</label>
+                <label className="text-xs font-black text-gray-500 uppercase tracking-wider mb-1.5 block">ยอดเงินเริ่มต้น</label>
                 <input
                   type="number"
                   value={tempBalance}
                   onChange={e => setTempBalance(e.target.value)}
-                  className="w-full p-5 bg-white/5 border border-white/10 rounded-2xl outline-none font-black text-white focus:border-gold-primary/30 transition-all"
+                  className="w-full p-3.5 bg-white/5 border border-white/10 rounded-xl outline-none font-black text-sm text-white focus:border-gold-primary/30 transition-all"
                   placeholder="0.00"
                 />
               </div>
               <div>
-                <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-2 block">สีประจำกระเป๋า</label>
+                <label className="text-xs font-black text-gray-500 uppercase tracking-wider mb-1.5 block">สีประจำกระเป๋า</label>
                 <input
                   type="color"
                   value={tempColor}
                   onChange={e => setTempColor(e.target.value)}
-                  className="w-full h-14 bg-transparent border-none cursor-pointer rounded-2xl overflow-hidden"
+                  className="w-full h-12 bg-transparent border-none cursor-pointer rounded-xl overflow-hidden"
                 />
               </div>
-              <div className="pt-4 space-y-3">
+              <div className="pt-2 space-y-2.5">
                 <button
                   onClick={handleSave}
-                  className="w-full py-5 gold-bg text-black rounded-2xl font-black text-lg shadow-xl shadow-gold-900/20"
+                  className="w-full py-3.5 gold-bg text-black rounded-xl font-black text-base shadow-xl shadow-gold-900/20"
                 >
                   บันทึกข้อมูล
                 </button>
                 <button
                   onClick={() => setIsModalOpen(false)}
-                  className="w-full py-4 text-gray-500 font-black text-sm hover:text-white transition-colors"
+                  className="w-full py-3 text-gray-500 font-black text-sm hover:text-white transition-colors"
                 >
                   ยกเลิก
                 </button>

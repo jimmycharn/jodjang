@@ -29,23 +29,23 @@ const ScreenMe = ({ onOpenAdmin, showNotification }) => {
   };
 
   return (
-    <div className="px-4 pt-12 bg-[#0a0a0a] min-h-screen flex flex-col items-center max-w-md mx-auto w-full">
-      <div className="relative mb-6">
-        <div className="w-28 h-28 gold-bg rounded-2xl flex items-center justify-center text-black shadow-2xl shadow-gold-900/40 animate-pulse-slow">
-          <Icons.User size={56} />
+    <div className="px-2.5 sm:px-4 pt-10 bg-[#0a0a0a] min-h-screen flex flex-col items-center max-w-md mx-auto w-full">
+      <div className="relative mb-5">
+        <div className="w-24 h-24 gold-bg rounded-2xl flex items-center justify-center text-black shadow-2xl shadow-gold-900/40 animate-pulse-slow">
+          <Icons.User size={48} />
         </div>
-        <div className="absolute -bottom-2 -right-2 w-9 h-9 bg-green-500 border-4 border-[#0a0a0a] rounded-full"></div>
+        <div className="absolute -bottom-2 -right-2 w-8 h-8 bg-green-500 border-4 border-[#0a0a0a] rounded-full"></div>
       </div>
       
-      <h2 className="text-3xl font-black text-white tracking-tight mb-1">{user?.name}</h2>
+      <h2 className="text-2xl font-black text-white tracking-tight mb-1">{user?.name}</h2>
       <p className="text-gold-primary font-bold text-sm mb-1 opacity-80">{user?.email || user?.username}</p>
-      <div className="flex items-center gap-2 mb-6">
+      <div className="flex items-center gap-2 mb-5">
         {isAdmin && (
           <span className="px-3 py-1 rounded-xl gold-bg text-black text-xs font-black">ADMIN</span>
         )}
       </div>
 
-      <div className="w-full space-y-3 pb-32">
+      <div className="w-full space-y-2.5 pb-32">
         {/* Admin Dashboard Button (top priority for admins) */}
         {isAdmin && (
           <button
@@ -60,13 +60,13 @@ const ScreenMe = ({ onOpenAdmin, showNotification }) => {
         {/* Current Package Card - Clean minimal layout */}
         <div
           onClick={() => setShowPackages(true)}
-          className="w-full glass-dark p-4 rounded-2xl border border-white/10 cursor-pointer hover:border-gold-primary/30 transition-all active:scale-[0.98]"
+          className="w-full glass-dark p-3.5 sm:p-4 rounded-2xl border border-white/10 cursor-pointer hover:border-gold-primary/30 transition-all active:scale-[0.98]"
         >
-          <div className="flex items-center justify-between gap-2 mb-3">
-            <span className="text-[11px] font-bold text-gray-500">แพ็คเกจปัจจุบัน</span>
+          <div className="flex items-center justify-between gap-2 mb-2.5">
+            <span className="text-xs font-bold text-gray-500">แพ็คเกจปัจจุบัน</span>
             <div className="flex items-center gap-2">
               {isPremium && (
-                <span className="px-2 py-0.5 rounded-full bg-green-500/15 text-green-500 text-[10px] font-black tracking-wide">
+                <span className="px-2 py-0.5 rounded-full bg-green-500/15 text-green-500 text-[0.6875rem] font-black tracking-wide">
                   ACTIVE
                 </span>
               )}
@@ -88,7 +88,7 @@ const ScreenMe = ({ onOpenAdmin, showNotification }) => {
                     <Icons.Clock size={12} className="shrink-0" />
                     {daysLeft <= 0 ? 'หมดอายุแล้ว' : `เหลือ ${daysLeft} วัน`}
                   </span>
-                  <span className="text-gray-500 text-[11px] whitespace-nowrap">
+                  <span className="text-gray-500 text-xs whitespace-nowrap">
                     ถึง {formatThaiDate(subscription.expires_at)}
                   </span>
                 </div>
@@ -104,7 +104,7 @@ const ScreenMe = ({ onOpenAdmin, showNotification }) => {
         {/* Profile Settings Button */}
         <div
           onClick={() => setShowProfileSettings(true)}
-          className="w-full glass-dark p-4 rounded-2xl border border-white/10 cursor-pointer hover:border-gold-primary/30 transition-all active:scale-[0.98] flex items-center justify-between gap-3"
+          className="w-full glass-dark p-3.5 sm:p-4 rounded-2xl border border-white/10 cursor-pointer hover:border-gold-primary/30 transition-all active:scale-[0.98] flex items-center justify-between gap-3"
         >
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-11 h-11 rounded-xl bg-gold-primary/15 text-gold-primary flex items-center justify-center shrink-0">

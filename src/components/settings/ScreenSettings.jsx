@@ -25,37 +25,37 @@ const ScreenSettings = ({ showNotification, requestConfirm }) => {
   useBackHandler(showRecurringManager, () => setShowRecurringManager(false));
 
   return (
-    <div className="px-4 pt-8 pb-40 bg-[#0a0a0a] min-h-screen max-w-md mx-auto w-full">
-      <h2 className="text-3xl font-black mb-6 tracking-tight text-white px-1">ตั้งค่า</h2>
+    <div className="px-2.5 sm:px-4 pt-5 pb-40 bg-[#0a0a0a] min-h-screen max-w-md mx-auto w-full">
+      <h2 className="text-2xl font-black mb-5 tracking-tight text-white px-0.5">ตั้งค่า</h2>
       
-      <div className="space-y-3">
+      <div className="space-y-2.5">
         {/* Theme Toggle */}
         <div
           onClick={toggleTheme}
-          className="flex items-center justify-between p-4 glass-dark rounded-2xl cursor-pointer border border-white/5 hover:border-gold-primary/30 transition-all group"
+          className="flex items-center justify-between p-3.5 sm:p-4 glass-dark rounded-2xl cursor-pointer border border-white/5 hover:border-gold-primary/30 transition-all group"
         >
-          <div className="flex items-center gap-4">
-            <div className={`w-12 h-12 rounded-2xl flex items-center justify-center group-hover:scale-110 transition-transform ${theme === 'dark' ? 'bg-gold-primary/10 text-gold-primary' : 'bg-blue-500/10 text-blue-500'}`}>
-              {theme === 'dark' ? <Icons.Sparkles size={24} /> : <Icons.Settings size={24} />}
+          <div className="flex items-center gap-3 min-w-0">
+            <div className={`w-11 h-11 shrink-0 rounded-2xl flex items-center justify-center group-hover:scale-105 transition-transform ${theme === 'dark' ? 'bg-gold-primary/10 text-gold-primary' : 'bg-blue-500/10 text-blue-500'}`}>
+              {theme === 'dark' ? <Icons.Sparkles size={22} /> : <Icons.Settings size={22} />}
             </div>
-            <div>
+            <div className="min-w-0">
               <div className="font-black text-sm text-white">โหมดสี (Theme)</div>
               <div className="text-xs text-gray-500 font-bold">{theme === 'dark' ? 'Dark Mode (สีเข้ม)' : 'Light Mode (สีสว่าง)'}</div>
             </div>
           </div>
-          <div className={`w-12 h-6 rounded-full p-1 transition-colors ${theme === 'dark' ? 'bg-gray-700' : 'bg-blue-500'}`}>
+          <div className={`w-12 h-6 shrink-0 rounded-full p-1 transition-colors ${theme === 'dark' ? 'bg-gray-700' : 'bg-blue-500'}`}>
             <div className={`w-4 h-4 rounded-full bg-white shadow-sm transition-transform ${theme === 'dark' ? 'translate-x-0' : 'translate-x-6'}`}></div>
           </div>
         </div>
 
         {/* Font Size Selector */}
-        <div className="p-4 glass-dark rounded-2xl border border-white/5 space-y-3.5">
+        <div className="p-3.5 sm:p-4 glass-dark rounded-2xl border border-white/5 space-y-3">
           <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 rounded-2xl bg-gold-primary/10 text-gold-primary flex items-center justify-center font-black text-lg">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-11 h-11 shrink-0 rounded-2xl bg-gold-primary/10 text-gold-primary flex items-center justify-center font-black text-lg">
                 ก
               </div>
-              <div>
+              <div className="min-w-0">
                 <div className="font-black text-sm text-white">ขนาดตัวอักษร</div>
                 <div className="text-xs text-gray-500 font-bold">ปรับขนาดข้อความให้เหมาะกับหน้าจอ</div>
               </div>
@@ -93,32 +93,32 @@ const ScreenSettings = ({ showNotification, requestConfirm }) => {
         {/* Recurring Transactions */}
         <div
           onClick={() => setShowRecurringManager(true)}
-          className="flex items-center justify-between p-4 glass-dark rounded-2xl cursor-pointer border border-white/5 hover:border-gold-primary/30 transition-all group"
+          className="flex items-center justify-between p-3.5 sm:p-4 glass-dark rounded-2xl cursor-pointer border border-white/5 hover:border-gold-primary/30 transition-all group"
         >
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-gold-primary/10 flex items-center justify-center text-gold-primary group-hover:scale-110 transition-transform">
-              <Icons.Repeat size={24} />
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-11 h-11 shrink-0 rounded-2xl bg-gold-primary/10 flex items-center justify-center text-gold-primary group-hover:scale-105 transition-transform">
+              <Icons.Repeat size={22} />
             </div>
-            <div>
+            <div className="min-w-0">
               <div className="font-black text-sm text-white">รายการประจำ (รายเดือน)</div>
               <div className="text-xs text-gray-500 font-bold">เงินเดือน ค่าเช่า ค่าเน็ต บันทึกอัตโนมัติ</div>
             </div>
           </div>
-          <Icons.ChevronRight className="text-gray-600" />
+          <Icons.ChevronRight className="text-gray-600 shrink-0" />
         </div>
 
         {/* Category Manager */}
         <div
           onClick={() => setShowCategoryManager(true)}
-          className="flex items-center justify-between p-4 glass-dark rounded-2xl cursor-pointer border border-white/5 hover:border-gold-primary/30 transition-all group"
+          className="flex items-center justify-between p-3.5 sm:p-4 glass-dark rounded-2xl cursor-pointer border border-white/5 hover:border-gold-primary/30 transition-all group"
         >
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-gold-primary/10 flex items-center justify-center text-gold-primary group-hover:scale-110 transition-transform">
-              <Icons.List size={24} />
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-11 h-11 shrink-0 rounded-2xl bg-gold-primary/10 flex items-center justify-center text-gold-primary group-hover:scale-105 transition-transform">
+              <Icons.List size={22} />
             </div>
             <span className="font-black text-sm text-white">จัดการหมวดหมู่</span>
           </div>
-          <Icons.ChevronRight className="text-gray-600" />
+          <Icons.ChevronRight className="text-gray-600 shrink-0" />
         </div>
 
         {/* Wallet Manager */}
@@ -130,18 +130,18 @@ const ScreenSettings = ({ showNotification, requestConfirm }) => {
             }
             setShowWalletManager(true);
           }}
-          className={`flex items-center justify-between p-4 glass-dark rounded-2xl cursor-pointer border transition-all group ${!pkgFeatures.wallet_edit ? 'border-white/5 opacity-50' : 'border-white/5 hover:border-gold-primary/30'}`}
+          className={`flex items-center justify-between p-3.5 sm:p-4 glass-dark rounded-2xl cursor-pointer border transition-all group ${!pkgFeatures.wallet_edit ? 'border-white/5 opacity-50' : 'border-white/5 hover:border-gold-primary/30'}`}
         >
-          <div className="flex items-center gap-4">
-            <div className={`w-12 h-12 rounded-2xl flex items-center justify-center group-hover:scale-110 transition-transform ${!pkgFeatures.wallet_edit ? 'bg-gray-500/10 text-gray-500' : 'bg-gold-primary/10 text-gold-primary'}`}>
-              <Icons.Wallet size={24} />
+          <div className="flex items-center gap-3 min-w-0">
+            <div className={`w-11 h-11 shrink-0 rounded-2xl flex items-center justify-center group-hover:scale-105 transition-transform ${!pkgFeatures.wallet_edit ? 'bg-gray-500/10 text-gray-500' : 'bg-gold-primary/10 text-gold-primary'}`}>
+              <Icons.Wallet size={22} />
             </div>
-            <div>
+            <div className="min-w-0">
               <span className="font-black text-sm text-white">จัดการกระเป๋าเงิน</span>
-              {!pkgFeatures.wallet_edit && <div className="text-[10px] text-red-400 font-bold flex items-center gap-1"><Icons.Lock size={10} /> ต้องอัพเกรดแพ็คเกจ</div>}
+              {!pkgFeatures.wallet_edit && <div className="text-[0.6875rem] text-red-400 font-bold flex items-center gap-1"><Icons.Lock size={10} /> ต้องอัพเกรดแพ็คเกจ</div>}
             </div>
           </div>
-          {!pkgFeatures.wallet_edit ? <Icons.Lock size={16} className="text-gray-600" /> : <Icons.ChevronRight className="text-gray-600" />}
+          {!pkgFeatures.wallet_edit ? <Icons.Lock size={16} className="text-gray-600 shrink-0" /> : <Icons.ChevronRight className="text-gray-600 shrink-0" />}
         </div>
 
         {/* Transfer */}
@@ -153,18 +153,18 @@ const ScreenSettings = ({ showNotification, requestConfirm }) => {
             }
             setShowTransferModal(true);
           }}
-          className={`flex items-center justify-between p-4 glass-dark rounded-2xl cursor-pointer border transition-all group ${!pkgFeatures.transfer ? 'border-white/5 opacity-50' : 'border-white/5 hover:border-gold-primary/30'}`}
+          className={`flex items-center justify-between p-3.5 sm:p-4 glass-dark rounded-2xl cursor-pointer border transition-all group ${!pkgFeatures.transfer ? 'border-white/5 opacity-50' : 'border-white/5 hover:border-gold-primary/30'}`}
         >
-          <div className="flex items-center gap-4">
-            <div className={`w-12 h-12 rounded-2xl flex items-center justify-center group-hover:scale-110 transition-transform ${!pkgFeatures.transfer ? 'bg-gray-500/10 text-gray-500' : 'bg-gold-primary/10 text-gold-primary'}`}>
-              <Icons.TrendingUp size={24} />
+          <div className="flex items-center gap-3 min-w-0">
+            <div className={`w-11 h-11 shrink-0 rounded-2xl flex items-center justify-center group-hover:scale-105 transition-transform ${!pkgFeatures.transfer ? 'bg-gray-500/10 text-gray-500' : 'bg-gold-primary/10 text-gold-primary'}`}>
+              <Icons.TrendingUp size={22} />
             </div>
-            <div>
+            <div className="min-w-0">
               <span className="font-black text-sm text-white">โอนเงินระหว่างกระเป๋า</span>
-              {!pkgFeatures.transfer && <div className="text-[10px] text-red-400 font-bold flex items-center gap-1"><Icons.Lock size={10} /> ต้องอัพเกรดแพ็คเกจ</div>}
+              {!pkgFeatures.transfer && <div className="text-[0.6875rem] text-red-400 font-bold flex items-center gap-1"><Icons.Lock size={10} /> ต้องอัพเกรดแพ็คเกจ</div>}
             </div>
           </div>
-          {!pkgFeatures.transfer ? <Icons.Lock size={16} className="text-gray-600" /> : <Icons.ChevronRight className="text-gray-600" />}
+          {!pkgFeatures.transfer ? <Icons.Lock size={16} className="text-gray-600 shrink-0" /> : <Icons.ChevronRight className="text-gray-600 shrink-0" />}
         </div>
 
         {/* Export */}
@@ -176,18 +176,18 @@ const ScreenSettings = ({ showNotification, requestConfirm }) => {
             }
             setShowExportModal(true);
           }}
-          className={`flex items-center justify-between p-4 glass-dark rounded-2xl cursor-pointer border transition-all group ${!pkgFeatures.csv_export ? 'border-white/5 opacity-50' : 'border-white/5 hover:border-gold-primary/30'}`}
+          className={`flex items-center justify-between p-3.5 sm:p-4 glass-dark rounded-2xl cursor-pointer border transition-all group ${!pkgFeatures.csv_export ? 'border-white/5 opacity-50' : 'border-white/5 hover:border-gold-primary/30'}`}
         >
-          <div className="flex items-center gap-4">
-            <div className={`w-12 h-12 rounded-2xl flex items-center justify-center group-hover:scale-110 transition-transform ${!pkgFeatures.csv_export ? 'bg-gray-500/10 text-gray-500' : 'bg-gold-primary/10 text-gold-primary'}`}>
-              <Icons.Download size={24} />
+          <div className="flex items-center gap-3 min-w-0">
+            <div className={`w-11 h-11 shrink-0 rounded-2xl flex items-center justify-center group-hover:scale-105 transition-transform ${!pkgFeatures.csv_export ? 'bg-gray-500/10 text-gray-500' : 'bg-gold-primary/10 text-gold-primary'}`}>
+              <Icons.Download size={22} />
             </div>
-            <div>
+            <div className="min-w-0">
               <span className="font-black text-sm text-white">ส่งออกข้อมูล (CSV)</span>
-              {!pkgFeatures.csv_export && <div className="text-[10px] text-red-400 font-bold flex items-center gap-1"><Icons.Lock size={10} /> ต้องอัพเกรดแพ็คเกจ</div>}
+              {!pkgFeatures.csv_export && <div className="text-[0.6875rem] text-red-400 font-bold flex items-center gap-1"><Icons.Lock size={10} /> ต้องอัพเกรดแพ็คเกจ</div>}
             </div>
           </div>
-          {!pkgFeatures.csv_export ? <Icons.Lock size={16} className="text-gray-600" /> : <Icons.ChevronRight className="text-gray-600" />}
+          {!pkgFeatures.csv_export ? <Icons.Lock size={16} className="text-gray-600 shrink-0" /> : <Icons.ChevronRight className="text-gray-600 shrink-0" />}
         </div>
       </div>
 

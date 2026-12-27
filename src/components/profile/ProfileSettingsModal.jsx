@@ -100,21 +100,21 @@ const ProfileSettingsModal = ({ onClose, showNotification }) => {
         <div className="w-6" />
       </div>
 
-      <div className="flex-1 overflow-y-auto px-3 py-4 space-y-4 pb-32">
+      <div className="flex-1 overflow-y-auto px-2.5 sm:px-4 py-3.5 space-y-3.5 pb-32">
         {/* Section 1: Change Display Name */}
-        <form onSubmit={handleSaveName} className="glass-dark p-4 rounded-2xl border border-white/10 space-y-3.5">
+        <form onSubmit={handleSaveName} className="glass-dark p-3.5 sm:p-4 rounded-2xl border border-white/10 space-y-3">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-gold-primary/15 text-gold-primary flex items-center justify-center shrink-0">
               <Icons.User size={18} />
             </div>
             <div>
               <h3 className="text-sm font-black text-white">ข้อมูลส่วนตัว</h3>
-              <p className="text-[11px] text-gray-500 font-bold break-all">{user?.email || user?.username}</p>
+              <p className="text-xs text-gray-500 font-bold break-all">{user?.email || user?.username}</p>
             </div>
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest ml-1">ชื่อที่แสดง</label>
+            <label className="text-xs font-black text-gray-500 uppercase tracking-wider ml-1">ชื่อที่แสดง</label>
             <input
               type="text"
               value={name}
@@ -135,21 +135,21 @@ const ProfileSettingsModal = ({ onClose, showNotification }) => {
         </form>
 
         {/* Section 1.5: Own Bank Account Names (for AI Slip Income/Expense Detection) */}
-        <form onSubmit={handleSaveBankNames} className="glass-dark p-4 rounded-2xl border border-white/10 space-y-3.5">
+        <form onSubmit={handleSaveBankNames} className="glass-dark p-3.5 sm:p-4 rounded-2xl border border-white/10 space-y-3">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-green-500/15 text-green-500 flex items-center justify-center shrink-0">
               <Icons.CreditCard size={18} />
             </div>
             <div>
               <h3 className="text-sm font-black text-white">ชื่อบัญชีธนาคารของฉัน</h3>
-              <p className="text-[11px] text-gray-500 font-bold leading-snug">
+              <p className="text-xs text-gray-500 font-bold leading-snug">
                 ช่วยให้ AI แยกสลิปโอนเงินว่าเป็นรายรับหรือรายจ่ายได้แม่นยำขึ้น
               </p>
             </div>
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest ml-1">
+            <label className="text-xs font-black text-gray-500 uppercase tracking-wider ml-1">
               ชื่อ-นามสกุล (ใส่หลายชื่อคั่นด้วยเครื่องหมาย , ได้)
             </label>
             <input
@@ -159,7 +159,7 @@ const ProfileSettingsModal = ({ onClose, showNotification }) => {
               placeholder="เช่น ยุทธศักดิ์ ทองมั่นคง, Yuttasak"
               className="w-full p-3.5 bg-white/5 border border-white/10 rounded-xl outline-none font-bold text-white text-sm focus:border-gold-primary/40 transition-all"
             />
-            <p className="text-[10px] text-gray-500 font-bold leading-relaxed px-1">
+            <p className="text-[0.6875rem] text-gray-500 font-bold leading-relaxed px-1">
               • ถ้าผู้รับในสลิปตรงกับชื่อนี้ → บันทึกเป็น <span className="text-green-500">รายรับ</span><br />
               • ถ้าผู้โอนในสลิปตรงกับชื่อนี้ → บันทึกเป็น <span className="text-red-400">รายจ่าย</span>
             </p>
@@ -175,7 +175,7 @@ const ProfileSettingsModal = ({ onClose, showNotification }) => {
         </form>
 
         {/* Section 2: Change Password & Forgot Password */}
-        <form onSubmit={handleChangePassword} className="glass-dark p-4 rounded-2xl border border-white/10 space-y-3.5">
+        <form onSubmit={handleChangePassword} className="glass-dark p-3.5 sm:p-4 rounded-2xl border border-white/10 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
               <div className="w-9 h-9 rounded-xl bg-blue-500/15 text-blue-400 flex items-center justify-center shrink-0">
@@ -183,7 +183,7 @@ const ProfileSettingsModal = ({ onClose, showNotification }) => {
               </div>
               <div>
                 <h3 className="text-sm font-black text-white">เปลี่ยนรหัสผ่าน</h3>
-                <p className="text-[11px] text-gray-500 font-bold">รหัสผ่านใหม่อย่างน้อย 6 ตัวอักษร</p>
+                <p className="text-xs text-gray-500 font-bold">รหัสผ่านใหม่อย่างน้อย 6 ตัวอักษร</p>
               </div>
             </div>
             <button
@@ -197,7 +197,7 @@ const ProfileSettingsModal = ({ onClose, showNotification }) => {
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest ml-1">รหัสผ่านปัจจุบัน</label>
+            <label className="text-xs font-black text-gray-500 uppercase tracking-wider ml-1">รหัสผ่านปัจจุบัน</label>
             <input
               type={showPasswords ? 'text' : 'password'}
               value={currentPassword}
@@ -208,7 +208,7 @@ const ProfileSettingsModal = ({ onClose, showNotification }) => {
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest ml-1">รหัสผ่านใหม่</label>
+            <label className="text-xs font-black text-gray-500 uppercase tracking-wider ml-1">รหัสผ่านใหม่</label>
             <input
               type={showPasswords ? 'text' : 'password'}
               value={newPassword}
@@ -220,7 +220,7 @@ const ProfileSettingsModal = ({ onClose, showNotification }) => {
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest ml-1">ยืนยันรหัสผ่านใหม่</label>
+            <label className="text-xs font-black text-gray-500 uppercase tracking-wider ml-1">ยืนยันรหัสผ่านใหม่</label>
             <input
               type={showPasswords ? 'text' : 'password'}
               value={confirmPassword}
@@ -240,7 +240,7 @@ const ProfileSettingsModal = ({ onClose, showNotification }) => {
           </button>
 
           <div className="pt-3 border-t border-white/5 text-center space-y-2">
-            <p className="text-[11px] text-gray-500 font-bold">จำรหัสผ่านเดิมไม่ได้?</p>
+            <p className="text-xs text-gray-500 font-bold">จำรหัสผ่านเดิมไม่ได้?</p>
             <button
               type="button"
               disabled={sendingReset}

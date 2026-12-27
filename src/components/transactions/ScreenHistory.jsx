@@ -220,15 +220,15 @@ const ScreenHistory = ({
   };
 
   return (
-    <div className="pb-40 pt-6 px-4 min-h-screen bg-[#0a0a0a] flex flex-col max-w-md mx-auto w-full">
+    <div className="pb-40 pt-5 px-2.5 sm:px-4 min-h-screen bg-[#0a0a0a] flex flex-col max-w-md mx-auto w-full">
       {/* Wallet Filter with Balances */}
-      <div className="flex items-center mb-6 overflow-x-auto gap-3 hide-scroll pb-2">
+      <div className="flex items-center mb-5 overflow-x-auto gap-2 hide-scroll pb-1.5">
         <button
           onClick={() => setActiveWalletId('all')}
-          className={`px-5 py-2.5 rounded-2xl text-left whitespace-nowrap transition-all border ${activeWalletId === 'all' ? 'gold-bg text-black border-gold-primary shadow-lg shadow-gold-900/20' : 'bg-white/5 text-gray-400 border-white/5'}`}
+          className={`px-4 py-2 rounded-2xl text-left whitespace-nowrap transition-all border ${activeWalletId === 'all' ? 'gold-bg text-black border-gold-primary shadow-lg shadow-gold-900/20' : 'bg-white/5 text-gray-400 border-white/5'}`}
         >
           <div className="font-black text-xs">ทั้งหมด</div>
-          <div className={`text-[10px] font-bold mt-0.5 ${activeWalletId === 'all' ? 'text-black/75' : 'text-gray-500'}`}>
+          <div className={`text-[0.6875rem] font-bold mt-0.5 ${activeWalletId === 'all' ? 'text-black/75' : 'text-gray-500'}`}>
             {formatCurrency(walletBalances.total)}
           </div>
         </button>
@@ -236,10 +236,10 @@ const ScreenHistory = ({
           <button
             key={w.id}
             onClick={() => setActiveWalletId(w.id)}
-            className={`px-5 py-2.5 rounded-2xl text-left whitespace-nowrap transition-all border ${activeWalletId === w.id ? 'gold-bg text-black border-gold-primary shadow-lg shadow-gold-900/20' : 'bg-white/5 text-gray-400 border-white/5'}`}
+            className={`px-4 py-2 rounded-2xl text-left whitespace-nowrap transition-all border ${activeWalletId === w.id ? 'gold-bg text-black border-gold-primary shadow-lg shadow-gold-900/20' : 'bg-white/5 text-gray-400 border-white/5'}`}
           >
             <div className="font-black text-xs">{w.name}</div>
-            <div className={`text-[10px] font-bold mt-0.5 ${activeWalletId === w.id ? 'text-black/75' : 'text-gray-500'}`}>
+            <div className={`text-[0.6875rem] font-bold mt-0.5 ${activeWalletId === w.id ? 'text-black/75' : 'text-gray-500'}`}>
               {formatCurrency(walletBalances.byId[w.id] ?? 0)}
             </div>
           </button>
@@ -247,10 +247,10 @@ const ScreenHistory = ({
       </div>
 
       {/* Header & Collapsible Filters */}
-      <div className="mb-6 space-y-4">
-        <div className="flex justify-between items-end">
-          <div className="flex items-center gap-2.5">
-            <h2 className="text-3xl font-black text-white tracking-tight">ประวัติ</h2>
+      <div className="mb-4 space-y-3">
+        <div className="flex justify-between items-end px-0.5">
+          <div className="flex items-center gap-2">
+            <h2 className="text-2xl font-black text-white tracking-tight">ประวัติ</h2>
             <button
               onClick={() => setShowSearch(!showSearch)}
               title="ค้นหา"
@@ -265,14 +265,14 @@ const ScreenHistory = ({
             >
               <Icons.SlidersHorizontal size={18} />
               {activeFilterCount > 0 && (
-                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-red-500 text-white text-[9px] font-black flex items-center justify-center">
+                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-red-500 text-white text-[0.625rem] font-black flex items-center justify-center">
                   {activeFilterCount}
                 </span>
               )}
             </button>
           </div>
           <div className="text-right">
-            <div className="text-xs font-black text-gray-500 uppercase tracking-widest mb-1">ยอดรวมช่วงนี้</div>
+            <div className="text-xs font-black text-gray-500 uppercase tracking-wider mb-0.5">ยอดรวมช่วงนี้</div>
             <div className={`text-lg font-black ${totalFiltered >= 0 ? 'gold-text' : 'text-red-500'}`}>
               {formatCurrency(totalFiltered)}
             </div>
@@ -318,9 +318,9 @@ const ScreenHistory = ({
         )}
 
         {showFilters && (
-          <div className="glass-dark rounded-2xl p-4 border border-white/10 space-y-4 animate-fade-in">
+          <div className="glass-dark rounded-2xl p-3.5 sm:p-4 border border-white/10 space-y-3 animate-fade-in">
             <div className="flex justify-between items-center">
-              <span className="text-[11px] font-black text-gray-400 uppercase tracking-widest">ตัวกรองรายการ</span>
+              <span className="text-xs font-black text-gray-400 uppercase tracking-wider">ตัวกรองรายการ</span>
               {activeFilterCount > 0 && (
                 <button onClick={resetFilters} className="text-xs font-black gold-text">
                   รีเซ็ตทั้งหมด
@@ -375,12 +375,12 @@ const ScreenHistory = ({
       </div>
 
       {/* Transaction List */}
-      <div className="space-y-8">
+      <div className="space-y-5">
         {Object.keys(grouped).map(date => {
           const dailySummary = getDailySummary(grouped[date]);
           return (
             <div key={date}>
-              <div className="flex justify-between items-center mb-4 px-2">
+              <div className="flex justify-between items-center mb-2.5 px-1">
                 <div className="text-xs font-black text-gray-600 uppercase tracking-[0.15em]">
                   {new Date(date).toLocaleDateString('th-TH', { dateStyle: 'long' })}
                 </div>
@@ -414,7 +414,7 @@ const ScreenHistory = ({
                       onMouseDown={() => handleLongPressStart(t.id)}
                       onMouseUp={handleLongPressEnd}
                       onMouseLeave={handleLongPressEnd}
-                      className={`p-5 flex justify-between items-center gap-3 border-b border-white/5 last:border-0 transition-all duration-300 cursor-pointer group select-none ${
+                      className={`p-3.5 sm:p-4 flex justify-between items-center gap-2.5 border-b border-white/5 last:border-0 transition-all duration-300 cursor-pointer group select-none ${
                         isSelected
                           ? 'bg-gold-primary/10'
                           : highlightedTxId === t.id
@@ -422,14 +422,14 @@ const ScreenHistory = ({
                           : 'active:bg-white/5'
                       }`}
                     >
-                      <div className="flex items-center gap-4 min-w-0 flex-1">
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
                         {selectMode && (
                           <div className={`w-6 h-6 rounded-lg border-2 flex items-center justify-center flex-shrink-0 transition-all ${isSelected ? 'gold-bg border-gold-primary' : 'border-gray-400 bg-gray-100 dark:border-white/30 dark:bg-white/10'}`}>
                             {isSelected && <Icons.Check size={14} className="text-black" />}
                           </div>
                         )}
                         <div
-                          className="w-12 h-12 shrink-0 rounded-2xl text-white flex items-center justify-center font-black text-lg shadow-lg group-hover:scale-110 transition-transform"
+                          className="w-11 h-11 shrink-0 rounded-2xl text-white flex items-center justify-center font-black text-base shadow-lg group-hover:scale-105 transition-transform"
                           style={{ backgroundColor: cat.color, boxShadow: `0 6px 15px -4px ${cat.color}66` }}
                         >
                           {cat.name[0]}

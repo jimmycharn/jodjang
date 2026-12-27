@@ -471,9 +471,9 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
   }
 
   return (
-    <div className="pb-32 pt-6 px-4 min-h-screen bg-[#0a0a0a] flex flex-col max-w-md mx-auto w-full">
+    <div className="pb-32 pt-5 px-2.5 sm:px-4 min-h-screen bg-[#0a0a0a] flex flex-col max-w-md mx-auto w-full">
       {/* Header */}
-      <div className="flex items-center gap-4 mb-8">
+      <div className="flex items-center gap-3 mb-5">
         <button onClick={onBack} className="p-2 text-gray-400 hover:text-white transition-colors">
           <Icons.ArrowLeft size={24} />
         </button>
@@ -509,7 +509,7 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
             {tab.icon}
             {tab.label}
             {tab.badge > 0 && (
-              <span className="ml-1 px-1.5 py-0.5 rounded-full bg-red-500 text-white text-[10px] font-black leading-none">
+              <span className="ml-1 px-1.5 py-0.5 rounded-full bg-red-500 text-white text-[0.6875rem] font-black leading-none">
                 {tab.badge}
               </span>
             )}
@@ -519,11 +519,11 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
 
       {/* Overview */}
       {activeView === 'overview' && (
-        <div className="space-y-6">
+        <div className="space-y-4">
           {/* Stats Cards */}
-          <div className="grid grid-cols-2 gap-4">
-            <div className="glass-dark p-5 rounded-xl border border-white/10">
-              <div className="flex items-center gap-2 mb-3">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+            <div className="glass-dark p-3.5 sm:p-4 rounded-2xl border border-white/10">
+              <div className="flex items-center gap-2 mb-2.5">
                 <div className="w-8 h-8 rounded-xl bg-blue-500/20 flex items-center justify-center">
                   <Icons.Users size={16} className="text-blue-400" />
                 </div>
@@ -532,8 +532,8 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
               <div className="text-xs text-gray-500 font-bold">ผู้ใช้ทั้งหมด</div>
             </div>
 
-            <div className="glass-dark p-5 rounded-xl border border-white/10">
-              <div className="flex items-center gap-2 mb-3">
+            <div className="glass-dark p-3.5 sm:p-4 rounded-2xl border border-white/10">
+              <div className="flex items-center gap-2 mb-2.5">
                 <div className="w-8 h-8 rounded-xl bg-green-500/20 flex items-center justify-center">
                   <Icons.Activity size={16} className="text-green-400" />
                 </div>
@@ -542,8 +542,8 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
               <div className="text-xs text-gray-500 font-bold">ใช้งานเดือนนี้</div>
             </div>
 
-            <div className="glass-dark p-5 rounded-xl border border-white/10 dark:bg-white/5 bg-red-500/10 dark:border-white/10 border-red-500/30">
-              <div className="flex items-center gap-2 mb-3">
+            <div className="glass-dark p-3.5 sm:p-4 rounded-2xl border border-white/10 dark:bg-white/5 bg-red-500/10 dark:border-white/10 border-red-500/30">
+              <div className="flex items-center gap-2 mb-2.5">
                 <div className="w-8 h-8 rounded-xl bg-red-500/20 flex items-center justify-center">
                   <Icons.TrendingUp size={16} className="text-red-400 dark:text-red-400 text-red-600" />
                 </div>
@@ -552,8 +552,8 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
               <div className="text-xs text-gray-500 dark:text-gray-500 text-red-600 font-bold">รายจ่ายเดือนนี้</div>
             </div>
 
-            <div className="glass-dark p-5 rounded-xl border border-white/10 dark:bg-white/5 bg-green-500/10 dark:border-white/10 border-green-500/30">
-              <div className="flex items-center gap-2 mb-3">
+            <div className="glass-dark p-3.5 sm:p-4 rounded-2xl border border-white/10 dark:bg-white/5 bg-green-500/10 dark:border-white/10 border-green-500/30">
+              <div className="flex items-center gap-2 mb-2.5">
                 <div className="w-8 h-8 rounded-xl bg-gold-primary/20 flex items-center justify-center">
                   <Icons.DollarSign size={16} className="text-gold-primary dark:text-gold-primary text-green-600" />
                 </div>
@@ -564,9 +564,9 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
           </div>
 
           {/* Transaction Stats */}
-          <div className="glass-dark p-6 rounded-xl border border-white/10">
-            <h3 className="text-sm font-black text-gray-400 uppercase tracking-widest mb-4">สถิติรายการ</h3>
-            <div className="space-y-4">
+          <div className="glass-dark p-3.5 sm:p-4 rounded-2xl border border-white/10">
+            <h3 className="text-xs font-black text-gray-400 uppercase tracking-wider mb-3">สถิติรายการ</h3>
+            <div className="space-y-3">
               <div className="flex justify-between items-center">
                 <span className="text-sm text-gray-400 font-bold">รายการทั้งหมด</span>
                 <span className="text-sm text-white font-black">{stats.totalTxCount.toLocaleString()} รายการ</span>
@@ -585,8 +585,8 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
           </div>
 
           {/* Top Users */}
-          <div className="glass-dark p-6 rounded-xl border border-white/10">
-            <h3 className="text-sm font-black text-gray-400 uppercase tracking-widest mb-4">ผู้ใช้ที่ใช้งานมากสุด</h3>
+          <div className="glass-dark p-3.5 sm:p-4 rounded-2xl border border-white/10">
+            <h3 className="text-xs font-black text-gray-400 uppercase tracking-wider mb-3">ผู้ใช้ที่ใช้งานมากสุด</h3>
             <div className="space-y-3">
               {userStats
                 .sort((a, b) => b.monthTx - a.monthTx)
@@ -633,7 +633,7 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
                 <Icons.SlidersHorizontal size={14} />
                 <span>กรอง</span>
                 {activeUserFilterCount > 0 && (
-                  <span className="w-4 h-4 rounded-full bg-red-500 text-white text-[10px] font-black flex items-center justify-center leading-none">
+                  <span className="w-4 h-4 rounded-full bg-red-500 text-white text-[0.6875rem] font-black flex items-center justify-center leading-none">
                     {activeUserFilterCount}
                   </span>
                 )}
@@ -675,7 +675,7 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
           {showUserFilters && (
             <div className="glass-dark p-4 rounded-2xl border border-white/10 space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-black text-gray-400">ตัวกรองผู้ใช้</span>
+                <span className="text-xs font-black text-gray-400">ตัวกรองผู้ใช้</span>
                 {(activeUserFilterCount > 0 || userSearch) && (
                   <button
                     type="button"
@@ -685,7 +685,7 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
                       setUserFilterRole('all');
                       setUserSort('newest');
                     }}
-                    className="text-[11px] font-black text-blue-500 hover:underline"
+                    className="text-xs font-black text-blue-500 hover:underline"
                   >
                     รีเซ็ตทั้งหมด
                   </button>
@@ -694,12 +694,12 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
 
               {/* Filter by Package */}
               <div>
-                <div className="text-[10px] font-bold text-gray-500 mb-1.5">แพ็คเกจ</div>
+                <div className="text-[0.6875rem] font-bold text-gray-500 mb-1.5">แพ็คเกจ</div>
                 <div className="flex gap-1.5 overflow-x-auto hide-scroll pb-0.5">
                   <button
                     type="button"
                     onClick={() => setUserFilterPkg('all')}
-                    className={`px-3 py-1.5 rounded-xl text-[11px] font-black whitespace-nowrap border transition-all ${
+                    className={`px-3 py-1.5 rounded-xl text-xs font-black whitespace-nowrap border transition-all ${
                       userFilterPkg === 'all' ? 'gold-bg text-black border-gold-primary' : 'bg-white/5 text-gray-400 border-white/10'
                     }`}
                   >
@@ -710,7 +710,7 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
                       key={pkg.id}
                       type="button"
                       onClick={() => setUserFilterPkg(pkg.id)}
-                      className={`px-3 py-1.5 rounded-xl text-[11px] font-black whitespace-nowrap border transition-all ${
+                      className={`px-3 py-1.5 rounded-xl text-xs font-black whitespace-nowrap border transition-all ${
                         userFilterPkg === pkg.id ? 'gold-bg text-black border-gold-primary' : 'bg-white/5 text-gray-400 border-white/10'
                       }`}
                     >
@@ -722,7 +722,7 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
 
               {/* Filter by Role / Status */}
               <div>
-                <div className="text-[10px] font-bold text-gray-500 mb-1.5">สถานะ / สิทธิ์</div>
+                <div className="text-[0.6875rem] font-bold text-gray-500 mb-1.5">สถานะ / สิทธิ์</div>
                 <div className="flex gap-1.5 flex-wrap">
                   {[
                     { id: 'all', label: 'ทั้งหมด' },
@@ -734,7 +734,7 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
                       key={opt.id}
                       type="button"
                       onClick={() => setUserFilterRole(opt.id)}
-                      className={`px-3 py-1.5 rounded-xl text-[11px] font-black border transition-all ${
+                      className={`px-3 py-1.5 rounded-xl text-xs font-black border transition-all ${
                         userFilterRole === opt.id ? 'gold-bg text-black border-gold-primary' : 'bg-white/5 text-gray-400 border-white/10'
                       }`}
                     >
@@ -746,7 +746,7 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
 
               {/* Sort */}
               <div>
-                <div className="text-[10px] font-bold text-gray-500 mb-1.5">เรียงลำดับ</div>
+                <div className="text-[0.6875rem] font-bold text-gray-500 mb-1.5">เรียงลำดับ</div>
                 <div className="flex gap-1.5 flex-wrap">
                   {[
                     { id: 'newest', label: 'สมัครล่าสุด' },
@@ -757,7 +757,7 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
                       key={opt.id}
                       type="button"
                       onClick={() => setUserSort(opt.id)}
-                      className={`px-3 py-1.5 rounded-xl text-[11px] font-black border transition-all ${
+                      className={`px-3 py-1.5 rounded-xl text-xs font-black border transition-all ${
                         userSort === opt.id ? 'gold-bg text-black border-gold-primary' : 'bg-white/5 text-gray-400 border-white/10'
                       }`}
                     >
@@ -806,18 +806,18 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <span className="text-sm font-black text-white truncate max-w-[160px]">{u.name || u.username}</span>
                       {u.role === 'admin' && (
-                        <span className="px-1.5 py-0.5 rounded-md gold-bg text-black text-[9px] font-black shrink-0">ADMIN</span>
+                        <span className="px-1.5 py-0.5 rounded-md gold-bg text-black text-[0.625rem] font-black shrink-0">ADMIN</span>
                       )}
                       {u.is_blocked && (
-                        <span className="px-1.5 py-0.5 rounded-md bg-red-500/20 text-red-500 text-[9px] font-black shrink-0">ถูกบล็อก</span>
+                        <span className="px-1.5 py-0.5 rounded-md bg-red-500/20 text-red-500 text-[0.625rem] font-black shrink-0">ถูกบล็อก</span>
                       )}
-                      <span className="px-1.5 py-0.5 rounded-md bg-white/5 text-gray-400 text-[9px] font-bold shrink-0">
+                      <span className="px-1.5 py-0.5 rounded-md bg-white/5 text-gray-400 text-[0.625rem] font-bold shrink-0">
                         {pkgName}
                       </span>
                     </div>
-                    <div className="text-[11px] text-gray-500 font-bold truncate mt-0.5">{u.email || u.username}</div>
+                    <div className="text-xs text-gray-500 font-bold truncate mt-0.5">{u.email || u.username}</div>
                     {u.created_at && (
-                      <div className="flex items-center gap-1 text-[10px] text-gray-500 font-medium mt-0.5">
+                      <div className="flex items-center gap-1 text-[0.6875rem] text-gray-500 font-medium mt-0.5">
                         <Icons.Clock size={10} className="shrink-0 opacity-75" />
                         <span>สมัคร {formatThaiDateTime(u.created_at)}</span>
                       </div>
@@ -828,15 +828,15 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
 
                 <div className="grid grid-cols-3 gap-2 mt-3.5 pt-3 border-t border-white/5">
                   <div className="min-w-0">
-                    <div className="text-[10px] text-gray-500 font-bold">รายจ่าย</div>
+                    <div className="text-[0.6875rem] text-gray-500 font-bold">รายจ่าย</div>
                     <div className="text-xs font-black text-red-500 truncate mt-0.5">{formatCurrency(u.expense)}</div>
                   </div>
                   <div className="min-w-0">
-                    <div className="text-[10px] text-gray-500 font-bold">รายรับ</div>
+                    <div className="text-[0.6875rem] text-gray-500 font-bold">รายรับ</div>
                     <div className="text-xs font-black text-green-500 truncate mt-0.5">{formatCurrency(u.income)}</div>
                   </div>
                   <div className="text-right min-w-0">
-                    <div className="text-[10px] text-gray-500 font-bold">เดือนนี้</div>
+                    <div className="text-[0.6875rem] text-gray-500 font-bold">เดือนนี้</div>
                     <div className="text-xs font-black text-white truncate mt-0.5">{u.monthTx} รายการ</div>
                   </div>
                 </div>
@@ -848,7 +848,7 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
 
       {/* User Detail */}
       {activeView === 'users' && selectedUser && selectedUserData && (
-        <div className="space-y-6">
+        <div className="space-y-4">
           {/* Back & User Info */}
           <div className="flex items-center gap-3 mb-2">
             <button onClick={() => setSelectedUser(null)} className="p-2 text-gray-400 hover:text-white transition-colors shrink-0">
@@ -858,17 +858,17 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
               <div className="flex items-center gap-2">
                 <span className="text-lg font-black text-white truncate">{selectedUserData.name || selectedUserData.username}</span>
                 {(selectedUserData.email || '').trim().toLowerCase() === SUPERADMIN_EMAIL ? (
-                  <span className="px-2 py-0.5 rounded-lg gold-bg text-black text-[10px] font-black shrink-0">SUPERADMIN</span>
+                  <span className="px-2 py-0.5 rounded-lg gold-bg text-black text-[0.6875rem] font-black shrink-0">SUPERADMIN</span>
                 ) : selectedUserData.role === 'admin' && (
-                  <span className="px-2 py-0.5 rounded-lg gold-bg text-black text-[10px] font-black shrink-0">ADMIN</span>
+                  <span className="px-2 py-0.5 rounded-lg gold-bg text-black text-[0.6875rem] font-black shrink-0">ADMIN</span>
                 )}
                 {selectedUserData.is_blocked && (
-                  <span className="px-2 py-0.5 rounded-lg bg-red-500/20 text-red-500 text-[10px] font-black shrink-0">ถูกบล็อก</span>
+                  <span className="px-2 py-0.5 rounded-lg bg-red-500/20 text-red-500 text-[0.6875rem] font-black shrink-0">ถูกบล็อก</span>
                 )}
               </div>
               <div className="text-xs text-gray-500 font-bold truncate">{selectedUserData.email || selectedUserData.username}</div>
               {selectedUserData.created_at && (
-                <div className="flex items-center gap-1.5 text-[11px] text-gray-400 font-medium mt-1">
+                <div className="flex items-center gap-1.5 text-xs text-gray-400 font-medium mt-1">
                   <Icons.Calendar size={12} className="shrink-0 opacity-75" />
                   <span>สมัครเมื่อ {formatThaiDateTime(selectedUserData.created_at)}</span>
                 </div>
@@ -885,11 +885,11 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
               <div className="glass-dark p-5 rounded-xl border border-white/10">
                 <div className="flex items-center justify-between mb-3">
                   <div>
-                    <div className="text-[10px] text-gray-500 font-black uppercase tracking-widest">แพ็คเกจปัจจุบัน</div>
+                    <div className="text-[0.6875rem] text-gray-500 font-black uppercase tracking-widest">แพ็คเกจปัจจุบัน</div>
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-lg font-black text-white">{userPkgName}</span>
                       {isDefaultFallback && userPkg && (
-                        <span className="px-1.5 py-0.5 rounded-md bg-white/10 text-gray-400 text-[10px] font-bold">เริ่มต้น</span>
+                        <span className="px-1.5 py-0.5 rounded-md bg-white/10 text-gray-400 text-[0.6875rem] font-bold">เริ่มต้น</span>
                       )}
                     </div>
                     {expiresAt && (
@@ -912,12 +912,12 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
           })()}
 
           {/* User Summary Cards */}
-          <div className="grid grid-cols-2 gap-4">
-            <div className="glass-dark p-5 rounded-xl border border-white/10 dark:bg-white/5 bg-red-500/10 dark:border-white/10 border-red-500/30">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+            <div className="glass-dark p-3.5 sm:p-4 rounded-2xl border border-white/10 dark:bg-white/5 bg-red-500/10 dark:border-white/10 border-red-500/30">
               <div className="text-xs text-gray-500 dark:text-gray-500 text-red-600 font-bold mb-1">รายจ่ายเดือนนี้</div>
               <div className="text-xl font-black text-red-400 dark:text-red-400 text-red-600">{formatCurrency(selectedUserData.expense)}</div>
             </div>
-            <div className="glass-dark p-5 rounded-xl border border-white/10 dark:bg-white/5 bg-green-500/10 dark:border-white/10 border-green-500/30">
+            <div className="glass-dark p-3.5 sm:p-4 rounded-2xl border border-white/10 dark:bg-white/5 bg-green-500/10 dark:border-white/10 border-green-500/30">
               <div className="text-xs text-gray-500 dark:text-gray-500 text-green-600 font-bold mb-1">รายรับเดือนนี้</div>
               <div className="text-xl font-black text-green-400 dark:text-green-400 text-green-600">{formatCurrency(selectedUserData.income)}</div>
             </div>
@@ -925,8 +925,8 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
 
           {/* Top Categories */}
           {selectedUserData.topCategories.length > 0 && (
-            <div className="glass-dark p-6 rounded-xl border border-white/10">
-              <h3 className="text-sm font-black text-gray-400 uppercase tracking-widest mb-4">หมวดหมู่ที่ใช้จ่ายมากสุด</h3>
+            <div className="glass-dark p-3.5 sm:p-4 rounded-2xl border border-white/10">
+              <h3 className="text-xs font-black text-gray-400 uppercase tracking-wider mb-3">หมวดหมู่ที่ใช้จ่ายมากสุด</h3>
               <div className="space-y-3">
                 {selectedUserData.topCategories.map((cat, i) => (
                   <div key={i} className="flex items-center gap-3">
@@ -941,8 +941,8 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
 
           {/* Wallets */}
           {selectedUserData.userWallets.length > 0 && (
-            <div className="glass-dark p-6 rounded-xl border border-white/10">
-              <h3 className="text-sm font-black text-gray-400 uppercase tracking-widest mb-4">กระเป๋าเงิน</h3>
+            <div className="glass-dark p-3.5 sm:p-4 rounded-2xl border border-white/10">
+              <h3 className="text-xs font-black text-gray-400 uppercase tracking-wider mb-3">กระเป๋าเงิน</h3>
               <div className="space-y-3">
                 {selectedUserData.userWallets.map(w => (
                   <div key={w.id} className="flex items-center gap-3">
@@ -958,8 +958,8 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
           )}
 
           {/* Recent Transactions */}
-          <div className="glass-dark p-6 rounded-xl border border-white/10">
-            <h3 className="text-sm font-black text-gray-400 uppercase tracking-widest mb-4">รายการล่าสุด</h3>
+          <div className="glass-dark p-3.5 sm:p-4 rounded-2xl border border-white/10">
+            <h3 className="text-xs font-black text-gray-400 uppercase tracking-wider mb-3">รายการล่าสุด</h3>
             <div className="space-y-3">
               {selectedUserData.recentTx.length === 0 ? (
                 <div className="text-center text-gray-500 text-sm py-4">ไม่มีรายการ</div>
@@ -969,7 +969,7 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
                     <div className={`w-2 h-2 rounded-full ${tx.type === 'expense' ? 'bg-red-400' : 'bg-green-400'}`}></div>
                     <div className="flex-1 min-w-0">
                       <div className="text-sm text-white font-bold truncate">{tx.note || tx.categoryName}</div>
-                      <div className="text-[10px] text-gray-500">{formatThaiDate(tx.date)} • {tx.walletName}</div>
+                      <div className="text-[0.6875rem] text-gray-500">{formatThaiDate(tx.date)} • {tx.walletName}</div>
                     </div>
                     <div className={`text-sm font-black ${tx.type === 'expense' ? 'text-red-400' : 'text-green-400'}`}>
                       {tx.type === 'expense' ? '-' : '+'}{formatCurrency(tx.amount)}
@@ -983,7 +983,7 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
           {/* Role Management (SuperAdmin only) & Block/Delete Account Controls */}
           {selectedUserData.id !== user?.id && (selectedUserData.email || '').trim().toLowerCase() !== SUPERADMIN_EMAIL && (
             <div className="glass-dark p-4 rounded-2xl border border-white/10 space-y-2.5">
-              <div className="text-[10px] text-gray-500 font-black uppercase tracking-widest mb-1">จัดการสิทธิ์และบัญชีผู้ใช้</div>
+              <div className="text-[0.6875rem] text-gray-500 font-black uppercase tracking-widest mb-1">จัดการสิทธิ์และบัญชีผู้ใช้</div>
               {isSuperAdmin && (
                 <button
                   disabled={userActionLoading}
@@ -1147,15 +1147,15 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <span className="text-sm font-black text-white">{pkg.name}</span>
-                      {pkg.is_default && <span className="px-2 py-0.5 rounded-lg gold-bg text-black text-[10px] font-black">เริ่มต้น</span>}
-                      {!pkg.is_active && <span className="px-2 py-0.5 rounded-lg bg-red-500/20 text-red-400 text-[10px] font-black">ปิดใช้งาน</span>}
-                      {pkg.user_visible === false && <span className="px-2 py-0.5 rounded-lg bg-yellow-500/20 text-yellow-400 text-[10px] font-black">ซ่อนจาก User</span>}
+                      {pkg.is_default && <span className="px-2 py-0.5 rounded-lg gold-bg text-black text-[0.6875rem] font-black">เริ่มต้น</span>}
+                      {!pkg.is_active && <span className="px-2 py-0.5 rounded-lg bg-red-500/20 text-red-400 text-[0.6875rem] font-black">ปิดใช้งาน</span>}
+                      {pkg.user_visible === false && <span className="px-2 py-0.5 rounded-lg bg-yellow-500/20 text-yellow-400 text-[0.6875rem] font-black">ซ่อนจาก User</span>}
                     </div>
                     <div className="text-xs text-gray-500 font-bold truncate">{pkg.description}</div>
                   </div>
                   <div className="text-right shrink-0">
                     <div className="text-sm font-black text-white">{pkg.price === 0 ? 'ฟรี' : formatCurrency(pkg.price)}</div>
-                    <div className="text-[10px] text-gray-500 font-bold">{subCount} สมาชิก</div>
+                    <div className="text-[0.6875rem] text-gray-500 font-bold">{subCount} สมาชิก</div>
                   </div>
                 </div>
 
@@ -1217,19 +1217,19 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
                 </h3>
                 <div className="space-y-4">
                   <div>
-                    <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-1 block">ชื่อแพ็คเกจ</label>
+                    <label className="text-[0.6875rem] font-black text-gray-500 uppercase tracking-widest mb-1 block">ชื่อแพ็คเกจ</label>
                     <input value={pkgForm.name} onChange={e => setPkgForm({ ...pkgForm, name: e.target.value })} className="w-full p-4 bg-white/5 border border-white/10 rounded-2xl outline-none font-black text-white focus:border-gold-primary/30 transition-all" placeholder="เช่น รายเดือน" />
                   </div>
                   <div>
-                    <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-1 block">Slug (ภาษาอังกฤษ ห้ามซ้ำกับแพ็คเกจอื่น)</label>
+                    <label className="text-[0.6875rem] font-black text-gray-500 uppercase tracking-widest mb-1 block">Slug (ภาษาอังกฤษ ห้ามซ้ำกับแพ็คเกจอื่น)</label>
                     <input value={pkgForm.slug} onChange={e => setPkgForm({ ...pkgForm, slug: e.target.value })} className="w-full p-4 bg-white/5 border border-white/10 rounded-2xl outline-none font-black text-white focus:border-gold-primary/30 transition-all" placeholder="เช่น free-ai-30d" />
                   </div>
                   <div>
-                    <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-1 block">ราคา (บาท)</label>
+                    <label className="text-[0.6875rem] font-black text-gray-500 uppercase tracking-widest mb-1 block">ราคา (บาท)</label>
                     <input type="number" value={pkgForm.price} onChange={e => setPkgForm({ ...pkgForm, price: e.target.value })} className="w-full p-4 bg-white/5 border border-white/10 rounded-2xl outline-none font-black text-white focus:border-gold-primary/30 transition-all" placeholder="0" />
                   </div>
                   <div className="p-3.5 rounded-2xl bg-white/[0.03] border border-white/10 space-y-2.5">
-                    <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest block">ระยะเวลาแพ็คเกจ</label>
+                    <label className="text-[0.6875rem] font-black text-gray-500 uppercase tracking-widest block">ระยะเวลาแพ็คเกจ</label>
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex gap-1.5">
                         <button
@@ -1263,11 +1263,11 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
                     </div>
                   </div>
                   <div>
-                    <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-1 block">คำอธิบาย</label>
+                    <label className="text-[0.6875rem] font-black text-gray-500 uppercase tracking-widest mb-1 block">คำอธิบาย</label>
                     <input value={pkgForm.description} onChange={e => setPkgForm({ ...pkgForm, description: e.target.value })} className="w-full p-4 bg-white/5 border border-white/10 rounded-2xl outline-none font-black text-white focus:border-gold-primary/30 transition-all" placeholder="คำอธิบายแพ็คเกจ" />
                   </div>
                   <div className="space-y-3">
-                    <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest block">การแสดงผล & ค่าเริ่มต้น</label>
+                    <label className="text-[0.6875rem] font-black text-gray-500 uppercase tracking-widest block">การแสดงผล & ค่าเริ่มต้น</label>
                     <div className="flex items-center justify-between">
                       <span className="text-sm text-white font-black">แสดงให้ User เห็น</span>
                       <div
@@ -1280,7 +1280,7 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
                     <div className="flex items-center justify-between">
                       <div>
                         <span className="text-sm text-white font-black block">แพ็คเกจเริ่มต้น (สมัครใหม่)</span>
-                        <span className="text-[10px] text-gray-500 font-bold">กำหนดให้ผู้ใช้ที่สมัครใหม่ได้รับแพ็คเกจนี้ทันที</span>
+                        <span className="text-[0.6875rem] text-gray-500 font-bold">กำหนดให้ผู้ใช้ที่สมัครใหม่ได้รับแพ็คเกจนี้ทันที</span>
                       </div>
                       <div
                         onClick={() => setPkgForm({ ...pkgForm, is_default: !pkgForm.is_default })}
@@ -1291,7 +1291,7 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
                     </div>
                   </div>
                   <div>
-                    <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-3 block">ฟีเจอร์ & วันหมดอายุรายฟีเจอร์</label>
+                    <label className="text-[0.6875rem] font-black text-gray-500 uppercase tracking-widest mb-3 block">ฟีเจอร์ & วันหมดอายุรายฟีเจอร์</label>
                     <div className="space-y-3">
                       {[
                         { key: 'voice', label: 'สั่งงานด้วยเสียง' },
@@ -1336,14 +1336,14 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
                                   <button
                                     type="button"
                                     onClick={() => setDays(0)}
-                                    className={`px-2.5 py-1 rounded-lg text-[10px] font-black transition-all ${!hasExpiry ? 'gold-bg text-black' : 'bg-white/5 text-gray-400'}`}
+                                    className={`px-2.5 py-1 rounded-lg text-[0.6875rem] font-black transition-all ${!hasExpiry ? 'gold-bg text-black' : 'bg-white/5 text-gray-400'}`}
                                   >
                                     ไม่หมดอายุ
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => setDays(daysVal > 0 ? daysVal : 7)}
-                                    className={`px-2.5 py-1 rounded-lg text-[10px] font-black transition-all ${hasExpiry ? 'gold-bg text-black' : 'bg-white/5 text-gray-400'}`}
+                                    className={`px-2.5 py-1 rounded-lg text-[0.6875rem] font-black transition-all ${hasExpiry ? 'gold-bg text-black' : 'bg-white/5 text-gray-400'}`}
                                   >
                                     กำหนดวัน
                                   </button>
@@ -1358,7 +1358,7 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
                                       onChange={e => setDays(Math.max(1, parseInt(e.target.value, 10) || 1))}
                                       className="w-16 px-2 py-1 bg-white/5 border border-white/10 rounded-lg text-center text-xs font-black text-white outline-none"
                                     />
-                                    <span className="text-[11px] font-bold text-gray-400">วัน</span>
+                                    <span className="text-xs font-bold text-gray-400">วัน</span>
                                   </div>
                                 )}
                               </div>
@@ -1467,12 +1467,12 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
                 {/* Top Row: Channel Badge & Status */}
                 <div className="flex items-center justify-between gap-2 mb-3">
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className={`px-2.5 py-0.5 rounded-lg text-[10px] font-black shrink-0 ${acc.account_type === 'promptpay' ? 'gold-bg text-black' : 'bg-blue-500/20 text-blue-500'}`}>
+                    <span className={`px-2.5 py-0.5 rounded-lg text-[0.6875rem] font-black shrink-0 ${acc.account_type === 'promptpay' ? 'gold-bg text-black' : 'bg-blue-500/20 text-blue-500'}`}>
                       {acc.account_type === 'promptpay' ? 'PromptPay QR' : 'โอนธนาคาร'}
                     </span>
                     <span className="text-xs font-black text-white truncate">{acc.bank_name}</span>
                   </div>
-                  <span className={`px-2 py-0.5 rounded-lg text-[10px] font-black shrink-0 ${acc.is_active ? 'bg-green-500/15 text-green-500' : 'bg-white/5 text-gray-500'}`}>
+                  <span className={`px-2 py-0.5 rounded-lg text-[0.6875rem] font-black shrink-0 ${acc.is_active ? 'bg-green-500/15 text-green-500' : 'bg-white/5 text-gray-500'}`}>
                     {acc.is_active ? 'เปิดใช้งาน' : 'ปิดไว้'}
                   </span>
                 </div>
@@ -1494,7 +1494,7 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
                       await supabase.from('admin_bank_accounts').update({ is_active: !acc.is_active }).eq('id', acc.id);
                       fetchAdminData();
                     }}
-                    className={`px-3 py-1.5 rounded-xl text-[11px] font-black transition-all active:scale-95 ${acc.is_active ? 'bg-white/5 text-gray-400 hover:text-white' : 'bg-green-500/15 text-green-500'}`}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all active:scale-95 ${acc.is_active ? 'bg-white/5 text-gray-400 hover:text-white' : 'bg-green-500/15 text-green-500'}`}
                   >
                     {acc.is_active ? 'ปิดการใช้งาน' : 'เปิดใช้งาน'}
                   </button>
@@ -1561,16 +1561,16 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
                         แพ็คเกจ: {req.packages?.name || req.package_id} • {formatCurrency(req.amount)}
                       </div>
                       {req.trans_ref && (
-                        <div className="text-[10px] text-gray-500 font-bold mt-0.5 break-all">Ref: {req.trans_ref}</div>
+                        <div className="text-[0.6875rem] text-gray-500 font-bold mt-0.5 break-all">Ref: {req.trans_ref}</div>
                       )}
                       {req.sender_name && (
-                        <div className="text-[10px] text-gray-400 font-bold">ผู้โอน: {req.sender_name}</div>
+                        <div className="text-[0.6875rem] text-gray-400 font-bold">ผู้โอน: {req.sender_name}</div>
                       )}
                       {req.rejection_reason && req.status !== 'approved' && (
-                        <div className="text-[10px] text-amber-400 font-bold mt-1">หมายเหตุ: {req.rejection_reason}</div>
+                        <div className="text-[0.6875rem] text-amber-400 font-bold mt-1">หมายเหตุ: {req.rejection_reason}</div>
                       )}
                     </div>
-                    <span className={`px-2.5 py-1 rounded-lg text-[10px] font-black shrink-0 ${
+                    <span className={`px-2.5 py-1 rounded-lg text-[0.6875rem] font-black shrink-0 ${
                       req.status === 'approved' ? 'bg-green-500/20 text-green-400'
                         : req.status === 'rejected' ? 'bg-red-500/20 text-red-400'
                         : 'bg-amber-500/20 text-amber-400'
@@ -1658,13 +1658,13 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
             <div className="flex items-center justify-between gap-2">
               <div>
                 <h3 className="text-sm font-black text-white">เครดิตและค่าใช้จ่าย OpenRouter (Jev)</h3>
-                <p className="text-[11px] text-gray-500 font-bold">ดึงข้อมูลสดจาก OpenRouter API (~35 ฿/USD)</p>
+                <p className="text-xs text-gray-500 font-bold">ดึงข้อมูลสดจาก OpenRouter API (~35 ฿/USD)</p>
               </div>
               <button
                 type="button"
                 disabled={openRouterLoading}
                 onClick={fetchOpenRouterUsage}
-                className="px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 text-[11px] font-black text-gray-300 hover:text-white active:scale-95 transition-all disabled:opacity-50"
+                className="px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 text-xs font-black text-gray-300 hover:text-white active:scale-95 transition-all disabled:opacity-50"
               >
                 {openRouterLoading ? '...' : 'รีเฟรช'}
               </button>
@@ -1679,38 +1679,38 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
             ) : (
               <div className="grid grid-cols-2 gap-2.5">
                 <div className="p-3.5 rounded-xl bg-white/5 border border-white/10">
-                  <div className="text-[10px] text-gray-500 font-bold">ใช้ไปทั้งหมด (Key แอปนี้)</div>
+                  <div className="text-[0.6875rem] text-gray-500 font-bold">ใช้ไปทั้งหมด (Key แอปนี้)</div>
                   <div className="text-sm font-black gold-text mt-0.5">
                     ${openRouterUsage.key.usage.toFixed(5)}
                   </div>
-                  <div className="text-[10px] text-gray-400 font-bold">
+                  <div className="text-[0.6875rem] text-gray-400 font-bold">
                     ~฿{(openRouterUsage.key.usage * 35).toFixed(4)}
                   </div>
                 </div>
                 <div className="p-3.5 rounded-xl bg-white/5 border border-white/10">
-                  <div className="text-[10px] text-gray-500 font-bold">ใช้ไปวันนี้ / เดือนนี้</div>
+                  <div className="text-[0.6875rem] text-gray-500 font-bold">ใช้ไปวันนี้ / เดือนนี้</div>
                   <div className="text-sm font-black text-white mt-0.5">
                     ${openRouterUsage.key.usageDaily.toFixed(5)}
                   </div>
-                  <div className="text-[10px] text-gray-400 font-bold">
+                  <div className="text-[0.6875rem] text-gray-400 font-bold">
                     เดือนนี้ ${openRouterUsage.key.usageMonthly.toFixed(5)}
                   </div>
                 </div>
                 <div className="p-3.5 rounded-xl bg-white/5 border border-white/10">
-                  <div className="text-[10px] text-gray-500 font-bold">เครดิตคงเหลือ (บัญชี)</div>
+                  <div className="text-[0.6875rem] text-gray-500 font-bold">เครดิตคงเหลือ (บัญชี)</div>
                   <div className="text-sm font-black text-green-500 mt-0.5">
                     ${openRouterUsage.credits.remaining.toFixed(2)}
                   </div>
-                  <div className="text-[10px] text-gray-400 font-bold">
+                  <div className="text-[0.6875rem] text-gray-400 font-bold">
                     ~฿{(openRouterUsage.credits.remaining * 35).toFixed(0)}
                   </div>
                 </div>
                 <div className="p-3.5 rounded-xl bg-white/5 border border-white/10">
-                  <div className="text-[10px] text-gray-500 font-bold">ยอดใช้รวมทั้งบัญชี</div>
+                  <div className="text-[0.6875rem] text-gray-500 font-bold">ยอดใช้รวมทั้งบัญชี</div>
                   <div className="text-sm font-black text-white mt-0.5">
                     ${openRouterUsage.credits.totalUsage.toFixed(2)}
                   </div>
-                  <div className="text-[10px] text-gray-400 font-bold">
+                  <div className="text-[0.6875rem] text-gray-400 font-bold">
                     จากเครดิต ${openRouterUsage.credits.totalCredits.toFixed(2)}
                   </div>
                 </div>
@@ -1757,14 +1757,14 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
                 <div className="flex items-center justify-between gap-2">
                   <div className="min-w-0">
                     <h3 className="text-sm font-black text-white">ค่าใช้จ่าย Jev AI แยกรายบุคคล</h3>
-                    <p className="text-[11px] text-gray-500 font-bold">
+                    <p className="text-xs text-gray-500 font-bold">
                       รวม {monthJevCalls} ครั้ง • ${monthTotalCost.toFixed(6)} (~฿{(monthTotalCost * 35).toFixed(4)})
                     </p>
                   </div>
                   <select
                     value={aiCostMonth}
                     onChange={e => setAiCostMonth(e.target.value)}
-                    className="bg-white/5 border border-white/10 rounded-xl px-3 py-1.5 text-[11px] font-bold text-white outline-none shrink-0"
+                    className="bg-white/5 border border-white/10 rounded-xl px-3 py-1.5 text-xs font-bold text-white outline-none shrink-0"
                   >
                     {monthOpts.map(opt => (
                       <option key={opt.value} value={opt.value}>{opt.label}</option>
@@ -1785,13 +1785,13 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
                         <div key={item.uid} className="p-3.5 rounded-xl bg-white/5 border border-white/5 flex items-center justify-between gap-2">
                           <div className="min-w-0 flex-1">
                             <div className="text-xs font-black text-white truncate">{displayName}</div>
-                            <div className="text-[10px] text-gray-400 font-bold mt-0.5">
+                            <div className="text-[0.6875rem] text-gray-400 font-bold mt-0.5">
                               Jev {item.jevCalls} ครั้ง (รวม {item.calls}) {item.tokens > 0 ? `• ${item.tokens.toLocaleString()} tokens` : ''}
                             </div>
                           </div>
                           <div className="text-right shrink-0">
                             <div className="text-xs font-black gold-text">${item.costUsd.toFixed(6)}</div>
-                            <div className="text-[10px] text-gray-400 font-bold">~฿{(item.costUsd * 35).toFixed(4)}</div>
+                            <div className="text-[0.6875rem] text-gray-400 font-bold">~฿{(item.costUsd * 35).toFixed(4)}</div>
                           </div>
                         </div>
                       );
@@ -1807,9 +1807,9 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-black text-white">เครื่องยนต์ AI หลักของระบบ</h3>
-                <p className="text-[11px] text-gray-500 font-bold">สลับใช้งานได้ทันทีโดยไม่ต้อง deploy ใหม่</p>
+                <p className="text-xs text-gray-500 font-bold">สลับใช้งานได้ทันทีโดยไม่ต้อง deploy ใหม่</p>
               </div>
-              {aiSaving && <span className="text-[10px] font-black gold-text">กำลังบันทึก...</span>}
+              {aiSaving && <span className="text-[0.6875rem] font-black gold-text">กำลังบันทึก...</span>}
             </div>
 
             <div className="space-y-2.5">
@@ -1858,7 +1858,7 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="text-xs font-black text-white">{opt.title}</div>
-                      <div className="text-[11px] text-gray-500 font-bold mt-0.5 leading-relaxed">{opt.desc}</div>
+                      <div className="text-xs text-gray-500 font-bold mt-0.5 leading-relaxed">{opt.desc}</div>
                     </div>
                   </button>
                 );
@@ -1872,7 +1872,7 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <h3 className="text-sm font-black text-white">เกณฑ์ความมั่นใจ Jev AI</h3>
-                  <p className="text-[11px] text-gray-500 font-bold leading-snug mt-0.5">
+                  <p className="text-xs text-gray-500 font-bold leading-snug mt-0.5">
                     ถ้า Jev มั่นใจต่ำกว่าเกณฑ์นี้ จะไม่เดาหมวดหมู่เอง (ใช้ "อื่นๆ" หรือให้ผู้ใช้เลือกเอง)
                   </p>
                 </div>
@@ -1935,7 +1935,7 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
           <div className="glass-dark p-5 rounded-2xl border border-white/10 space-y-3">
             <div>
               <h3 className="text-sm font-black text-white">ทดสอบเปรียบเทียบสด (Gemini vs Jev)</h3>
-              <p className="text-[11px] text-gray-500 font-bold">พิมพ์ประโยคเพื่อเทียบความเร็วและผลลัพธ์พร้อมกัน</p>
+              <p className="text-xs text-gray-500 font-bold">พิมพ์ประโยคเพื่อเทียบความเร็วและผลลัพธ์พร้อมกัน</p>
             </div>
 
             <div className="flex gap-2">
@@ -1982,13 +1982,13 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
                 ].map(item => (
                   <div key={item.label} className="p-3.5 rounded-xl bg-white/5 border border-white/10 space-y-1.5">
                     <div className="flex items-center justify-between gap-1">
-                      <span className="text-[11px] font-black gold-text truncate">{item.label}</span>
+                      <span className="text-xs font-black gold-text truncate">{item.label}</span>
                       {item.res?.meta?.latencyMs !== undefined && (
-                        <span className="text-[10px] font-bold text-gray-400 shrink-0">{item.res.meta.latencyMs}ms</span>
+                        <span className="text-[0.6875rem] font-bold text-gray-400 shrink-0">{item.res.meta.latencyMs}ms</span>
                       )}
                     </div>
                     {item.res?.success && item.res.data ? (
-                      <div className="text-[11px] space-y-1 font-bold">
+                      <div className="text-xs space-y-1 font-bold">
                         <div className="text-white">
                           {item.res.data.type === 'income' ? 'รายรับ' : 'รายจ่าย'} • {formatCurrency(item.res.data.amount || 0)}
                         </div>
@@ -1999,7 +1999,7 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
                         )}
                       </div>
                     ) : (
-                      <div className="text-[11px] text-red-400 font-bold break-words">
+                      <div className="text-xs text-red-400 font-bold break-words">
                         {item.res?.error || 'ไม่สำเร็จ'}
                       </div>
                     )}
@@ -2014,7 +2014,7 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
       {/* Bank Account Add/Edit Modal */}
       {editingBank && (
         <div className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setEditingBank(null)}>
-          <div className="glass-dark w-full max-w-sm rounded-2xl p-6 border border-white/10 shadow-2xl space-y-4" onClick={e => e.stopPropagation()}>
+          <div className="glass-dark w-full max-w-md rounded-2xl p-4 sm:p-5 border border-white/10 shadow-2xl space-y-4" onClick={e => e.stopPropagation()}>
             <h3 className="text-lg font-black text-white">
               {editingBank === 'new' ? 'เพิ่มบัญชีรับเงิน' : 'แก้ไขบัญชีรับเงิน'}
             </h3>
@@ -2037,7 +2037,7 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
             </div>
 
             <div>
-              <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest">ธนาคาร / ช่องทาง</label>
+              <label className="text-[0.6875rem] font-black text-gray-500 uppercase tracking-widest">ธนาคาร / ช่องทาง</label>
               <select
                 value={bankForm.bank_name}
                 onChange={e => setBankForm({ ...bankForm, bank_name: e.target.value })}
@@ -2050,7 +2050,7 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
             </div>
 
             <div>
-              <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest">ชื่อบัญชี</label>
+              <label className="text-[0.6875rem] font-black text-gray-500 uppercase tracking-widest">ชื่อบัญชี</label>
               <input
                 type="text"
                 value={bankForm.account_name}
@@ -2061,7 +2061,7 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
             </div>
 
             <div>
-              <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest">
+              <label className="text-[0.6875rem] font-black text-gray-500 uppercase tracking-widest">
                 {bankForm.account_type === 'promptpay' ? 'เบอร์โทร 10 หลัก / เลขบัตร 13 หลัก / e-Wallet 15 หลัก' : 'เลขที่บัญชี'}
               </label>
               <input
@@ -2072,7 +2072,7 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
                 className="w-full mt-1 p-3.5 bg-white/5 border border-white/10 rounded-xl text-white font-black text-sm outline-none"
               />
               {bankForm.account_type === 'promptpay' && bankForm.account_no && !isPromptPayId(bankForm.account_no) && (
-                <p className="text-[10px] text-amber-400 font-bold mt-1">
+                <p className="text-[0.6875rem] text-amber-400 font-bold mt-1">
                   รูปแบบ PromptPay ต้องเป็นเบอร์โทร 10 หลัก (ขึ้นต้นด้วย 0), เลขบัตร 13 หลัก หรือ e-Wallet 15 หลัก
                 </p>
               )}
@@ -2137,7 +2137,7 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
 
             <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
               <div>
-                <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-2 block">เลือกแพ็คเกจ</label>
+                <label className="text-[0.6875rem] font-black text-gray-500 uppercase tracking-widest mb-2 block">เลือกแพ็คเกจ</label>
                 <div className="space-y-2">
                   {allPackages.map(pkg => (
                     <div
@@ -2154,7 +2154,7 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="text-sm font-black text-white truncate">{pkg.name}</div>
-                        <div className="text-[11px] text-gray-500 font-bold truncate">{pkg.description || (pkg.price === 0 ? 'ฟรี' : formatCurrency(pkg.price))}</div>
+                        <div className="text-xs text-gray-500 font-bold truncate">{pkg.description || (pkg.price === 0 ? 'ฟรี' : formatCurrency(pkg.price))}</div>
                       </div>
                       {assignPkgId === pkg.id && (
                         <div className="w-5 h-5 rounded-full gold-bg flex items-center justify-center shrink-0">
@@ -2167,7 +2167,7 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
               </div>
               {assignPkgId && allPackages.find(p => p.id === assignPkgId)?.slug !== 'free' && (
                 <div>
-                  <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-1 block">ระยะเวลา (วัน) - เว้นว่างใช้ค่าเริ่มต้นของแพ็คเกจ (0 = ไม่หมดอายุ)</label>
+                  <label className="text-[0.6875rem] font-black text-gray-500 uppercase tracking-widest mb-1 block">ระยะเวลา (วัน) - เว้นว่างใช้ค่าเริ่มต้นของแพ็คเกจ (0 = ไม่หมดอายุ)</label>
                   <input
                     type="number"
                     value={assignDays}

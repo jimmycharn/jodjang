@@ -89,7 +89,7 @@ const InstallPromptBanner = ({ showNotification }) => {
         />
         <div className="flex-1 min-w-0">
           <div className="text-sm font-black text-white leading-tight">ติดตั้งแอป Jodjang</div>
-          <div className="text-[11px] text-gray-400 font-bold leading-snug mt-0.5">
+          <div className="text-xs text-gray-400 font-bold leading-snug mt-0.5">
             เปิดใช้งานไว เต็มหน้าจอเหมือนแอปจริง
           </div>
         </div>

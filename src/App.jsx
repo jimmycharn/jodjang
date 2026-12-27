@@ -470,7 +470,7 @@ function App() {
           )}
 
           <div className="space-y-1.5">
-            <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest ml-1">รหัสผ่านใหม่</label>
+            <label className="text-xs font-black text-gray-500 uppercase tracking-wider ml-1">รหัสผ่านใหม่</label>
             <input
               type="password"
               value={recoveryPw}
@@ -483,7 +483,7 @@ function App() {
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest ml-1">ยืนยันรหัสผ่านใหม่</label>
+            <label className="text-xs font-black text-gray-500 uppercase tracking-wider ml-1">ยืนยันรหัสผ่านใหม่</label>
             <input
               type="password"
               value={recoveryConfirm}
@@ -634,35 +634,35 @@ function App() {
             className={`flex flex-col items-center gap-0.5 py-1 transition-all ${activeTab === 'dashboard' ? 'gold-text' : 'text-gray-500 hover:text-gray-300'}`}
           >
             <Icons.PieChart size={20} />
-            <span className="text-[10px] font-bold">สรุป</span>
+            <span className="text-[0.625rem] font-bold">สรุป</span>
           </button>
           <button
             onClick={() => setActiveTab('history')}
             className={`flex flex-col items-center gap-0.5 py-1 transition-all ${activeTab === 'history' ? 'gold-text' : 'text-gray-500 hover:text-gray-300'}`}
           >
             <Icons.List size={20} />
-            <span className="text-[10px] font-bold">ประวัติ</span>
+            <span className="text-[0.625rem] font-bold">ประวัติ</span>
           </button>
           <button
             onClick={() => setActiveTab('savings')}
             className={`flex flex-col items-center gap-0.5 py-1 transition-all ${activeTab === 'savings' ? 'gold-text' : 'text-gray-500 hover:text-gray-300'}`}
           >
             <Icons.Star size={20} />
-            <span className="text-[10px] font-bold">ออม</span>
+            <span className="text-[0.625rem] font-bold">ออม</span>
           </button>
           <button
             onClick={() => setActiveTab('settings')}
             className={`flex flex-col items-center gap-0.5 py-1 transition-all ${activeTab === 'settings' ? 'gold-text' : 'text-gray-500 hover:text-gray-300'}`}
           >
             <Icons.Settings size={20} />
-            <span className="text-[10px] font-bold">ตั้งค่า</span>
+            <span className="text-[0.625rem] font-bold">ตั้งค่า</span>
           </button>
           <button
             onClick={() => setActiveTab('me')}
             className={`flex flex-col items-center gap-0.5 py-1 transition-all ${activeTab === 'me' ? 'gold-text' : 'text-gray-500 hover:text-gray-300'}`}
           >
             <Icons.User size={20} />
-            <span className="text-[10px] font-bold">ฉัน</span>
+            <span className="text-[0.625rem] font-bold">ฉัน</span>
           </button>
           <button
             onClick={() => { setEditTx(null); setPrefillTx(null); setHistoryReturnTarget(null); setActiveTab('add'); }}

@@ -221,7 +221,7 @@ const RecurringManager = ({ onClose, showNotification, requestConfirm }) => {
         </button>
       </div>
 
-      <div className="px-4 py-5 flex-1 overflow-y-auto bg-[#0a0a0a] pb-32">
+      <div className="px-2.5 sm:px-4 py-4 flex-1 overflow-y-auto bg-[#0a0a0a] pb-32">
         <p className="text-xs text-gray-500 font-bold mb-5 px-1">
           ระบบจะสร้างรายการให้อัตโนมัติเดือนละ 1 ครั้งเมื่อถึงวันที่กำหนด (เดือนที่มีวันน้อยกว่าจะใช้วันสิ้นเดือนแทน)
         </p>
@@ -255,7 +255,7 @@ const RecurringManager = ({ onClose, showNotification, requestConfirm }) => {
                   onDragStart={(e) => onDragStart(e, item.id)}
                   onDragOver={(e) => onDragOver(e, item.id)}
                   onDragEnd={onDragEnd}
-                  className={`p-4 glass-dark rounded-2xl border transition-all select-none ${
+                  className={`p-3.5 sm:p-4 glass-dark rounded-2xl border transition-all select-none ${
                     draggedId === item.id
                       ? 'opacity-50 scale-95 border-gold-primary border-dashed'
                       : item.isActive
@@ -284,10 +284,10 @@ const RecurringManager = ({ onClose, showNotification, requestConfirm }) => {
                       }}
                     >
                       <div className="flex items-center gap-2 mb-1">
-                        <span className={`px-2 py-0.5 rounded-lg text-[10px] font-black ${item.type === 'income' ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'}`}>
+                        <span className={`px-2 py-0.5 rounded-lg text-[0.6875rem] font-black ${item.type === 'income' ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'}`}>
                           {item.type === 'income' ? 'รายรับ' : 'รายจ่าย'}
                         </span>
-                        <span className="text-[10px] font-bold text-gold-primary">
+                        <span className="text-[0.6875rem] font-bold text-gold-primary">
                           ทุกวันที่ {item.dayOfMonth}
                         </span>
                       </div>
@@ -295,7 +295,7 @@ const RecurringManager = ({ onClose, showNotification, requestConfirm }) => {
                       <div className="text-xs text-gray-500 font-bold mt-1 flex items-center gap-1.5 flex-wrap">
                         <span>{cat?.name || 'ไม่ระบุหมวด'} • {wal?.name || 'ไม่ระบุกระเป๋า'}</span>
                         {isWalletLocked(item.walletId, wallets, pkgFeatures) && (
-                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400 text-[10px] font-black">
+                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400 text-[0.6875rem] font-black">
                             <Icons.Lock size={10} /> กระเป๋าถูกล็อก (หยุดชั่วคราว)
                           </span>
                         )}
@@ -309,7 +309,7 @@ const RecurringManager = ({ onClose, showNotification, requestConfirm }) => {
                       <div className="flex items-center justify-end gap-2 mt-2">
                         <button
                           onClick={() => handleToggleActive(item)}
-                          className={`px-2.5 py-1 rounded-lg text-[10px] font-black transition-all ${item.isActive ? 'bg-green-500/15 text-green-400' : 'bg-white/5 text-gray-500'}`}
+                          className={`px-2.5 py-1 rounded-lg text-[0.6875rem] font-black transition-all ${item.isActive ? 'bg-green-500/15 text-green-400' : 'bg-white/5 text-gray-500'}`}
                         >
                           {item.isActive ? 'เปิดอยู่' : 'พักไว้'}
                         </button>
@@ -332,11 +332,11 @@ const RecurringManager = ({ onClose, showNotification, requestConfirm }) => {
       {/* Add / Edit Modal */}
       {isModalOpen && (
         <div
-          className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
+          className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-4 overflow-y-auto"
           onClick={() => setIsModalOpen(false)}
         >
           <div
-            className="glass-dark w-full max-w-sm rounded-2xl p-6 shadow-2xl border border-white/10 animate-scale-in my-auto"
+            className="glass-dark w-full max-w-md rounded-2xl p-4 sm:p-5 shadow-2xl border border-white/10 animate-scale-in my-auto"
             onClick={e => e.stopPropagation()}
           >
             <div className="flex justify-between items-center mb-5">
@@ -369,7 +369,7 @@ const RecurringManager = ({ onClose, showNotification, requestConfirm }) => {
 
               {/* Name */}
               <div>
-                <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest ml-1">ชื่อรายการ</label>
+                <label className="text-xs font-black text-gray-500 uppercase tracking-wider ml-1">ชื่อรายการ</label>
                 <input
                   type="text"
                   value={name}
@@ -382,7 +382,7 @@ const RecurringManager = ({ onClose, showNotification, requestConfirm }) => {
               {/* Amount + Day */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest ml-1">จำนวนเงิน (฿)</label>
+                  <label className="text-xs font-black text-gray-500 uppercase tracking-wider ml-1">จำนวนเงิน (฿)</label>
                   <input
                     type="number"
                     value={amount}
@@ -392,7 +392,7 @@ const RecurringManager = ({ onClose, showNotification, requestConfirm }) => {
                   />
                 </div>
                 <div>
-                  <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest ml-1">ทุกวันที่ (1-31)</label>
+                  <label className="text-xs font-black text-gray-500 uppercase tracking-wider ml-1">ทุกวันที่ (1-31)</label>
                   <input
                     type="number"
                     min={1}
@@ -406,7 +406,7 @@ const RecurringManager = ({ onClose, showNotification, requestConfirm }) => {
 
               {/* Category */}
               <div>
-                <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest ml-1">หมวดหมู่</label>
+                <label className="text-xs font-black text-gray-500 uppercase tracking-wider ml-1">หมวดหมู่</label>
                 <select
                   value={categoryId}
                   onChange={e => setCategoryId(e.target.value)}
@@ -420,7 +420,7 @@ const RecurringManager = ({ onClose, showNotification, requestConfirm }) => {
 
               {/* Wallet */}
               <div>
-                <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest ml-1">กระเป๋าเงิน</label>
+                <label className="text-xs font-black text-gray-500 uppercase tracking-wider ml-1">กระเป๋าเงิน</label>
                 <select
                   value={walletId}
                   onChange={e => handleWalletChange(e.target.value)}

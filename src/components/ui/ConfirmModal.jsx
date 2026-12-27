@@ -30,11 +30,11 @@ const ConfirmModal = ({
   return (
     <div
       onClick={onCancel}
-      className="fixed inset-0 z-[200] flex items-center justify-center p-6 bg-black/70 backdrop-blur-md animate-fade-in"
+      className="fixed inset-0 z-[200] flex items-center justify-center p-3 sm:p-5 bg-black/70 backdrop-blur-md animate-fade-in"
     >
       <div
         onClick={e => e.stopPropagation()}
-        className="glass-dark w-full max-w-sm rounded-3xl p-7 shadow-2xl animate-scale-in text-center border border-white/10"
+        className="glass-dark w-full max-w-sm rounded-3xl p-5 sm:p-6 shadow-2xl animate-scale-in text-center border border-white/10"
       >
         <div className={`w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-5 ${iconStyle}`}>
           <Icons.AlertCircle size={32} />
