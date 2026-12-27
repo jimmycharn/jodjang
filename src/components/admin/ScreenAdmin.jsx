@@ -134,11 +134,14 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
   const fetchOpenRouterUsage = async () => {
     setOpenRouterLoading(true);
     try {
-      const { data: { session } } = await supabase.auth.getSession();
-      const [orResp, aiLogsRes, aiSetRes] = await Promise.all([
+      let { data: { session } } = await supabase.auth.getSession();
+      const callUsageApi = (accessToken) =>
         fetch('/api/openrouter-usage', {
-          headers: { Authorization: `Bearer ${session?.access_token || ''}` }
-        }),
+          headers: { Authorization: `Bearer ${accessToken || ''}` }
+        });
+
+      const [initialOrResp, aiLogsRes, aiSetRes] = await Promise.all([
+        callUsageApi(session?.access_token),
         fetchAllRows(() =>
           supabase
             .from('ai_logs')
@@ -146,11 +149,27 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
             .order('created_at', { ascending: false })
             .order('id', { ascending: false })
         ),
-        supabase.from('app_settings').select('value').eq('key', 'ai_provider').maybeSingle()
+        supabase.from('app_settings').select('key, value').in('key', ['ai_provider', 'jev_confidence_threshold'])
       ]);
 
+      let orResp = initialOrResp;
+      if (orResp.status === 401) {
+        const refreshed = await supabase.auth.refreshSession().catch(() => ({ data: { session: null } }));
+        const newToken = refreshed?.data?.session?.access_token;
+        if (newToken) {
+          orResp = await callUsageApi(newToken);
+        }
+      }
+
       const json = await orResp.json().catch(() => ({}));
-      if (orResp.ok) setOpenRouterUsage(json);
+      if (orResp.ok) {
+        setOpenRouterUsage(json);
+      } else {
+        setOpenRouterUsage({
+          success: false,
+          error: json.error || `โหลดข้อมูลไม่สำเร็จ (HTTP ${orResp.status})`
+        });
+      }
       if (aiLogsRes.data && !aiLogsRes.error) setAiLogs(aiLogsRes.data);
       if (aiSetRes.data && !aiSetRes.error) {
         const rows = Array.isArray(aiSetRes.data) ? aiSetRes.data : [aiSetRes.data];
@@ -162,8 +181,11 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
           if (!isNaN(parsed) && parsed >= 30 && parsed <= 100) setJevConfidence(parsed);
         }
       }
-    } catch {
-      // ignore
+    } catch (err) {
+      setOpenRouterUsage({
+        success: false,
+        error: `เชื่อมต่อไม่สำเร็จ: ${err?.message || 'กรุณากดรีเฟรชอีกครั้ง'}`
+      });
     } finally {
       setOpenRouterLoading(false);
     }

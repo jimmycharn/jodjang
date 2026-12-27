@@ -53,6 +53,14 @@ export default async function handler(req, res) {
     const keyJson = await keyResp.json().catch(() => ({}));
     const creditsJson = await creditsResp.json().catch(() => ({}));
 
+    if (!keyResp.ok && !creditsResp.ok) {
+      return res.status(200).json({
+        success: false,
+        configured: true,
+        error: keyJson.error?.message || creditsJson.error?.message || `OpenRouter API error (HTTP ${keyResp.status})`
+      });
+    }
+
     const keyData = keyJson.data || {};
     const creditsData = creditsJson.data || {};
     const totalCredits = Number(creditsData.total_credits) || 0;
