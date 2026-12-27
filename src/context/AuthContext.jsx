@@ -51,6 +51,7 @@ export const AuthProvider = ({ children }) => {
   });
   const loadedUserIdRef = useRef(null);
   const inFlightProfileRef = useRef(null);
+  const explicitLogoutRef = useRef(false);
 
   const loadOrCreateProfile = useCallback(async (authUser) => {
     if (!authUser) {
@@ -174,10 +175,47 @@ export const AuthProvider = ({ children }) => {
         }
         return;
       }
-      if (event === 'SIGNED_OUT' || !session?.user) {
-        loadedUserIdRef.current = null;
-        setUser(null);
-        setIsPasswordRecovery(false);
+      if (event === 'SIGNED_OUT') {
+        if (explicitLogoutRef.current) {
+          explicitLogoutRef.current = false;
+          loadedUserIdRef.current = null;
+          setUser(null);
+          setIsPasswordRecovery(false);
+          return;
+        }
+        // If offline on mobile wake-up, don't force logout immediately; wait for network to reconnect
+        if (typeof navigator !== 'undefined' && navigator.onLine === false && loadedUserIdRef.current) {
+          return;
+        }
+        // Double-check session after a brief settle delay to avoid transient wake-up / multi-tab race false logouts
+        setTimeout(async () => {
+          if (!mounted || explicitLogoutRef.current) return;
+          try {
+            const { data: { session: latestSession } } = await supabase.auth.getSession();
+            if (!mounted) return;
+            if (latestSession?.user) {
+              if (loadedUserIdRef.current !== latestSession.user.id) {
+                loadOrCreateProfile(latestSession.user);
+              }
+              return;
+            }
+          } catch {
+            // If network check itself failed transiently while user was loaded, keep session until online check
+            if (typeof navigator !== 'undefined' && navigator.onLine === false && loadedUserIdRef.current) {
+              return;
+            }
+          }
+          loadedUserIdRef.current = null;
+          setUser(null);
+          setIsPasswordRecovery(false);
+        }, 600);
+        return;
+      }
+      if (!session?.user) {
+        // Don't wipe an already-loaded user on transient null INITIAL_SESSION
+        if (!loadedUserIdRef.current) {
+          setUser(null);
+        }
         return;
       }
       // Ignore TOKEN_REFRESHED or redundant SIGNED_IN on tab focus when same user is already loaded
@@ -187,8 +225,34 @@ export const AuthProvider = ({ children }) => {
       loadOrCreateProfile(session.user);
     });
 
+    // Proactively refresh & verify session when returning to app from sleep or regaining internet
+    let resumeTimer = null;
+    const handleResumeSession = () => {
+      if (document.visibilityState === 'hidden') return;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      if (resumeTimer) clearTimeout(resumeTimer);
+      resumeTimer = setTimeout(async () => {
+        if (!mounted || explicitLogoutRef.current) return;
+        try {
+          supabase.auth.startAutoRefresh?.();
+          const { data: { session } } = await supabase.auth.getSession();
+          if (mounted && session?.user && loadedUserIdRef.current !== session.user.id) {
+            await loadOrCreateProfile(session.user);
+          }
+        } catch {
+          // ignore transient wake-up network errors
+        }
+      }, 350);
+    };
+
+    document.addEventListener('visibilitychange', handleResumeSession);
+    window.addEventListener('online', handleResumeSession);
+
     return () => {
       mounted = false;
+      if (resumeTimer) clearTimeout(resumeTimer);
+      document.removeEventListener('visibilitychange', handleResumeSession);
+      window.removeEventListener('online', handleResumeSession);
       subscription.unsubscribe();
     };
   }, [loadOrCreateProfile]);
@@ -382,6 +446,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   const logout = async () => {
+    explicitLogoutRef.current = true;
     localStorage.removeItem('money_tracker_user');
     loadedUserIdRef.current = null;
     setIsPasswordRecovery(false);
