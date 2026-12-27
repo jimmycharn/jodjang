@@ -64,8 +64,8 @@ const MonthlyComparisonChart = ({ transactions = [], activeWalletId = 'all' }) =
   return (
     <div className="glass-dark rounded-2xl p-3.5 sm:p-4 mt-4 border border-white/10 space-y-3">
       {/* Header & Range Toggle */}
-      <div className="flex items-center justify-between gap-2">
-        <div>
+      <div className="space-y-2">
+        <div className="space-y-0.5">
           <div className="text-sm font-black text-white leading-snug">เปรียบเทียบรายรับ-รายจ่าย</div>
           <div className="text-xs text-gray-500 font-bold">
             สะสม {rangeMonths} เดือน:{' '}
@@ -74,14 +74,14 @@ const MonthlyComparisonChart = ({ transactions = [], activeWalletId = 'all' }) =
             </span>
           </div>
         </div>
-        <div className="flex bg-white/5 p-0.5 rounded-xl border border-white/10 shrink-0">
+        <div className="grid grid-cols-2 bg-white/5 p-1 rounded-xl border border-white/10">
           {[6, 12].map(m => (
             <button
               key={m}
               type="button"
               onClick={() => { setRangeMonths(m); setSelectedIdx(null); }}
-              className={`px-2.5 py-1 rounded-lg text-xs font-black transition-all ${
-                rangeMonths === m ? 'gold-bg text-black' : 'text-gray-400 hover:text-white'
+              className={`py-1.5 rounded-lg text-xs font-black transition-all ${
+                rangeMonths === m ? 'gold-bg text-black shadow-sm' : 'text-gray-400 hover:text-white'
               }`}
             >
               {m} เดือน
