@@ -27,7 +27,7 @@ const ScreenSettings = ({ showNotification, requestConfirm }) => {
   return (
     <div className="px-2.5 sm:px-4 pt-5 pb-40 bg-[#0a0a0a] min-h-screen max-w-md mx-auto w-full">
       <h2 className="text-2xl font-black mb-5 tracking-tight text-white px-0.5">ตั้งค่า</h2>
-      
+
       <div className="space-y-2.5">
         {/* Theme Toggle */}
         <div
@@ -57,7 +57,7 @@ const ScreenSettings = ({ showNotification, requestConfirm }) => {
               </div>
               <div className="min-w-0">
                 <div className="font-black text-sm text-white">ขนาดตัวอักษร</div>
-                <div className="text-xs text-gray-500 font-bold">ปรับขนาดข้อความให้เหมาะกับหน้าจอ</div>
+                <div className="text-xs text-gray-500 font-bold">ปรับขนาดให้เหมาะกับหน้าจอ</div>
               </div>
             </div>
           </div>
@@ -73,11 +73,10 @@ const ScreenSettings = ({ showNotification, requestConfirm }) => {
                 key={opt.id}
                 type="button"
                 onClick={() => setFontScale(opt.id)}
-                className={`py-2.5 rounded-lg font-black text-xs transition-all ${
-                  fontScale === opt.id
-                    ? 'gold-bg text-black shadow-md'
-                    : 'text-gray-400 hover:text-white'
-                }`}
+                className={`py-2.5 rounded-lg font-black text-xs transition-all ${fontScale === opt.id
+                  ? 'gold-bg text-black shadow-md'
+                  : 'text-gray-400 hover:text-white'
+                  }`}
               >
                 {opt.label}
               </button>
