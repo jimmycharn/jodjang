@@ -1,15 +1,26 @@
 import { useState } from 'react';
 import { useData } from '../../context/DataContext';
 import { useTheme } from '../../context/ThemeContext';
+import { usePackage } from '../../context/PackageContext';
 import { formatCurrency, generateId } from '../../lib/utils';
 import { Icons } from '../ui/Icons';
+import RecurringManager from '../settings/RecurringManager';
+import DebtManager from '../settings/DebtManager';
+import InstallmentManager from '../settings/InstallmentManager';
+import TaxPlannerModal from '../settings/TaxPlannerModal';
 import { useBackHandler } from '../../hooks/useBackHandler';
 
-const ScreenSavings = ({ requestConfirm }) => {
-  const { savingsGoals, setSavingsGoals, updateSavingsGoals, deleteSavingsGoal } = useData();
+const ScreenSavings = ({ requestConfirm, showNotification }) => {
+  const { savingsGoals, setSavingsGoals, updateSavingsGoals, deleteSavingsGoal, debts, installments } = useData();
   const { theme } = useTheme();
+  const { features: pkgFeatures } = usePackage();
   const isLight = theme === 'light';
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [showSavingsGoals, setShowSavingsGoals] = useState(false);
+  const [showRecurringManager, setShowRecurringManager] = useState(false);
+  const [showDebtManager, setShowDebtManager] = useState(false);
+  const [showInstallmentManager, setShowInstallmentManager] = useState(false);
+  const [showTaxPlanner, setShowTaxPlanner] = useState(false);
   const [editing, setEditing] = useState(null);
   const [tempName, setTempName] = useState('');
   const [tempTarget, setTempTarget] = useState('');
@@ -18,7 +29,16 @@ const ScreenSavings = ({ requestConfirm }) => {
   const [customGoalId, setCustomGoalId] = useState(null);
   const [customAmount, setCustomAmount] = useState('');
 
+  const openDebtCount = (debts || []).filter(d => d.status !== 'settled').length;
+  const activeInstCount = (installments || []).filter(it => it.status !== 'completed' && it.paidMonths < it.totalMonths).length;
+  const totalSavedAmount = (savingsGoals || []).reduce((s, g) => s + Math.max(0, Number(g.currentamount ?? g.current ?? 0)), 0);
+
+  useBackHandler(showSavingsGoals, () => setShowSavingsGoals(false));
   useBackHandler(isModalOpen, () => setIsModalOpen(false));
+  useBackHandler(showRecurringManager, () => setShowRecurringManager(false));
+  useBackHandler(showDebtManager, () => setShowDebtManager(false));
+  useBackHandler(showInstallmentManager, () => setShowInstallmentManager(false));
+  useBackHandler(showTaxPlanner, () => setShowTaxPlanner(false));
 
   const openEditor = (goal) => {
     setEditing(goal);
@@ -71,18 +91,159 @@ const ScreenSavings = ({ requestConfirm }) => {
   };
 
   return (
-    <div className="pb-32 pt-5 px-2.5 sm:px-4 min-h-screen bg-[#0a0a0a] flex flex-col max-w-md mx-auto w-full">
-      <div className="flex justify-between items-center mb-5 px-0.5">
-        <h2 className="text-2xl font-black text-white tracking-tight">เป้าหมายการออม</h2>
-        <button
-          onClick={() => openEditor(null)}
-          className="w-10 h-10 gold-bg rounded-full flex items-center justify-center text-black shadow-lg shadow-gold-900/20 active:scale-90 transition-all shrink-0"
-        >
-          <Icons.PlusCircle size={22} />
-        </button>
+    <div className="pb-40 pt-5 px-2.5 sm:px-4 min-h-screen bg-[#0a0a0a] flex flex-col max-w-md mx-auto w-full">
+      <div className="mb-4 px-0.5">
+        <h2 className="text-2xl font-black text-white tracking-tight">การเงิน</h2>
+        <p className="text-xs text-gray-500 font-bold mt-0.5">จัดการรายการประจำ ลูกหนี้ ผ่อนชำระ ภาษี และเป้าหมายออม</p>
       </div>
 
-      <div className="space-y-4">
+      {/* Finance Tools Section */}
+      <div className="space-y-2.5">
+        {/* Savings Goals Card */}
+        <div
+          onClick={() => setShowSavingsGoals(true)}
+          className="flex items-center justify-between p-3.5 sm:p-4 glass-dark rounded-2xl cursor-pointer border border-white/5 hover:border-gold-primary/30 transition-all group"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-11 h-11 shrink-0 rounded-2xl bg-gold-primary/10 flex items-center justify-center text-gold-primary group-hover:scale-105 transition-transform">
+              <Icons.Star size={22} />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="font-black text-sm text-white">เป้าหมายการออม</span>
+                {savingsGoals.length > 0 && (
+                  <span className="px-2 py-0.5 rounded-full gold-bg text-black text-[0.6875rem] font-black">
+                    {savingsGoals.length}
+                  </span>
+                )}
+              </div>
+              <div className="text-xs text-gray-500 font-bold">
+                {totalSavedAmount > 0 ? `สะสมแล้ว ${formatCurrency(totalSavedAmount)} • ตั้งเป้าและเติมเงินออม` : 'ตั้งเป้าหมายออมเงินและติดตามความคืบหน้า'}
+              </div>
+            </div>
+          </div>
+          <Icons.ChevronRight className="text-gray-600 shrink-0" />
+        </div>
+
+        {/* Recurring Transactions */}
+        <div
+          onClick={() => setShowRecurringManager(true)}
+          className="flex items-center justify-between p-3.5 sm:p-4 glass-dark rounded-2xl cursor-pointer border border-white/5 hover:border-gold-primary/30 transition-all group"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-11 h-11 shrink-0 rounded-2xl bg-gold-primary/10 flex items-center justify-center text-gold-primary group-hover:scale-105 transition-transform">
+              <Icons.Repeat size={22} />
+            </div>
+            <div className="min-w-0">
+              <div className="font-black text-sm text-white">รายการประจำ (รายเดือน)</div>
+              <div className="text-xs text-gray-500 font-bold">เงินเดือน ค่าเช่า ค่าเน็ต บันทึกอัตโนมัติ</div>
+            </div>
+          </div>
+          <Icons.ChevronRight className="text-gray-600 shrink-0" />
+        </div>
+
+        {/* Debt & Loan Ledger */}
+        <div
+          onClick={() => {
+            if (!pkgFeatures.debt_manager) {
+              showNotification?.('ฟีเจอร์นี้ต้องอัพเกรดแพ็คเกจ', 'error');
+              return;
+            }
+            setShowDebtManager(true);
+          }}
+          className={`flex items-center justify-between p-3.5 sm:p-4 glass-dark rounded-2xl cursor-pointer border transition-all group ${
+            !pkgFeatures.debt_manager
+              ? 'border-white/5 opacity-55'
+              : 'border-white/5 hover:border-gold-primary/30'
+          }`}
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className={`w-11 h-11 shrink-0 rounded-2xl flex items-center justify-center group-hover:scale-105 transition-transform ${
+              !pkgFeatures.debt_manager ? 'bg-gray-500/10 text-gray-500' : 'bg-gold-primary/10 text-gold-primary'
+            }`}>
+              <Icons.Users size={22} />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="font-black text-sm text-white">ยืม-คืน / บริหารลูกหนี้</span>
+                {pkgFeatures.debt_manager && openDebtCount > 0 && (
+                  <span className="px-2 py-0.5 rounded-full gold-bg text-black text-[0.6875rem] font-black">
+                    {openDebtCount}
+                  </span>
+                )}
+              </div>
+              {!pkgFeatures.debt_manager ? (
+                <div className="text-[0.6875rem] text-red-400 font-bold flex items-center gap-1 mt-0.5">
+                  <Icons.Lock size={10} /> ต้องอัพเกรดแพ็คเกจ
+                </div>
+              ) : (
+                <div className="text-xs text-gray-500 font-bold">จดให้ยืม ยืมเงิน คิดดอกเบี้ย แบ่งงวด และประวัติชำระ</div>
+              )}
+            </div>
+          </div>
+          {!pkgFeatures.debt_manager ? <Icons.Lock size={16} className="text-gray-600 shrink-0" /> : <Icons.ChevronRight className="text-gray-600 shrink-0" />}
+        </div>
+
+        {/* Installment & Credit Card Tracker */}
+        <div
+          onClick={() => setShowInstallmentManager(true)}
+          className="flex items-center justify-between p-3.5 sm:p-4 glass-dark rounded-2xl cursor-pointer border border-white/5 hover:border-gold-primary/30 transition-all group"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-11 h-11 shrink-0 rounded-2xl bg-gold-primary/10 flex items-center justify-center text-gold-primary group-hover:scale-105 transition-transform">
+              <Icons.CreditCard size={22} />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="font-black text-sm text-white">ผ่อนชำระ & บัตรเครดิต</span>
+                {activeInstCount > 0 && (
+                  <span className="px-2 py-0.5 rounded-full gold-bg text-black text-[0.6875rem] font-black">
+                    {activeInstCount}
+                  </span>
+                )}
+              </div>
+              <div className="text-xs text-gray-500 font-bold">ติดตามงวดผ่อน 0% ยอดต่อเดือน และวันครบกำหนด</div>
+            </div>
+          </div>
+          <Icons.ChevronRight className="text-gray-600 shrink-0" />
+        </div>
+
+        {/* Thai Tax Planner */}
+        <div
+          onClick={() => setShowTaxPlanner(true)}
+          className="flex items-center justify-between p-3.5 sm:p-4 glass-dark rounded-2xl cursor-pointer border border-white/5 hover:border-gold-primary/30 transition-all group"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-11 h-11 shrink-0 rounded-2xl bg-gold-primary/10 flex items-center justify-center text-gold-primary group-hover:scale-105 transition-transform">
+              <Icons.BarChart3 size={22} />
+            </div>
+            <div className="min-w-0">
+              <div className="font-black text-sm text-white">วางแผนภาษีไทย (ภ.ง.ด.90/91)</div>
+              <div className="text-xs text-gray-500 font-bold">ดึงรายได้และลดหย่อน #ประกัน #RMF คำนวณภาษี</div>
+            </div>
+          </div>
+          <Icons.ChevronRight className="text-gray-600 shrink-0" />
+        </div>
+      </div>
+
+      {/* Savings Goals Full-Screen Modal */}
+      {showSavingsGoals && (
+        <div className="fixed inset-0 z-[100] bg-[#0a0a0a] flex flex-col max-w-md mx-auto">
+          <div className="flex items-center justify-between px-3 sm:px-4 py-4 border-b border-white/10">
+            <button onClick={() => setShowSavingsGoals(false)} className="p-2 text-gray-400 hover:text-white">
+              <Icons.X size={22} />
+            </button>
+            <h3 className="text-lg font-black text-white">เป้าหมายการออม</h3>
+            <button
+              onClick={() => openEditor(null)}
+              className="p-2 text-gold-primary hover:bg-gold-primary/10 rounded-xl transition-colors"
+              aria-label="เพิ่มเป้าหมายการออม"
+            >
+              <Icons.PlusCircle size={24} />
+            </button>
+          </div>
+
+          <div className="flex-1 overflow-y-auto px-2.5 sm:px-4 py-4 space-y-4 pb-10">
         {savingsGoals.map(goal => {
           const progress = Math.min((goal.currentamount / goal.targetamount) * 100, 100);
           return (
@@ -210,10 +371,12 @@ const ScreenSavings = ({ requestConfirm }) => {
             </button>
           </div>
         )}
-      </div>
+          </div>
+        </div>
+      )}
 
       {isModalOpen && (
-        <div className="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-end justify-center">
+        <div className="fixed inset-0 z-[115] bg-black/80 backdrop-blur-sm flex items-end justify-center">
           <div className="glass-dark w-full max-w-md rounded-t-3xl p-4 sm:p-6 pb-8 animate-slide-up border-t border-white/10 shadow-2xl max-h-[88vh] overflow-y-auto">
             <div className="flex justify-between items-center mb-5">
               <h3 className="text-xl font-black text-white tracking-tight">
@@ -291,6 +454,19 @@ const ScreenSavings = ({ requestConfirm }) => {
             </div>
           </div>
         </div>
+      )}
+
+      {showRecurringManager && (
+        <RecurringManager onClose={() => setShowRecurringManager(false)} showNotification={showNotification} requestConfirm={requestConfirm} />
+      )}
+      {showDebtManager && (
+        <DebtManager onClose={() => setShowDebtManager(false)} showNotification={showNotification} requestConfirm={requestConfirm} />
+      )}
+      {showInstallmentManager && (
+        <InstallmentManager onClose={() => setShowInstallmentManager(false)} showNotification={showNotification} requestConfirm={requestConfirm} />
+      )}
+      {showTaxPlanner && (
+        <TaxPlannerModal onClose={() => setShowTaxPlanner(false)} showNotification={showNotification} />
       )}
     </div>
   );

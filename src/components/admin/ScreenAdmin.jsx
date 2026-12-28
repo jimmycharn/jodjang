@@ -126,6 +126,7 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
       voice: true,
       slip_reader: true,
       ai_chat: true,
+      debt_manager: true,
       max_wallets: 999,
       wallet_edit: true,
       csv_export: true,
@@ -1125,6 +1126,7 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
                   voice: true,
                   slip_reader: true,
                   ai_chat: true,
+                  debt_manager: true,
                   max_wallets: 999,
                   wallet_edit: true,
                   csv_export: true,
@@ -1252,6 +1254,7 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
                           ...rawFeatures,
                           slip_reader: rawFeatures.slip_reader !== undefined ? Boolean(rawFeatures.slip_reader) : Boolean(rawFeatures.voice),
                           ai_chat: rawFeatures.ai_chat !== undefined ? Boolean(rawFeatures.ai_chat) : Boolean(rawFeatures.voice),
+                          debt_manager: rawFeatures.debt_manager !== undefined ? Boolean(rawFeatures.debt_manager) : Boolean(rawFeatures.wallet_edit),
                           feature_days: rawFeatures.feature_days || {}
                         }
                       });
@@ -1374,6 +1377,7 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
                         { key: 'voice', label: 'สั่งงานด้วยเสียง' },
                         { key: 'slip_reader', label: 'อ่านสลิป AI' },
                         { key: 'ai_chat', label: 'แชทถาม AI วิเคราะห์การเงิน' },
+                        { key: 'debt_manager', label: 'ยืม-คืน / บริหารลูกหนี้' },
                         { key: 'wallet_edit', label: 'จัดการกระเป๋าเงิน' },
                         { key: 'csv_export', label: 'ส่งออก CSV' },
                         { key: 'transfer', label: 'โอนเงินระหว่างกระเป๋า' },

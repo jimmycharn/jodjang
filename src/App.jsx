@@ -621,7 +621,7 @@ function App() {
           />
         )}
         {activeTab === 'savings' && (
-          <ScreenSavings requestConfirm={requestConfirm} />
+          <ScreenSavings requestConfirm={requestConfirm} showNotification={showNotification} />
         )}
         {activeTab === 'settings' && (
           <ScreenSettings showNotification={showNotification} requestConfirm={requestConfirm} />
@@ -668,8 +668,8 @@ function App() {
                 onClick={() => setActiveTab('savings')}
                 className={`flex flex-col items-center gap-0.5 py-1 transition-all ${activeTab === 'savings' ? 'gold-text' : 'text-gray-500 hover:text-gray-300'}`}
               >
-                <Icons.Star size={20} />
-                <span className="text-[0.625rem] font-bold">ออม</span>
+                <Icons.Wallet size={20} />
+                <span className="text-[0.625rem] font-bold">การเงิน</span>
               </button>
               <button
                 onClick={() => setActiveTab('settings')}
