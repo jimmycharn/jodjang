@@ -97,6 +97,9 @@ export const DataProvider = ({ children }) => {
 
       // Load installments (with localStorage fallback if table hasn't been created yet)
       const instKey = `jodjang_installments_${user.id}`;
+      const instTxKey = `jodjang_inst_tx_${user.id}`;
+      let localInstTx = {};
+      try { localInstTx = JSON.parse(localStorage.getItem(instTxKey) || '{}') || {}; } catch { localInstTx = {}; }
       if (instRes && !instRes.error && Array.isArray(instRes.data)) {
         const mappedInst = instRes.data.map(it => ({
           id: it.id,
@@ -110,6 +113,7 @@ export const DataProvider = ({ children }) => {
           walletId: it.wallet_id || '',
           categoryId: it.category_id || '',
           note: it.note || '',
+          paymentTxIds: Array.isArray(localInstTx[it.id]) ? localInstTx[it.id] : [],
           status: it.status || 'active',
           createdAt: it.created_at
         }));
@@ -354,6 +358,40 @@ export const DataProvider = ({ children }) => {
     }
   };
 
+  const reverseLinkedInstallmentPayments = async (deletedTxIds = []) => {
+    const idSet = new Set(deletedTxIds.filter(Boolean));
+    if (idSet.size === 0 || !Array.isArray(installments) || installments.length === 0) return;
+
+    const deletedTxObjs = (transactions || []).filter(t => idSet.has(t.id));
+
+    for (const it of installments) {
+      const txIds = Array.isArray(it.paymentTxIds) ? it.paymentTxIds : [];
+      const matchedById = txIds.filter(tid => idSet.has(tid));
+
+      // Also match older pre-update installment transactions by exact note prefix + amount
+      const matchedByNote = matchedById.length === 0
+        ? deletedTxObjs.filter(t =>
+            t.type === 'expense' &&
+            Number(t.amount) === Number(it.monthlyAmount) &&
+            String(t.note || '').startsWith(`ผ่อน ${it.name}`) &&
+            String(t.note || '').includes('งวดที่ ')
+          )
+        : [];
+
+      const decrement = matchedById.length + matchedByNote.length;
+      if (decrement <= 0) continue;
+
+      const nextPaid = Math.max(0, Number(it.paidMonths || 0) - decrement);
+      const updated = {
+        ...it,
+        paidMonths: nextPaid,
+        paymentTxIds: txIds.filter(tid => !idSet.has(tid)),
+        status: nextPaid >= Number(it.totalMonths || 1) ? 'completed' : 'active'
+      };
+      await saveInstallment(updated, true);
+    }
+  };
+
   const deleteTransaction = async (id) => {
     if (!user) return { success: false };
     try {
@@ -363,7 +401,10 @@ export const DataProvider = ({ children }) => {
         .eq('id', id)
         .eq('user_id', user.id);
       if (error) return { success: false, error: error.message };
-      await reverseLinkedDebtPayments([id]);
+      await Promise.all([
+        reverseLinkedDebtPayments([id]),
+        reverseLinkedInstallmentPayments([id])
+      ]);
       return { success: true };
     } catch (error) {
       return { success: false, error: error.message };
@@ -379,7 +420,10 @@ export const DataProvider = ({ children }) => {
         .in('id', ids)
         .eq('user_id', user.id);
       if (error) return { success: false, error: error.message };
-      await reverseLinkedDebtPayments(ids);
+      await Promise.all([
+        reverseLinkedDebtPayments(ids),
+        reverseLinkedInstallmentPayments(ids)
+      ]);
       return { success: true };
     } catch (error) {
       return { success: false, error: error.message };
@@ -671,6 +715,7 @@ export const DataProvider = ({ children }) => {
   const saveInstallment = async (item, isEdit = false) => {
     if (!user) return { success: false };
     const instKey = `jodjang_installments_${user.id}`;
+    const instTxKey = `jodjang_inst_tx_${user.id}`;
     try {
       const row = {
         id: item.id,
@@ -690,6 +735,12 @@ export const DataProvider = ({ children }) => {
       const { error } = isEdit
         ? await supabase.from('installments').update(row).eq('id', item.id).eq('user_id', user.id)
         : await supabase.from('installments').insert(row);
+
+      try {
+        const prevTxMap = JSON.parse(localStorage.getItem(instTxKey) || '{}') || {};
+        prevTxMap[item.id] = Array.isArray(item.paymentTxIds) ? item.paymentTxIds : [];
+        localStorage.setItem(instTxKey, JSON.stringify(prevTxMap));
+      } catch { /* ignore */ }
 
       setInstallments(prev => {
         const next = isEdit ? prev.map(it => (it.id === item.id ? item : it)) : [item, ...prev];

@@ -127,7 +127,7 @@ const NetWorthModal = ({ onClose, showNotification }) => {
           <Icons.ArrowLeft size={22} />
         </button>
         <div className="min-w-0">
-          <h2 className="text-lg font-black text-white leading-snug">ความมั่งคั่งสุทธิ (Net Worth)</h2>
+          <h2 className="text-lg font-black text-white leading-snug">ความมั่งคั่งสุทธิ</h2>
           <p className="text-xs text-gray-500 font-bold">ภาพรวมสินทรัพย์ลบหนี้สินทั้งหมด</p>
         </div>
       </div>

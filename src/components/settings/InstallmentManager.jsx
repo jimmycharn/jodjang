@@ -140,6 +140,7 @@ const InstallmentManager = ({ onClose, showNotification, requestConfirm }) => {
       walletId: walletId || getPrimaryWalletId(wallets) || wallets[0]?.id || '',
       categoryId: categoryId || '',
       note: note.trim(),
+      paymentTxIds: editing && Array.isArray(editing.paymentTxIds) ? editing.paymentTxIds : [],
       status: pMon >= tMon ? 'completed' : 'active',
       createdAt: editing?.createdAt || new Date().toISOString()
     };
@@ -159,10 +160,14 @@ const InstallmentManager = ({ onClose, showNotification, requestConfirm }) => {
     setPaySaving(true);
     const nextPaid = Math.min(payingItem.totalMonths, Number(payingItem.paidMonths || 0) + 1);
     const isCompleted = nextPaid >= payingItem.totalMonths;
+    const createdTxId = recordTx ? generateId() : null;
 
     const updated = {
       ...payingItem,
       paidMonths: nextPaid,
+      paymentTxIds: createdTxId
+        ? [createdTxId, ...(Array.isArray(payingItem.paymentTxIds) ? payingItem.paymentTxIds : [])]
+        : (Array.isArray(payingItem.paymentTxIds) ? payingItem.paymentTxIds : []),
       status: isCompleted ? 'completed' : 'active'
     };
 
@@ -183,7 +188,7 @@ const InstallmentManager = ({ onClose, showNotification, requestConfirm }) => {
         : (scopedCats.find(c => c.name === 'อื่นๆ')?.id || scopedCats[0]?.id || '');
 
       const newTx = {
-        id: generateId(),
+        id: createdTxId || generateId(),
         date: toLocalDateString(new Date()),
         type: 'expense',
         amount: Number(payingItem.monthlyAmount || 0),

@@ -513,7 +513,7 @@ const ScreenDashboard = ({ activeWalletId, setActiveWalletId, onSelectCategory, 
       >
         <div className="flex items-center justify-between gap-2">
           <div>
-            <div className="text-sm font-black text-white leading-snug">ความมั่งคั่งสุทธิ (Net Worth)</div>
+            <div className="text-sm font-black text-white leading-snug">ความมั่งคั่งสุทธิ</div>
             <div className="text-xs text-gray-500 font-bold">ภาพรวมสินทรัพย์ลบหนี้สินทั้งหมด</div>
           </div>
           <div className="flex items-center gap-1 text-xs font-black gold-text shrink-0">
