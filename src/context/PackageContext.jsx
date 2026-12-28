@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
 import { supabase } from '../lib/supabase';
+import { computePackageExpiryIso } from '../lib/utils';
 import { useAuth } from './AuthContext';
 
 const PackageContext = createContext();
@@ -101,13 +102,45 @@ export const PackageProvider = ({ children }) => {
 
       const data = activeRes.data;
       if (data) {
-        // Check if expired
+        // Check if expired -> mark expired & auto-switch to fallback_package_id if configured
         if (data.expires_at && new Date(data.expires_at) < new Date()) {
           await supabase
             .from('user_subscriptions')
             .update({ status: 'expired' })
             .eq('id', data.id);
-          setSubscription(null);
+
+          const fallbackId = data.packages?.features?.fallback_package_id;
+          if (fallbackId && fallbackId !== data.package_id) {
+            const { data: fbPkg } = await supabase
+              .from('packages')
+              .select('*')
+              .eq('id', fallbackId)
+              .eq('is_active', true)
+              .maybeSingle();
+
+            if (fbPkg) {
+              const now = new Date();
+              const fbExpiresAt = computePackageExpiryIso(now, fbPkg);
+              const { data: newFbSub } = await supabase
+                .from('user_subscriptions')
+                .insert({
+                  user_id: user.id,
+                  package_id: fbPkg.id,
+                  status: 'active',
+                  started_at: now.toISOString(),
+                  expires_at: fbExpiresAt,
+                  payment_amount: 0,
+                  payment_method: 'auto_fallback'
+                })
+                .select('*, packages(*)')
+                .maybeSingle();
+              setSubscription(newFbSub || { package_id: fbPkg.id, packages: fbPkg, status: 'active', started_at: now.toISOString(), expires_at: fbExpiresAt });
+            } else {
+              setSubscription(null);
+            }
+          } else {
+            setSubscription(null);
+          }
         } else {
           setSubscription(data);
         }
@@ -145,6 +178,7 @@ export const PackageProvider = ({ children }) => {
 
     const raw = currentPackage.features;
     const featureDays = raw.feature_days || {};
+    const featureModes = raw.feature_expiry_mode || {};
     const isFreePkg = Number(currentPackage.price) <= 0;
     const nowMs = Date.now();
 
@@ -182,7 +216,9 @@ export const PackageProvider = ({ children }) => {
     const isFeatureActive = (key, rawEnabled) => {
       if (!rawEnabled) return false;
       const limitDays = Number(featureDays[key]) || 0;
-      if (limitDays > 0 && startMs && !isNaN(startMs)) {
+      const mode = featureModes[key] || (limitDays > 0 ? 'days' : 'package');
+      if (mode === 'never' || mode === 'package') return true;
+      if (mode === 'days' && limitDays > 0 && startMs && !isNaN(startMs)) {
         const expireMs = startMs + limitDays * 24 * 60 * 60 * 1000;
         if (nowMs > expireMs) return false;
       }
@@ -258,12 +294,10 @@ export const PackageProvider = ({ children }) => {
       if (!pkg) return { success: false, message: 'ไม่พบแพ็คเกจ' };
 
       const now = new Date();
-      const days = durationDays !== undefined && durationDays !== ''
+      const overrideDays = durationDays !== undefined && durationDays !== ''
         ? (parseInt(durationDays, 10) || 0)
-        : (Number(pkg.duration_days) || 0);
-      const expiresAt = days > 0
-        ? new Date(now.getTime() + days * 24 * 60 * 60 * 1000).toISOString()
         : null;
+      const expiresAt = computePackageExpiryIso(now, pkg, overrideDays);
 
       const { error } = await supabase
         .from('user_subscriptions')

@@ -92,3 +92,49 @@ export const hashPassword = async (password) => {
   const hashArray = Array.from(new Uint8Array(hashBuffer));
   return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
 };
+
+/**
+ * Computes subscription expiry ISO string from a base Date and package definition.
+ * Supports calendar-accurate 'monthly' (same day next month), 'yearly' (same day next year),
+ * or custom 'days' (duration_days > 0; 0 = never expires).
+ */
+export const computePackageExpiryIso = (baseDate, pkg, overrideDays = null) => {
+  const base = baseDate instanceof Date ? baseDate : new Date(baseDate || Date.now());
+  if (overrideDays !== null && overrideDays !== undefined) {
+    const d = Number(overrideDays) || 0;
+    return d > 0 ? new Date(base.getTime() + d * 24 * 60 * 60 * 1000).toISOString() : null;
+  }
+
+  const cycle = pkg?.features?.billing_cycle || 'days';
+  if (cycle === 'monthly') {
+    const targetMonth = base.getMonth() + 1;
+    const maxDay = new Date(base.getFullYear(), targetMonth + 1, 0).getDate();
+    const exp = new Date(
+      base.getFullYear(),
+      targetMonth,
+      Math.min(base.getDate(), maxDay),
+      base.getHours(),
+      base.getMinutes(),
+      base.getSeconds(),
+      base.getMilliseconds()
+    );
+    return exp.toISOString();
+  }
+  if (cycle === 'yearly') {
+    const targetYear = base.getFullYear() + 1;
+    const maxDay = new Date(targetYear, base.getMonth() + 1, 0).getDate();
+    const exp = new Date(
+      targetYear,
+      base.getMonth(),
+      Math.min(base.getDate(), maxDay),
+      base.getHours(),
+      base.getMinutes(),
+      base.getSeconds(),
+      base.getMilliseconds()
+    );
+    return exp.toISOString();
+  }
+
+  const days = Number(pkg?.duration_days) || 0;
+  return days > 0 ? new Date(base.getTime() + days * 24 * 60 * 60 * 1000).toISOString() : null;
+};

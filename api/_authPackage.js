@@ -58,18 +58,38 @@ export async function verifyAiAccess(req, supabaseAdmin, requiredFeature) {
   ]);
 
   const nowMs = Date.now();
+  const allPkgs = pkgsRes.data || [];
   let activeSub = subRes.data || null;
+  let fallbackPkgFromExpired = null;
+
   if (activeSub?.expires_at && new Date(activeSub.expires_at).getTime() < nowMs) {
     await supabaseAdmin
       .from('user_subscriptions')
       .update({ status: 'expired' })
       .eq('id', activeSub.id);
+
+    const fbId = activeSub.packages?.features?.fallback_package_id;
+    if (fbId && fbId !== activeSub.package_id) {
+      const fbPkg = allPkgs.find(p => p.id === fbId);
+      if (fbPkg) {
+        fallbackPkgFromExpired = fbPkg;
+        const nowDate = new Date(nowMs);
+        await supabaseAdmin.from('user_subscriptions').insert({
+          user_id: userId,
+          package_id: fbPkg.id,
+          status: 'active',
+          started_at: nowDate.toISOString(),
+          expires_at: computePackageExpiryIso(nowDate, fbPkg),
+          payment_amount: 0,
+          payment_method: 'auto_fallback'
+        });
+      }
+    }
     activeSub = null;
   }
 
-  const allPkgs = pkgsRes.data || [];
   const defaultPkg = allPkgs.find(p => p.is_default) || allPkgs.find(p => p.slug === 'free') || null;
-  const currentPkg = activeSub?.packages || defaultPkg;
+  const currentPkg = activeSub?.packages || fallbackPkgFromExpired || defaultPkg;
 
   if (!currentPkg || !currentPkg.features) {
     return { ok: false, status: 403, error: 'แพ็คเกจปัจจุบันของคุณไม่รองรับฟีเจอร์ AI นี้' };
@@ -77,6 +97,7 @@ export async function verifyAiAccess(req, supabaseAdmin, requiredFeature) {
 
   const raw = currentPkg.features;
   const featureDays = raw.feature_days || {};
+  const featureModes = raw.feature_expiry_mode || {};
   const isFreePkg = Number(currentPkg.price) <= 0;
 
   // Determine raw feature enabled flag
@@ -90,9 +111,10 @@ export async function verifyAiAccess(req, supabaseAdmin, requiredFeature) {
     return { ok: false, status: 403, error: 'แพ็คเกจปัจจุบันของคุณไม่รองรับฟีเจอร์ AI นี้ กรุณาอัปเกรดแพ็คเกจ' };
   }
 
-  // Check per-feature expiry if configured
+  // Check per-feature expiry if mode is 'days'
   const limitDays = Number(featureDays[requiredFeature]) || 0;
-  if (limitDays > 0) {
+  const featMode = featureModes[requiredFeature] || (limitDays > 0 ? 'days' : 'package');
+  if (featMode === 'days' && limitDays > 0) {
     let startMs = null;
     if (isFreePkg) {
       const pkgCreatedMs = currentPkg.created_at ? new Date(currentPkg.created_at).getTime() : NaN;
@@ -154,4 +176,37 @@ export async function verifyAiAccess(req, supabaseAdmin, requiredFeature) {
   }
 
   return { ok: true, userId, isAdmin: false, packagePrice: Number(currentPkg.price) || 0 };
+}
+
+export function computePackageExpiryIso(baseDate, pkg) {
+  const base = baseDate instanceof Date ? baseDate : new Date(baseDate || Date.now());
+  const cycle = pkg?.features?.billing_cycle || 'days';
+  if (cycle === 'monthly') {
+    const targetMonth = base.getUTCMonth() + 1;
+    const maxDay = new Date(Date.UTC(base.getUTCFullYear(), targetMonth + 1, 0)).getUTCDate();
+    return new Date(Date.UTC(
+      base.getUTCFullYear(),
+      targetMonth,
+      Math.min(base.getUTCDate(), maxDay),
+      base.getUTCHours(),
+      base.getUTCMinutes(),
+      base.getUTCSeconds(),
+      base.getUTCMilliseconds()
+    )).toISOString();
+  }
+  if (cycle === 'yearly') {
+    const targetYear = base.getUTCFullYear() + 1;
+    const maxDay = new Date(Date.UTC(targetYear, base.getUTCMonth() + 1, 0)).getUTCDate();
+    return new Date(Date.UTC(
+      targetYear,
+      base.getUTCMonth(),
+      Math.min(base.getUTCDate(), maxDay),
+      base.getUTCHours(),
+      base.getUTCMinutes(),
+      base.getUTCSeconds(),
+      base.getUTCMilliseconds()
+    )).toISOString();
+  }
+  const days = Number(pkg?.duration_days) || 0;
+  return days > 0 ? new Date(base.getTime() + days * 24 * 60 * 60 * 1000).toISOString() : null;
 }

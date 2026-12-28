@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { computePackageExpiryIso } from './_authPackage.js';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -92,10 +93,7 @@ export default async function handler(req, res) {
     .map(clampToPkgCreated);
 
   const effectiveStart = validMs.length > 0 ? new Date(Math.min(...validMs)) : now;
-  const durationDays = Number(pkg.duration_days) || 0;
-  const expiresAt = durationDays > 0
-    ? new Date(effectiveStart.getTime() + durationDays * 24 * 60 * 60 * 1000).toISOString()
-    : null;
+  const expiresAt = computePackageExpiryIso(effectiveStart, pkg);
 
   if (expiresAt && new Date(expiresAt) < now) {
     return res.status(400).json({ success: false, error: 'สิทธิ์ใช้งานแพ็คเกจฟรีนี้ครบกำหนดระยะเวลาแล้ว' });

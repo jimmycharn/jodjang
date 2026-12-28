@@ -474,7 +474,13 @@ const ScreenPackages = ({ onClose, showNotification }) => {
             <div className="flex justify-between items-center mt-1.5">
               <span className="text-sm text-gray-400 font-bold">ระยะเวลา</span>
               <span className="text-sm font-black text-gold-primary">
-                {selectedPkg.duration_days > 0 ? `${selectedPkg.duration_days} วัน` : 'ไม่หมดอายุ'}
+                {selectedPkg.features?.billing_cycle === 'monthly'
+                  ? 'รายเดือน (หมดวันที่เดิมเดือนหน้า)'
+                  : selectedPkg.features?.billing_cycle === 'yearly'
+                    ? 'รายปี (หมดวันที่เดิมปีหน้า)'
+                    : selectedPkg.duration_days > 0
+                      ? `${selectedPkg.duration_days} วัน`
+                      : 'ไม่หมดอายุ'}
               </span>
             </div>
 
