@@ -54,6 +54,25 @@ UPDATE public.users
 SET referral_code = 'JOD-' || upper(substr(replace(id::text, '-', ''), 1, 6))
 WHERE referral_code IS NULL;
 
+-- Auto-populate referral_code for every newly registered user
+CREATE OR REPLACE FUNCTION public.set_default_referral_code()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  IF NEW.referral_code IS NULL OR trim(NEW.referral_code) = '' THEN
+    NEW.referral_code := 'JOD-' || upper(substr(replace(NEW.id::text, '-', ''), 1, 6));
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_users_default_referral_code ON public.users;
+CREATE TRIGGER trg_users_default_referral_code
+  BEFORE INSERT ON public.users
+  FOR EACH ROW
+  EXECUTE FUNCTION public.set_default_referral_code();
+
 CREATE UNIQUE INDEX IF NOT EXISTS idx_users_referral_code
   ON public.users (upper(referral_code))
   WHERE referral_code IS NOT NULL;
@@ -118,10 +137,11 @@ BEGIN
     RETURN jsonb_build_object('success', false, 'error', 'คุณเคยใช้รหัสแนะนำเพื่อนไปแล้ว');
   END IF;
 
-  -- Find referrer
+  -- Find referrer (matches saved referral_code OR deterministic fallback JOD-<first 6 chars of UUID>)
   SELECT id INTO v_referrer_id
   FROM public.users
-  WHERE upper(referral_code) = v_clean
+  WHERE upper(coalesce(referral_code, '')) = v_clean
+     OR ('JOD-' || upper(substr(replace(id::text, '-', ''), 1, 6))) = v_clean
   LIMIT 1;
 
   IF v_referrer_id IS NULL THEN

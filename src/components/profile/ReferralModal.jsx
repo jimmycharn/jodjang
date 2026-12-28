@@ -31,7 +31,11 @@ const ReferralModal = ({ onClose, showNotification }) => {
         supabase.from('app_settings').select('value').eq('key', 'referral_bonus_days').maybeSingle()
       ]);
 
-      setMyCode(userRes.data?.referral_code || fallbackCode);
+      const resolvedCode = userRes.data?.referral_code || fallbackCode;
+      setMyCode(resolvedCode);
+      if (!userRes.data?.referral_code && fallbackCode) {
+        supabase.from('users').update({ referral_code: fallbackCode }).eq('id', user.id).then(() => {});
+      }
       if (userRes.data?.referred_by) setAlreadyRedeemed(true);
       if (!setRes.error && setRes.data?.value) {
         const parsed = parseInt(setRes.data.value, 10);
