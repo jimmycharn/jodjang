@@ -179,15 +179,15 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
           headers: { Authorization: `Bearer ${accessToken || ''}` }
         });
 
+      const cutoffIso = new Date(Date.now() - 180 * 24 * 60 * 60 * 1000).toISOString();
       const [initialOrResp, aiLogsRes, aiSetRes] = await Promise.all([
         callUsageApi(session?.access_token),
-        fetchAllRows(() =>
-          supabase
-            .from('ai_logs')
-            .select('*')
-            .order('created_at', { ascending: false })
-            .order('id', { ascending: false })
-        ),
+        supabase
+          .from('ai_logs')
+          .select('id, user_id, provider, input_tokens, cost_usd, created_at')
+          .gte('created_at', cutoffIso)
+          .order('created_at', { ascending: false })
+          .limit(1000),
         supabase.from('app_settings').select('key, value').in('key', [
           'ai_provider',
           'jev_confidence_threshold',
@@ -251,7 +251,7 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
       setLoading(true);
     }
     try {
-      const [usersRes, txRes, catRes, walRes, pkgRes, subRes, bankRes, payRes, aiSetRes, aiLogsRes] = await Promise.all([
+      const [usersRes, txRes, catRes, walRes, pkgRes, subRes, bankRes, payRes] = await Promise.all([
         fetchAllRows(() =>
           supabase
             .from('users')
@@ -277,15 +277,7 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
             .order('id', { ascending: true })
         ),
         supabase.from('admin_bank_accounts').select('*').order('sort_order').order('created_at', { ascending: false }),
-        supabase.from('payment_requests').select('*, packages(name, duration_days)').order('created_at', { ascending: false }).limit(100),
-        supabase.from('app_settings').select('key, value').in('key', ['ai_provider', 'jev_confidence_threshold']),
-        fetchAllRows(() =>
-          supabase
-            .from('ai_logs')
-            .select('*')
-            .order('created_at', { ascending: false })
-            .order('id', { ascending: false })
-        )
+        supabase.from('payment_requests').select('*, packages(name, duration_days)').order('created_at', { ascending: false }).limit(100)
       ]);
 
       if (usersRes.data) setUsers(usersRes.data.map(({ password_hash, ...u }) => u));
@@ -300,17 +292,6 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
       if (subRes.data) setAllSubscriptions(subRes.data);
       if (bankRes.data && !bankRes.error) setBankAccounts(bankRes.data);
       if (payRes.data && !payRes.error) setPaymentRequests(payRes.data);
-      if (aiSetRes.data && !aiSetRes.error) {
-        const rows = Array.isArray(aiSetRes.data) ? aiSetRes.data : [aiSetRes.data];
-        const provRow = rows.find(r => r.key === 'ai_provider');
-        const confRow = rows.find(r => r.key === 'jev_confidence_threshold');
-        if (provRow?.value) setAiProvider(provRow.value);
-        if (confRow?.value !== undefined) {
-          const parsed = parseInt(confRow.value, 10);
-          if (!isNaN(parsed) && parsed >= 30 && parsed <= 100) setJevConfidence(parsed);
-        }
-      }
-      if (aiLogsRes.data && !aiLogsRes.error) setAiLogs(aiLogsRes.data);
       if (silent && usersRes.data) {
         showNotification?.(`อัปเดตข้อมูลผู้ใช้แล้ว (${usersRes.data.length} คน)`, 'success');
       }

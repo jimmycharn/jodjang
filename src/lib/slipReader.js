@@ -2,7 +2,7 @@ import { toLocalDateString } from './utils';
 import { supabase } from './supabase';
 
 // Resize slip image on client before upload (max 900px wide, 0.78 JPEG quality) to cut Gemini Vision token cost 2-4x
-const compressSlipImage = (base64Image, maxWidth = 900, quality = 0.78) =>
+export const compressSlipImage = (base64Image, maxWidth = 900, quality = 0.78) =>
   new Promise((resolve) => {
     if (typeof window === 'undefined' || typeof Image === 'undefined') {
       resolve(base64Image);

@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, lazy, Suspense } from 'react';
 import { useAuth } from './context/AuthContext';
 import { useData } from './context/DataContext';
 import { usePackage } from './context/PackageContext';
@@ -13,7 +13,7 @@ import ScreenHistory from './components/transactions/ScreenHistory';
 import ScreenSavings from './components/savings/ScreenSavings';
 import ScreenSettings from './components/settings/ScreenSettings';
 import ScreenMe from './components/profile/ScreenMe';
-import ScreenAdmin from './components/admin/ScreenAdmin';
+const ScreenAdmin = lazy(() => import('./components/admin/ScreenAdmin'));
 import { processWithGemini, processAudioWithGemini } from './services/geminiService';
 import { readSlipWithAI, findLearnedCategoryForCounterparty } from './lib/slipReader';
 import { captureVoiceSmart } from './lib/voiceInput';
@@ -510,7 +510,15 @@ function App() {
     return (
       <div className="bg-[#0a0a0a] min-h-screen text-white font-sans selection:bg-gold-primary/30">
         <div className="max-w-md mx-auto relative min-h-screen">
-          <ScreenAdmin onBack={() => setShowAdmin(false)} showNotification={showNotification} />
+          <Suspense
+            fallback={
+              <div className="min-h-screen flex items-center justify-center bg-[#0a0a0a]">
+                <div className="w-10 h-10 border-4 border-gold-primary border-t-transparent rounded-full animate-spin" />
+              </div>
+            }
+          >
+            <ScreenAdmin onBack={() => setShowAdmin(false)} showNotification={showNotification} />
+          </Suspense>
         </div>
         {notification && (
           <div className="fixed top-10 inset-x-0 z-[250] flex justify-center px-4 pointer-events-none">
@@ -594,7 +602,17 @@ function App() {
           <ScreenSettings showNotification={showNotification} requestConfirm={requestConfirm} />
         )}
         {activeTab === 'me' && <ScreenMe onOpenAdmin={() => setShowAdmin(true)} showNotification={showNotification} />}
-        {activeTab === 'admin' && isAdmin && <ScreenAdmin onBack={() => setActiveTab('dashboard')} showNotification={showNotification} />}
+        {activeTab === 'admin' && isAdmin && (
+          <Suspense
+            fallback={
+              <div className="min-h-screen flex items-center justify-center bg-[#0a0a0a]">
+                <div className="w-10 h-10 border-4 border-gold-primary border-t-transparent rounded-full animate-spin" />
+              </div>
+            }
+          >
+            <ScreenAdmin onBack={() => setActiveTab('dashboard')} showNotification={showNotification} />
+          </Suspense>
+        )}
 
         {/* Bottom Navigation - Hide when adding/editing transaction or in select mode */}
         {activeTab !== 'add' && !historySelectMode && (

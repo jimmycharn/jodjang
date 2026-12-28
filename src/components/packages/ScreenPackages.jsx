@@ -6,6 +6,7 @@ import { Icons } from '../ui/Icons';
 import ConfirmModal from '../ui/ConfirmModal';
 import { formatCurrency } from '../../lib/utils';
 import { generatePromptPayPayload, isPromptPayId } from '../../lib/promptpay';
+import { compressSlipImage } from '../../lib/slipReader';
 import { useBackHandler } from '../../hooks/useBackHandler';
 
 const ScreenPackages = ({ onClose, showNotification }) => {
@@ -155,6 +156,7 @@ const ScreenPackages = ({ onClose, showNotification }) => {
 
     setProcessing(true);
     try {
+      const optimizedSlip = await compressSlipImage(slipPreview, 1000, 0.82);
       const { data: { session } } = await supabase.auth.getSession();
       const response = await fetch('/api/verify-slip', {
         method: 'POST',
@@ -163,7 +165,7 @@ const ScreenPackages = ({ onClose, showNotification }) => {
           'Authorization': `Bearer ${session?.access_token || ''}`
         },
         body: JSON.stringify({
-          base64Image: slipPreview,
+          base64Image: optimizedSlip,
           fileName: slipFile?.name || 'slip.jpg',
           packageId: selectedPkg.id,
           bankAccountId: selectedBank?.id || null
