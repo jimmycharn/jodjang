@@ -435,7 +435,7 @@ const InstallmentManager = ({ onClose, showNotification, requestConfirm }) => {
                 />
               </div>
               <div>
-                <label className="text-xs font-black text-gray-500 ml-1">จ่ายแล้ว</label>
+                <label className="text-xs font-black text-gray-500 ml-1">จ่ายแล้ว (งวด)</label>
                 <input
                   type="number"
                   min={0}
