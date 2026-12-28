@@ -10,6 +10,8 @@ import ExportModal from './ExportModal';
 import RecurringManager from './RecurringManager';
 import DebtManager from './DebtManager';
 import InstallmentManager from './InstallmentManager';
+import NetWorthModal from './NetWorthModal';
+import TaxPlannerModal from './TaxPlannerModal';
 import { useBackHandler } from '../../hooks/useBackHandler';
 
 const ScreenSettings = ({ showNotification, requestConfirm }) => {
@@ -23,6 +25,8 @@ const ScreenSettings = ({ showNotification, requestConfirm }) => {
   const [showRecurringManager, setShowRecurringManager] = useState(false);
   const [showDebtManager, setShowDebtManager] = useState(false);
   const [showInstallmentManager, setShowInstallmentManager] = useState(false);
+  const [showNetWorth, setShowNetWorth] = useState(false);
+  const [showTaxPlanner, setShowTaxPlanner] = useState(false);
 
   const openDebtCount = (debts || []).filter(d => d.status !== 'settled').length;
   const activeInstCount = (installments || []).filter(it => it.status !== 'completed' && it.paidMonths < it.totalMonths).length;
@@ -34,6 +38,8 @@ const ScreenSettings = ({ showNotification, requestConfirm }) => {
   useBackHandler(showRecurringManager, () => setShowRecurringManager(false));
   useBackHandler(showDebtManager, () => setShowDebtManager(false));
   useBackHandler(showInstallmentManager, () => setShowInstallmentManager(false));
+  useBackHandler(showNetWorth, () => setShowNetWorth(false));
+  useBackHandler(showTaxPlanner, () => setShowTaxPlanner(false));
 
   return (
     <div className="px-2.5 sm:px-4 pt-5 pb-40 bg-[#0a0a0a] min-h-screen max-w-md mx-auto w-full">
@@ -165,6 +171,40 @@ const ScreenSettings = ({ showNotification, requestConfirm }) => {
           <Icons.ChevronRight className="text-gray-600 shrink-0" />
         </div>
 
+        {/* Net Worth Tracker */}
+        <div
+          onClick={() => setShowNetWorth(true)}
+          className="flex items-center justify-between p-3.5 sm:p-4 glass-dark rounded-2xl cursor-pointer border border-white/5 hover:border-gold-primary/30 transition-all group"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-11 h-11 shrink-0 rounded-2xl bg-gold-primary/10 flex items-center justify-center text-gold-primary group-hover:scale-105 transition-transform">
+              <Icons.TrendingUp size={22} />
+            </div>
+            <div className="min-w-0">
+              <div className="font-black text-sm text-white">ความมั่งคั่งสุทธิ (Net Worth)</div>
+              <div className="text-xs text-gray-500 font-bold">รวมสินทรัพย์ กระเป๋า ทอง/หุ้น หักลบหนี้สิน</div>
+            </div>
+          </div>
+          <Icons.ChevronRight className="text-gray-600 shrink-0" />
+        </div>
+
+        {/* Thai Tax Planner */}
+        <div
+          onClick={() => setShowTaxPlanner(true)}
+          className="flex items-center justify-between p-3.5 sm:p-4 glass-dark rounded-2xl cursor-pointer border border-white/5 hover:border-gold-primary/30 transition-all group"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-11 h-11 shrink-0 rounded-2xl bg-gold-primary/10 flex items-center justify-center text-gold-primary group-hover:scale-105 transition-transform">
+              <Icons.BarChart3 size={22} />
+            </div>
+            <div className="min-w-0">
+              <div className="font-black text-sm text-white">วางแผนภาษีไทย (ภ.ง.ด.90/91)</div>
+              <div className="text-xs text-gray-500 font-bold">ดึงรายได้และลดหย่อน #ประกัน #RMF คำนวณภาษี</div>
+            </div>
+          </div>
+          <Icons.ChevronRight className="text-gray-600 shrink-0" />
+        </div>
+
         {/* Category Manager */}
         <div
           onClick={() => setShowCategoryManager(true)}
@@ -256,6 +296,8 @@ const ScreenSettings = ({ showNotification, requestConfirm }) => {
       {showRecurringManager && <RecurringManager onClose={() => setShowRecurringManager(false)} showNotification={showNotification} requestConfirm={requestConfirm} />}
       {showDebtManager && <DebtManager onClose={() => setShowDebtManager(false)} showNotification={showNotification} requestConfirm={requestConfirm} />}
       {showInstallmentManager && <InstallmentManager onClose={() => setShowInstallmentManager(false)} showNotification={showNotification} requestConfirm={requestConfirm} />}
+      {showNetWorth && <NetWorthModal onClose={() => setShowNetWorth(false)} showNotification={showNotification} />}
+      {showTaxPlanner && <TaxPlannerModal onClose={() => setShowTaxPlanner(false)} showNotification={showNotification} />}
     </div>
   );
 };
