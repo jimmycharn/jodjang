@@ -60,6 +60,9 @@ export const DataProvider = ({ children }) => {
 
       // Load debts (with localStorage fallback if table hasn't been created yet)
       const debtKey = `jodjang_debts_${user.id}`;
+      const debtCatKey = `jodjang_debt_cats_${user.id}`;
+      let localDebtCats = {};
+      try { localDebtCats = JSON.parse(localStorage.getItem(debtCatKey) || '{}') || {}; } catch { localDebtCats = {}; }
       if (debtRes && !debtRes.error && Array.isArray(debtRes.data)) {
         const mappedDebts = debtRes.data.map(d => ({
           id: d.id,
@@ -69,6 +72,7 @@ export const DataProvider = ({ children }) => {
           paidAmount: Number(d.paid_amount || 0),
           dueDate: d.due_date || '',
           walletId: d.wallet_id || '',
+          categoryId: d.category_id || localDebtCats[d.id] || '',
           note: d.note || '',
           status: d.status || 'open',
           createdAt: d.created_at
@@ -543,8 +547,9 @@ export const DataProvider = ({ children }) => {
   const saveDebt = async (item, isEdit = false) => {
     if (!user) return { success: false };
     const debtKey = `jodjang_debts_${user.id}`;
+    const debtCatKey = `jodjang_debt_cats_${user.id}`;
     try {
-      const row = {
+      const baseRow = {
         id: item.id,
         user_id: user.id,
         direction: item.direction,
@@ -556,9 +561,25 @@ export const DataProvider = ({ children }) => {
         note: item.note || '',
         status: item.status || 'open'
       };
-      const { error } = isEdit
-        ? await supabase.from('debts').update(row).eq('id', item.id).eq('user_id', user.id)
-        : await supabase.from('debts').insert(row);
+      const rowWithCat = { ...baseRow, category_id: item.categoryId || null };
+
+      let { error } = isEdit
+        ? await supabase.from('debts').update(rowWithCat).eq('id', item.id).eq('user_id', user.id)
+        : await supabase.from('debts').insert(rowWithCat);
+
+      // Graceful fallback if category_id column hasn't been added to public.debts yet
+      if (error && /category_id|column|schema cache/i.test(error.message || '')) {
+        const retry = isEdit
+          ? await supabase.from('debts').update(baseRow).eq('id', item.id).eq('user_id', user.id)
+          : await supabase.from('debts').insert(baseRow);
+        error = retry.error;
+      }
+
+      try {
+        const prevCats = JSON.parse(localStorage.getItem(debtCatKey) || '{}') || {};
+        prevCats[item.id] = item.categoryId || '';
+        localStorage.setItem(debtCatKey, JSON.stringify(prevCats));
+      } catch { /* ignore */ }
 
       setDebts(prev => {
         const next = isEdit ? prev.map(d => (d.id === item.id ? item : d)) : [item, ...prev];

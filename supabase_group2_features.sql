@@ -15,10 +15,13 @@ CREATE TABLE IF NOT EXISTS public.debts (
   paid_amount DECIMAL(12,2) NOT NULL DEFAULT 0,
   due_date TEXT,
   wallet_id TEXT,
+  category_id TEXT,
   note TEXT,
   status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'settled')),
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
+
+ALTER TABLE public.debts ADD COLUMN IF NOT EXISTS category_id TEXT;
 
 CREATE INDEX IF NOT EXISTS idx_debts_user_id ON public.debts(user_id);
 

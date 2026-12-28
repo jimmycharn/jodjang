@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useData } from '../../context/DataContext';
 import { useTheme } from '../../context/ThemeContext';
 import { usePackage } from '../../context/PackageContext';
@@ -37,8 +37,23 @@ const DebtManager = ({ onClose, showNotification, requestConfirm }) => {
   const [totalAmount, setTotalAmount] = useState('');
   const [dueDate, setDueDate] = useState('');
   const [walletId, setWalletId] = useState('');
+  const [categoryId, setCategoryId] = useState('');
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
+
+  const expectedTxType = direction === 'lent' ? 'income' : 'expense';
+  const availableCategories = useMemo(
+    () => filterCategoriesForWallet(categories, walletId, expectedTxType),
+    [categories, walletId, expectedTxType]
+  );
+
+  useEffect(() => {
+    if (!isModalOpen) return;
+    if (!availableCategories.some(c => c.id === categoryId)) {
+      const def = availableCategories.find(c => c.name === 'อื่นๆ') || availableCategories[0];
+      setCategoryId(def?.id || '');
+    }
+  }, [isModalOpen, availableCategories, categoryId]);
 
   // Payment / Settle modal
   const [payingDebt, setPayingDebt] = useState(null);
@@ -74,18 +89,26 @@ const DebtManager = ({ onClose, showNotification, requestConfirm }) => {
     const primaryWal = getPrimaryWalletId(wallets) || wallets[0]?.id || '';
     setEditing(item);
     if (item) {
-      setDirection(item.direction || 'lent');
+      const dir = item.direction || 'lent';
+      const wal = item.walletId || primaryWal;
+      const scoped = filterCategoriesForWallet(categories, wal, dir === 'lent' ? 'income' : 'expense');
+      const fallback = scoped.find(c => c.name === 'อื่นๆ') || scoped[0];
+      setDirection(dir);
       setPersonName(item.personName || '');
       setTotalAmount(String(item.totalAmount || ''));
       setDueDate(item.dueDate || '');
-      setWalletId(item.walletId || primaryWal);
+      setWalletId(wal);
+      setCategoryId(item.categoryId && scoped.some(c => c.id === item.categoryId) ? item.categoryId : (fallback?.id || ''));
       setNote(item.note || '');
     } else {
+      const scoped = filterCategoriesForWallet(categories, primaryWal, 'income');
+      const fallback = scoped.find(c => c.name === 'อื่นๆ') || scoped[0];
       setDirection('lent');
       setPersonName('');
       setTotalAmount('');
       setDueDate('');
       setWalletId(primaryWal);
+      setCategoryId(fallback?.id || '');
       setNote('');
     }
     setIsModalOpen(true);
@@ -94,7 +117,7 @@ const DebtManager = ({ onClose, showNotification, requestConfirm }) => {
   const handleSave = async () => {
     const amt = parseFloat(totalAmount);
     if (!personName.trim()) {
-      showNotification?.('กรุณาระบุชื่อคู่กรณี', 'error');
+      showNotification?.(direction === 'lent' ? 'กรุณาระบุชื่อลูกหนี้' : 'กรุณาระบุชื่อเจ้าหนี้', 'error');
       return;
     }
     if (!amt || amt <= 0) {
@@ -112,6 +135,7 @@ const DebtManager = ({ onClose, showNotification, requestConfirm }) => {
       paidAmount: Math.min(paid, amt),
       dueDate: dueDate || '',
       walletId: walletId || getPrimaryWalletId(wallets) || wallets[0]?.id || '',
+      categoryId: categoryId || '',
       note: note.trim(),
       status: paid >= amt ? 'settled' : 'open',
       createdAt: editing?.createdAt || new Date().toISOString()
@@ -168,14 +192,16 @@ const DebtManager = ({ onClose, showNotification, requestConfirm }) => {
       const rawWal = payingDebt.walletId || primaryWal;
       const targetWal = isWalletLocked(rawWal, wallets, pkgFeatures) ? primaryWal : rawWal;
       const scopedCats = filterCategoriesForWallet(categories, targetWal, txType);
-      const fallbackCat = scopedCats.find(c => c.name === 'อื่นๆ') || scopedCats[0];
+      const chosenCat = scopedCats.find(c => c.id === payingDebt.categoryId)
+        || scopedCats.find(c => c.name === 'อื่นๆ')
+        || scopedCats[0];
 
       const newTx = {
         id: generateId(),
         date: toLocalDateString(new Date()),
         type: txType,
         amount: applied,
-        categoryId: fallbackCat?.id || '',
+        categoryId: chosenCat?.id || '',
         walletId: targetWal,
         note: payingDebt.direction === 'lent'
           ? `รับคืนเงินจาก ${payingDebt.personName}${payingDebt.note ? ` (${payingDebt.note})` : ''}`
@@ -292,7 +318,7 @@ const DebtManager = ({ onClose, showNotification, requestConfirm }) => {
                             ? (isLight ? 'bg-green-100 text-green-700' : 'bg-green-500/20 text-green-400')
                             : (isLight ? 'bg-red-100 text-red-700' : 'bg-red-500/20 text-red-400')
                         }`}>
-                          {isLent ? 'เพื่อนยืมเรา' : 'เรายืมเขา'}
+                          {isLent ? 'ให้ยืม' : 'ยืมเขา'}
                         </span>
                         {item.dueDate && (
                           <span className="text-[0.6875rem] font-bold text-gray-500">
@@ -382,19 +408,21 @@ const DebtManager = ({ onClose, showNotification, requestConfirm }) => {
                 onClick={() => setDirection('lent')}
                 className={`py-2.5 rounded-lg text-xs font-black transition-all ${direction === 'lent' ? 'bg-green-500 text-black' : 'text-gray-400'}`}
               >
-                เพื่อนยืมเรา (ลูกหนี้)
+                ให้ยืม (ลูกหนี้)
               </button>
               <button
                 type="button"
                 onClick={() => setDirection('borrowed')}
                 className={`py-2.5 rounded-lg text-xs font-black transition-all ${direction === 'borrowed' ? 'bg-red-500 text-white' : 'text-gray-400'}`}
               >
-                เรายืมเขา (เจ้าหนี้)
+                ยืมเขา (เจ้าหนี้)
               </button>
             </div>
 
             <div>
-              <label className="text-xs font-black text-gray-500 ml-1">ชื่อคู่กรณี</label>
+              <label className="text-xs font-black text-gray-500 ml-1">
+                {direction === 'lent' ? 'ชื่อลูกหนี้' : 'ชื่อเจ้าหนี้'}
+              </label>
               <input
                 type="text"
                 value={personName}
@@ -434,6 +462,21 @@ const DebtManager = ({ onClose, showNotification, requestConfirm }) => {
               >
                 {wallets.map(w => (
                   <option key={w.id} value={w.id} className="bg-[#1a1a1a]">{w.name}</option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="text-xs font-black text-gray-500 ml-1">
+                หมวดหมู่ ({direction === 'lent' ? 'รับคืน' : 'จ่ายคืน'})
+              </label>
+              <select
+                value={categoryId}
+                onChange={e => setCategoryId(e.target.value)}
+                className="w-full mt-1 p-3.5 bg-white/5 border border-white/10 rounded-xl text-white font-bold text-sm outline-none"
+              >
+                {availableCategories.map(c => (
+                  <option key={c.id} value={c.id} className="bg-[#1a1a1a]">{c.name}</option>
                 ))}
               </select>
             </div>

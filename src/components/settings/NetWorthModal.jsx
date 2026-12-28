@@ -3,7 +3,8 @@ import { useData } from '../../context/DataContext';
 import { Icons } from '../ui/Icons';
 import { formatCurrency, calculateWalletBalances, generateId } from '../../lib/utils';
 
-const ASSET_PRESETS = ['ทองคำ', 'หุ้น/กองทุน', 'เงินฝากประจำ', 'อสังหาริมทรัพย์', 'คริปโต', 'สินเชื่อบ้าน/รถ'];
+const ASSET_PRESETS = ['ทองคำ', 'หุ้น/กองทุน', 'เงินฝากประจำ', 'อสังหาริมทรัพย์', 'คริปโต'];
+const LIABILITY_PRESETS = ['สินเชื่อบ้าน', 'สินเชื่อรถ', 'สินเชื่อส่วนบุคคล', 'หนี้บัตรเครดิต'];
 
 const parseCustomItems = (raw) => {
   try {
@@ -16,8 +17,7 @@ const parseCustomItems = (raw) => {
 
 const NetWorthModal = ({ onClose, showNotification }) => {
   const { wallets, transactions, savingsGoals, debts, installments, settings, saveUserSetting } = useData();
-  const [showAdd, setShowAdd] = useState(false);
-  const [kind, setKind] = useState('asset'); // 'asset' | 'liability'
+  const [addKind, setAddKind] = useState(null); // null | 'asset' | 'liability'
   const [name, setName] = useState('');
   const [amount, setAmount] = useState('');
   const [saving, setSaving] = useState(false);
@@ -83,23 +83,30 @@ const NetWorthModal = ({ onClose, showNotification }) => {
     return true;
   };
 
+  const openAddForm = (targetKind) => {
+    setAddKind(prev => (prev === targetKind ? null : targetKind));
+    setName('');
+    setAmount('');
+  };
+
   const handleAddItem = async (e) => {
     e.preventDefault();
+    const targetKind = addKind;
     const val = Number(amount);
-    if (!name.trim() || !val || val <= 0) {
+    if (!targetKind || !name.trim() || !val || val <= 0) {
       showNotification?.('กรุณากรอกชื่อรายการและมูลค่าให้ถูกต้อง', 'error');
       return;
     }
     const next = [
-      { id: generateId(), kind, name: name.trim(), amount: val },
+      { id: generateId(), kind: targetKind, name: name.trim(), amount: val },
       ...customItems
     ];
     const ok = await persistItems(next);
     if (ok) {
-      showNotification?.(`เพิ่ม${kind === 'asset' ? 'ทรัพย์สิน' : 'หนี้สิน'}เรียบร้อย`, 'success');
+      showNotification?.(`เพิ่ม${targetKind === 'asset' ? 'สินทรัพย์' : 'หนี้สิน'}เรียบร้อย`, 'success');
       setName('');
       setAmount('');
-      setShowAdd(false);
+      setAddKind(null);
     }
   };
 
@@ -115,23 +122,14 @@ const NetWorthModal = ({ onClose, showNotification }) => {
 
   return (
     <div className="fixed inset-0 z-[150] bg-[#0a0a0a] flex flex-col max-w-md mx-auto">
-      <div className="flex items-center justify-between gap-2 p-4 border-b border-white/10">
-        <div className="flex items-center gap-3 min-w-0">
-          <button onClick={onClose} className="p-2 text-gray-400 hover:text-white shrink-0">
-            <Icons.ArrowLeft size={22} />
-          </button>
-          <div className="min-w-0">
-            <h2 className="text-lg font-black text-white leading-snug">ความมั่งคั่งสุทธิ (Net Worth)</h2>
-            <p className="text-xs text-gray-500 font-bold">ภาพรวมสินทรัพย์ลบหนี้สินทั้งหมด</p>
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={() => setShowAdd(v => !v)}
-          className="px-3 py-2 rounded-xl gold-bg text-black text-xs font-black shrink-0 active:scale-95 transition-all"
-        >
-          {showAdd ? 'ปิด' : '+ เพิ่ม'}
+      <div className="flex items-center gap-3 p-4 border-b border-white/10">
+        <button onClick={onClose} className="p-2 text-gray-400 hover:text-white shrink-0">
+          <Icons.ArrowLeft size={22} />
         </button>
+        <div className="min-w-0">
+          <h2 className="text-lg font-black text-white leading-snug">ความมั่งคั่งสุทธิ (Net Worth)</h2>
+          <p className="text-xs text-gray-500 font-bold">ภาพรวมสินทรัพย์ลบหนี้สินทั้งหมด</p>
+        </div>
       </div>
 
       <div className="flex-1 overflow-y-auto px-2.5 sm:px-4 py-4 space-y-4">
@@ -162,77 +160,64 @@ const NetWorthModal = ({ onClose, showNotification }) => {
           </div>
         </div>
 
-        {/* Add Custom Asset / Liability Form */}
-        {showAdd && (
-          <form onSubmit={handleAddItem} className="glass-dark p-4 rounded-2xl border border-gold-primary/30 space-y-3">
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setKind('asset')}
-                className={`py-2.5 rounded-xl text-xs font-black border ${
-                  kind === 'asset' ? 'bg-green-500/20 text-green-400 border-green-500/40' : 'bg-white/5 text-gray-400 border-white/10'
-                }`}
-              >
-                + ทรัพย์สินอื่น
-              </button>
-              <button
-                type="button"
-                onClick={() => setKind('liability')}
-                className={`py-2.5 rounded-xl text-xs font-black border ${
-                  kind === 'liability' ? 'bg-red-500/20 text-red-400 border-red-500/40' : 'bg-white/5 text-gray-400 border-white/10'
-                }`}
-              >
-                - หนี้สินอื่น
-              </button>
-            </div>
-
-            <div className="flex flex-wrap gap-1.5">
-              {ASSET_PRESETS.map(p => (
-                <button
-                  key={p}
-                  type="button"
-                  onClick={() => {
-                    setName(p);
-                    if (p.includes('สินเชื่อ')) setKind('liability');
-                  }}
-                  className="px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-[0.6875rem] font-bold text-gray-400 hover:text-white"
-                >
-                  {p}
-                </button>
-              ))}
-            </div>
-
-            <input
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder={kind === 'asset' ? 'เช่น ทองคำแท่ง 2 บาท, หุ้นไทย' : 'เช่น สินเชื่อบ้านคงเหลือ'}
-              required
-              className="w-full p-3 bg-white/5 border border-white/10 rounded-xl text-xs font-bold text-white outline-none focus:border-gold-primary/50"
-            />
-            <input
-              type="number"
-              min="1"
-              step="any"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              placeholder="มูลค่าปัจจุบัน (บาท)"
-              required
-              className="w-full p-3 bg-white/5 border border-white/10 rounded-xl text-xs font-bold text-white outline-none focus:border-gold-primary/50"
-            />
-            <button
-              type="submit"
-              disabled={saving}
-              className="w-full py-3 gold-bg text-black rounded-xl text-xs font-black active:scale-95 transition-all disabled:opacity-50"
-            >
-              {saving ? 'กำลังบันทึก...' : 'บันทึกรายการ'}
-            </button>
-          </form>
-        )}
-
         {/* Assets Breakdown */}
         <div className="glass-dark p-3.5 sm:p-4 rounded-2xl border border-white/10 space-y-2.5">
-          <div className="text-xs font-black text-green-500 uppercase tracking-wider">สินทรัพย์ (Assets)</div>
+          <div className="flex items-center justify-between gap-2">
+            <div className="text-xs font-black text-green-500 uppercase tracking-wider">สินทรัพย์ (Assets)</div>
+            <button
+              type="button"
+              onClick={() => openAddForm('asset')}
+              className={`px-2.5 py-1 rounded-xl text-xs font-black border transition-all active:scale-95 ${
+                addKind === 'asset'
+                  ? 'bg-white/10 text-gray-300 border-white/15'
+                  : 'bg-green-500/15 text-green-500 border-green-500/30 hover:bg-green-500/25'
+              }`}
+            >
+              {addKind === 'asset' ? 'ปิด' : '+ เพิ่ม'}
+            </button>
+          </div>
+
+          {addKind === 'asset' && (
+            <form onSubmit={handleAddItem} className="p-3 rounded-xl bg-white/5 border border-green-500/30 space-y-2.5">
+              <div className="flex flex-wrap gap-1.5">
+                {ASSET_PRESETS.map(p => (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => setName(p)}
+                    className="px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-[0.6875rem] font-bold text-gray-400 hover:text-white"
+                  >
+                    {p}
+                  </button>
+                ))}
+              </div>
+              <input
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="ชื่อสินทรัพย์ เช่น ทองคำแท่ง 2 บาท, หุ้นไทย"
+                required
+                className="w-full p-2.5 bg-black/25 border border-white/10 rounded-xl text-xs font-bold text-white outline-none focus:border-green-500/50"
+              />
+              <input
+                type="number"
+                min="1"
+                step="any"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                placeholder="มูลค่าปัจจุบัน (บาท)"
+                required
+                className="w-full p-2.5 bg-black/25 border border-white/10 rounded-xl text-xs font-bold text-white outline-none focus:border-green-500/50"
+              />
+              <button
+                type="submit"
+                disabled={saving}
+                className="w-full py-2.5 gold-bg text-black rounded-xl text-xs font-black active:scale-95 transition-all disabled:opacity-50"
+              >
+                {saving ? 'กำลังบันทึก...' : 'บันทึกสินทรัพย์'}
+              </button>
+            </form>
+          )}
           <div className="space-y-2 text-xs">
             <div className="flex items-center justify-between p-2.5 rounded-xl bg-white/5">
               <span className="font-bold text-gray-300">ยอดรวมทุกกระเป๋าเงิน ({wallets.length})</span>
@@ -269,7 +254,62 @@ const NetWorthModal = ({ onClose, showNotification }) => {
 
         {/* Liabilities Breakdown */}
         <div className="glass-dark p-3.5 sm:p-4 rounded-2xl border border-white/10 space-y-2.5">
-          <div className="text-xs font-black text-red-500 uppercase tracking-wider">หนี้สิน (Liabilities)</div>
+          <div className="flex items-center justify-between gap-2">
+            <div className="text-xs font-black text-red-500 uppercase tracking-wider">หนี้สิน (Liabilities)</div>
+            <button
+              type="button"
+              onClick={() => openAddForm('liability')}
+              className={`px-2.5 py-1 rounded-xl text-xs font-black border transition-all active:scale-95 ${
+                addKind === 'liability'
+                  ? 'bg-white/10 text-gray-300 border-white/15'
+                  : 'bg-red-500/15 text-red-500 border-red-500/30 hover:bg-red-500/25'
+              }`}
+            >
+              {addKind === 'liability' ? 'ปิด' : '+ เพิ่ม'}
+            </button>
+          </div>
+
+          {addKind === 'liability' && (
+            <form onSubmit={handleAddItem} className="p-3 rounded-xl bg-white/5 border border-red-500/30 space-y-2.5">
+              <div className="flex flex-wrap gap-1.5">
+                {LIABILITY_PRESETS.map(p => (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => setName(p)}
+                    className="px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-[0.6875rem] font-bold text-gray-400 hover:text-white"
+                  >
+                    {p}
+                  </button>
+                ))}
+              </div>
+              <input
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="ชื่อหนี้สิน เช่น สินเชื่อบ้านคงเหลือ, สินเชื่อรถ"
+                required
+                className="w-full p-2.5 bg-black/25 border border-white/10 rounded-xl text-xs font-bold text-white outline-none focus:border-red-500/50"
+              />
+              <input
+                type="number"
+                min="1"
+                step="any"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                placeholder="ยอดหนี้คงเหลือ (บาท)"
+                required
+                className="w-full p-2.5 bg-black/25 border border-white/10 rounded-xl text-xs font-bold text-white outline-none focus:border-red-500/50"
+              />
+              <button
+                type="submit"
+                disabled={saving}
+                className="w-full py-2.5 gold-bg text-black rounded-xl text-xs font-black active:scale-95 transition-all disabled:opacity-50"
+              >
+                {saving ? 'กำลังบันทึก...' : 'บันทึกหนี้สิน'}
+              </button>
+            </form>
+          )}
           <div className="space-y-2 text-xs">
             <div className="flex items-center justify-between p-2.5 rounded-xl bg-white/5">
               <span className="font-bold text-gray-300">เจ้าหนี้ (ยืมคนอื่นคงค้าง)</span>
