@@ -275,7 +275,7 @@ const ScreenPackages = ({ onClose, showNotification }) => {
     { key: 'voice', label: 'สั่งงานด้วยเสียง', icon: <Icons.Mic size={16} /> },
     { key: 'slip_reader', label: 'อ่านสลิป/ใบเสร็จ AI', icon: <Icons.ImageIcon size={16} /> },
     { key: 'ai_chat', label: 'แชทถาม AI วิเคราะห์การเงิน', icon: <Icons.Sparkles size={16} /> },
-    { key: 'debt_manager', label: 'ยืม-คืน / บริหารลูกหนี้', icon: <Icons.Users size={16} /> },
+    { key: 'debt_manager', label: 'กู้-ยืม / บริหารหนี้', icon: <Icons.Users size={16} /> },
     { key: 'max_wallets', label: 'กระเป๋าเงินไม่จำกัด', icon: <Icons.Wallet size={16} /> },
     { key: 'wallet_edit', label: 'เพิ่ม/ลบ/แก้ไขกระเป๋า', icon: <Icons.Settings size={16} /> },
     { key: 'csv_export', label: 'ส่งออกข้อมูล CSV', icon: <Icons.Download size={16} /> },

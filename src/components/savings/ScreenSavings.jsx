@@ -165,7 +165,7 @@ const ScreenSavings = ({ requestConfirm, showNotification }) => {
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <span className="font-black text-sm text-white">ยืม-คืน / บริหารลูกหนี้</span>
+                <span className="font-black text-sm text-white">กู้-ยืม / บริหารหนี้</span>
                 {pkgFeatures.debt_manager && openDebtCount > 0 && (
                   <span className="px-2 py-0.5 rounded-full gold-bg text-black text-[0.6875rem] font-black">
                     {openDebtCount}

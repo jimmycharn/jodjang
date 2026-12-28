@@ -1443,7 +1443,7 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
                         { key: 'voice', label: 'สั่งงานด้วยเสียง' },
                         { key: 'slip_reader', label: 'อ่านสลิป AI' },
                         { key: 'ai_chat', label: 'แชทถาม AI วิเคราะห์การเงิน' },
-                        { key: 'debt_manager', label: 'ยืม-คืน / บริหารลูกหนี้' },
+                        { key: 'debt_manager', label: 'กู้-ยืม / บริหารหนี้' },
                         { key: 'wallet_edit', label: 'จัดการกระเป๋าเงิน' },
                         { key: 'csv_export', label: 'ส่งออก CSV' },
                         { key: 'transfer', label: 'โอนเงินระหว่างกระเป๋า' },

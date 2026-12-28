@@ -69,6 +69,38 @@ const computeMonthlyInstallment = (principal, ratePct, months, mode) => {
   return Math.round((p * r * factor) / (factor - 1));
 };
 
+const computeContractTotalInterest = (debt) => {
+  if (!debt || !debt.interestMode || debt.interestMode === 'none' || debt.interestMode === 'interest_only') return 0;
+  const p = Number(debt.totalAmount || 0);
+  const rate = Number(debt.interestRate || 0);
+  const months = Number(debt.totalMonths || 0);
+  if (p <= 0 || rate <= 0 || months <= 0) return 0;
+  if (debt.interestMode === 'flat') {
+    return Math.round((p * rate * months) / 100);
+  }
+  const monthly = computeMonthlyInstallment(p, rate, months, 'reducing');
+  return Math.max(0, monthly * months - p);
+};
+
+const computeRefinanceInfo = (debt) => {
+  if (!debt || debt.status === 'settled') return { eligible: false };
+  if (debt.interestMode !== 'flat' && debt.interestMode !== 'reducing') return { eligible: false };
+  const totalPrincipal = Number(debt.totalAmount || 0);
+  const contractInterest = computeContractTotalInterest(debt);
+  if (contractInterest <= 0) return { eligible: false };
+  const totalPaidAll = Number(debt.paidAmount || 0) + Number(debt.interestPaid || 0);
+  const remainingPayoff = Math.max(0, totalPrincipal + contractInterest - totalPaidAll);
+  const cashBackSamePrincipal = Math.max(0, totalPrincipal - remainingPayoff);
+  return {
+    eligible: totalPaidAll > contractInterest && remainingPayoff > 0,
+    totalPrincipal,
+    contractInterest,
+    totalPaidAll,
+    remainingPayoff,
+    cashBackSamePrincipal
+  };
+};
+
 const DebtManager = ({ onClose, showNotification, requestConfirm }) => {
   const {
     debts,
@@ -120,6 +152,12 @@ const DebtManager = ({ onClose, showNotification, requestConfirm }) => {
   const [alsoDeleteTx, setAlsoDeleteTx] = useState(false);
   const [deleteBusy, setDeleteBusy] = useState(false);
 
+  // Refinance ("ทอน") modal
+  const [refinancingDebt, setRefinancingDebt] = useState(null);
+  const [refinanceNewPrincipal, setRefinanceNewPrincipal] = useState('');
+  const [refinanceRecordTx, setRefinanceRecordTx] = useState(true);
+  const [refinanceSaving, setRefinanceSaving] = useState(false);
+
   const expectedTxType = direction === 'lent' ? 'income' : 'expense';
   const availableCategories = useMemo(
     () => filterCategoriesForWallet(categories, walletId, expectedTxType),
@@ -138,6 +176,7 @@ const DebtManager = ({ onClose, showNotification, requestConfirm }) => {
   useBackHandler(Boolean(payingDebt), () => setPayingDebt(null));
   useBackHandler(Boolean(historyDebt), () => setHistoryDebt(null));
   useBackHandler(Boolean(deletingDebt), () => setDeletingDebt(null));
+  useBackHandler(Boolean(refinancingDebt), () => setRefinancingDebt(null));
 
   const summary = useMemo(() => {
     let lentRemaining = 0;
@@ -518,6 +557,121 @@ const DebtManager = ({ onClose, showNotification, requestConfirm }) => {
     setAlsoDeleteTx(false);
   };
 
+  const openRefinanceModal = (debt) => {
+    setRefinancingDebt(debt);
+    setRefinanceNewPrincipal(String(debt.totalAmount || ''));
+    setRefinanceRecordTx(true);
+  };
+
+  const handleConfirmRefinance = async () => {
+    if (!refinancingDebt || refinanceSaving) return;
+    const info = computeRefinanceInfo(refinancingDebt);
+    const newPrincipal = parseFloat(refinanceNewPrincipal) || 0;
+    if (newPrincipal <= 0) {
+      showNotification?.('กรุณาระบุวงเงินต้นสัญญาใหม่ให้ถูกต้อง', 'error');
+      return;
+    }
+    const cashOut = newPrincipal - info.remainingPayoff;
+    if (cashOut <= 0) {
+      showNotification?.('วงเงินสัญญาใหม่ต้องมากกว่ายอดปิดสัญญาเก่า', 'error');
+      return;
+    }
+
+    setRefinanceSaving(true);
+    try {
+      const todayStr = toLocalDateString(new Date());
+      const oldRemainingPrincipal = Math.max(0, Number(refinancingDebt.totalAmount || 0) - Number(refinancingDebt.paidAmount || 0));
+      const oldRemainingInterest = Math.max(0, info.contractInterest - Number(refinancingDebt.interestPaid || 0));
+
+      // 1. Settle old contract
+      const settleEntry = {
+        id: 'pay_' + generateId(),
+        txId: null,
+        date: todayStr,
+        principal: oldRemainingPrincipal,
+        interest: oldRemainingInterest,
+        remainingPrincipal: 0,
+        note: 'ปิดยอด (ทอนสัญญาใหม่)'
+      };
+      const settledOld = {
+        ...refinancingDebt,
+        paidAmount: Number(refinancingDebt.totalAmount || 0),
+        interestPaid: Math.max(Number(refinancingDebt.interestPaid || 0), info.contractInterest),
+        payments: [settleEntry, ...(Array.isArray(refinancingDebt.payments) ? refinancingDebt.payments : [])],
+        status: 'settled'
+      };
+      const oldRes = await saveDebt(settledOld, true);
+      if (!oldRes?.success) {
+        showNotification?.('ปิดสัญญาเก่าไม่สำเร็จ: ' + (oldRes?.error || ''), 'error');
+        return;
+      }
+
+      // 2. Open new contract starting fresh today
+      const newTxId = refinanceRecordTx ? generateId() : null;
+      const cleanOldNote = String(refinancingDebt.note || '').replace(/\s*\(ทอนสัญญา\)\s*$/g, '').trim();
+      const newDebt = {
+        id: 'debt_' + generateId(),
+        direction: refinancingDebt.direction,
+        personName: refinancingDebt.personName,
+        totalAmount: newPrincipal,
+        paidAmount: 0,
+        dueDate: todayStr,
+        walletId: refinancingDebt.walletId || getPrimaryWalletId(wallets) || wallets[0]?.id || '',
+        categoryId: refinancingDebt.categoryId || '',
+        interestMode: refinancingDebt.interestMode,
+        interestRate: Number(refinancingDebt.interestRate || 0),
+        totalMonths: refinancingDebt.totalMonths ? Number(refinancingDebt.totalMonths) : null,
+        interestPaid: 0,
+        initialTxId: newTxId,
+        payments: [],
+        note: cleanOldNote ? `${cleanOldNote} (ทอนสัญญา)` : 'ทอนสัญญา',
+        status: 'open',
+        createdAt: new Date().toISOString()
+      };
+      const newRes = await saveDebt(newDebt, false);
+      if (!newRes?.success) {
+        showNotification?.('สร้างสัญญาใหม่ไม่สำเร็จ: ' + (newRes?.error || ''), 'error');
+        return;
+      }
+
+      // 3. Record actual net cash-out / cash-in ("เงินทอน") into wallet
+      if (refinanceRecordTx) {
+        const txType = refinancingDebt.direction === 'lent' ? 'expense' : 'income';
+        const primaryWal = getPrimaryWalletId(wallets) || wallets[0]?.id || '';
+        const targetWal = isWalletLocked(newDebt.walletId, wallets, pkgFeatures) ? primaryWal : newDebt.walletId;
+        const scopedCats = filterCategoriesForWallet(categories, targetWal, txType);
+        const txCat = scopedCats.find(c => /ยืม|กู้/i.test(c.name))
+          || scopedCats.find(c => c.name === 'อื่นๆ')
+          || scopedCats[0];
+
+        const topUpTx = {
+          id: newTxId || generateId(),
+          date: todayStr,
+          type: txType,
+          amount: cashOut,
+          categoryId: txCat?.id || '',
+          walletId: targetWal,
+          note: refinancingDebt.direction === 'lent'
+            ? `ทอนเงินกู้ ${refinancingDebt.personName} (เปิดสัญญาใหม่ ${formatCurrency(newPrincipal)})`
+            : `รับเงินทอนกู้จาก ${refinancingDebt.personName} (สัญญาใหม่ ${formatCurrency(newPrincipal)})`
+        };
+
+        const txRes = await saveTransaction(topUpTx, false);
+        if (txRes?.success) {
+          setTransactions(prev => [topUpTx, ...prev]);
+        }
+      }
+
+      setRefinancingDebt(null);
+      showNotification?.(
+        `ทอนสัญญา "${refinancingDebt.personName}" สำเร็จ! เงินทอนสุทธิ ${formatCurrency(cashOut)}`,
+        'success'
+      );
+    } finally {
+      setRefinanceSaving(false);
+    }
+  };
+
   const handleConfirmDeleteDebt = async () => {
     if (!deletingDebt || deleteBusy) return;
     setDeleteBusy(true);
@@ -557,7 +711,7 @@ const DebtManager = ({ onClose, showNotification, requestConfirm }) => {
         <button onClick={onClose} className="p-2 text-gray-400 hover:text-white">
           <Icons.X size={22} />
         </button>
-        <h3 className="text-lg font-black text-white">ยืม-คืน / บริหารลูกหนี้</h3>
+        <h3 className="text-lg font-black text-white">กู้-ยืม / บริหารหนี้</h3>
         <div className="flex items-center gap-1">
           <button
             type="button"
@@ -653,7 +807,7 @@ const DebtManager = ({ onClose, showNotification, requestConfirm }) => {
               onClick={() => openEditor(null)}
               className="px-5 py-2.5 gold-bg text-black rounded-xl text-xs font-black active:scale-95 transition-all"
             >
-              + เพิ่มรายการยืม-คืน
+              + เพิ่มรายการกู้-ยืม
             </button>
           </div>
         ) : (
@@ -772,6 +926,20 @@ const DebtManager = ({ onClose, showNotification, requestConfirm }) => {
                       {isLent ? 'บันทึกรับชำระ' : 'บันทึกจ่ายคืน'}
                     </button>
                   )}
+                  {!isSettled && computeRefinanceInfo(item).eligible && (
+                    <button
+                      type="button"
+                      onClick={() => openRefinanceModal(item)}
+                      title="ปิดยอดเก่าและเปิดสัญญาใหม่ (รับเงินทอน)"
+                      className={`px-3 py-2.5 rounded-xl text-xs font-black border active:scale-95 transition-all shrink-0 ${
+                        isLight
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100'
+                          : 'bg-green-500/15 text-green-400 border-green-500/35 hover:bg-green-500/25'
+                      }`}
+                    >
+                      ทอน
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => setHistoryDebt(item)}
@@ -816,7 +984,7 @@ const DebtManager = ({ onClose, showNotification, requestConfirm }) => {
           >
             <div className="flex items-center justify-between">
               <h4 className="text-base font-black text-white">
-                {editing ? 'แก้ไขรายการยืม-คืน' : 'เพิ่มรายการยืม-คืน'}
+                {editing ? 'แก้ไขรายการกู้-ยืม' : 'เพิ่มรายการกู้-ยืม'}
               </h4>
               <button onClick={() => setIsModalOpen(false)} className="text-gray-400 hover:text-white">
                 <Icons.X size={20} />
@@ -1166,6 +1334,114 @@ const DebtManager = ({ onClose, showNotification, requestConfirm }) => {
           </div>
         </div>
       )}
+
+      {/* Refinance ("ทอน") Modal */}
+      {refinancingDebt && (() => {
+        const info = computeRefinanceInfo(refinancingDebt);
+        const newP = parseFloat(refinanceNewPrincipal) || 0;
+        const cashOut = Math.max(0, newP - info.remainingPayoff);
+        const newMonthly = computeMonthlyInstallment(
+          newP,
+          refinancingDebt.interestRate,
+          refinancingDebt.totalMonths || 12,
+          refinancingDebt.interestMode
+        );
+        return (
+          <div
+            className="fixed inset-0 z-[120] bg-black/80 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-4"
+            onClick={() => !refinanceSaving && setRefinancingDebt(null)}
+          >
+            <div
+              className="glass-dark w-full max-w-sm rounded-2xl p-4 sm:p-5 shadow-2xl border border-white/10 animate-scale-in space-y-3.5 max-h-[90vh] overflow-y-auto"
+              onClick={e => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between">
+                <div>
+                  <h4 className="text-base font-black text-white">ทอนสัญญา — {refinancingDebt.personName}</h4>
+                  <p className="text-xs text-gray-500 font-bold">ปิดสัญญาเก่า + เปิดสัญญาใหม่ทันที</p>
+                </div>
+                <button onClick={() => setRefinancingDebt(null)} className="text-gray-400 hover:text-white">
+                  <Icons.X size={20} />
+                </button>
+              </div>
+
+              <div className="p-3 rounded-xl bg-white/5 border border-white/10 space-y-1.5 text-xs">
+                <div className="flex justify-between">
+                  <span className="text-gray-400 font-bold">ยอดรวมสัญญาเก่า (ต้น + ดอก)</span>
+                  <span className="font-black text-white">{formatCurrency(info.totalPrincipal + info.contractInterest)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-400 font-bold">ชำระมาแล้วทั้งหมด</span>
+                  <span className="font-black text-green-500">-{formatCurrency(info.totalPaidAll)}</span>
+                </div>
+                <div className="flex justify-between pt-1.5 border-t border-white/10">
+                  <span className="text-gray-300 font-bold">หักกลบปิดสัญญาเก่า</span>
+                  <span className="font-black text-red-400">{formatCurrency(info.remainingPayoff)}</span>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-black text-gray-500 ml-1">วงเงินต้นสัญญาใหม่ (฿)</label>
+                <input
+                  type="number"
+                  min="1"
+                  value={refinanceNewPrincipal}
+                  onChange={e => setRefinanceNewPrincipal(e.target.value)}
+                  className="w-full mt-1 p-3 bg-white/5 border border-white/10 rounded-xl text-white font-black text-base outline-none focus:border-gold-primary/40"
+                />
+              </div>
+
+              <div className={`p-3.5 rounded-2xl border text-center space-y-1 ${
+                isLight ? 'bg-emerald-50 border-emerald-200' : 'bg-green-500/10 border-green-500/30'
+              }`}>
+                <div className={`text-xs font-bold ${isLight ? 'text-emerald-800' : 'text-green-400'}`}>
+                  {refinancingDebt.direction === 'lent' ? 'เงินสดที่ต้องจ่ายทอนให้ลูกหนี้จริง' : 'เงินสดที่จะได้รับทอนเข้ามือจริง'}
+                </div>
+                <div className={`text-2xl font-black ${isLight ? 'text-emerald-700' : 'text-green-400'}`}>
+                  {formatCurrency(cashOut)}
+                </div>
+                {newMonthly > 0 && (
+                  <div className="text-[0.6875rem] text-gray-500 font-bold">
+                    สัญญาใหม่: ผ่อน {refinancingDebt.totalMonths} งวด (~{formatCurrency(newMonthly)}/งวด)
+                  </div>
+                )}
+              </div>
+
+              <label className="flex items-start gap-2.5 p-3 rounded-xl bg-white/5 border border-white/10 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={refinanceRecordTx}
+                  onChange={e => setRefinanceRecordTx(e.target.checked)}
+                  className="w-4 h-4 mt-0.5 accent-[#D4AF37] shrink-0"
+                />
+                <span className="text-xs font-bold text-gray-300 leading-snug">
+                  บันทึก{refinancingDebt.direction === 'lent' ? 'รายจ่ายเงินทอน' : 'รายรับเงินทอน'}{' '}
+                  <span className="gold-text font-black">{formatCurrency(cashOut)}</span> ลงกระเป๋าเงินอัตโนมัติ
+                </span>
+              </label>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  disabled={refinanceSaving}
+                  onClick={() => setRefinancingDebt(null)}
+                  className="py-3 rounded-xl bg-white/5 border border-white/10 text-xs font-black text-gray-300 hover:text-white"
+                >
+                  ยกเลิก
+                </button>
+                <button
+                  type="button"
+                  disabled={refinanceSaving || cashOut <= 0}
+                  onClick={handleConfirmRefinance}
+                  className="py-3 rounded-xl gold-bg text-black text-xs font-black active:scale-95 transition-all disabled:opacity-50"
+                >
+                  {refinanceSaving ? 'กำลังดำเนินการ...' : 'ยืนยันทอนสัญญา'}
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Delete Debt Confirmation Modal */}
       {deletingDebt && (() => {
