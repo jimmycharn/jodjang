@@ -109,8 +109,10 @@ const ScreenAuth = () => {
               />
               <button
                 type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-500 hover:text-white transition-colors"
+                aria-label={showPassword ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน'}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => setShowPassword(prev => !prev)}
+                className="absolute inset-y-0 right-0 px-3.5 flex items-center justify-center text-gray-500 hover:text-white transition-colors"
               >
                 {showPassword ? <Icons.EyeOff size={18} /> : <Icons.Eye size={18} />}
               </button>

@@ -8,6 +8,8 @@ import { isPromptPayId } from '../../lib/promptpay';
 import { useBackHandler } from '../../hooks/useBackHandler';
 import { useHorizontalArrowNav } from '../../hooks/useHorizontalArrowNav';
 import { processWithGemini } from '../../services/geminiService';
+import PromoManager from './PromoManager';
+import FeedbackManager from './FeedbackManager';
 
 const THAI_BANKS = [
   'PromptPay',
@@ -675,6 +677,9 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
                 ))}
             </div>
           </div>
+
+          {/* User Feedback / Support Inbox */}
+          <FeedbackManager users={users} showNotification={showNotification} />
         </div>
       )}
 
@@ -1514,6 +1519,9 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
               </div>
             </div>
           )}
+
+          {/* Promo Codes Management */}
+          <PromoManager showNotification={showNotification} />
         </div>
       )}
 

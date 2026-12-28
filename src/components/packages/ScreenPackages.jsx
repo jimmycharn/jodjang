@@ -20,6 +20,10 @@ const ScreenPackages = ({ onClose, showNotification }) => {
   const [bankAccounts, setBankAccounts] = useState([]);
   const [selectedBankId, setSelectedBankId] = useState('');
   const [qrUrl, setQrUrl] = useState(null);
+  const [promoInput, setPromoInput] = useState('');
+  const [appliedPromo, setAppliedPromo] = useState(null);
+  const [promoChecking, setPromoChecking] = useState(false);
+  const [promoError, setPromoError] = useState('');
   const [copiedId, setCopiedId] = useState(null);
 
   // SlipOK upload state
@@ -86,17 +90,59 @@ const ScreenPackages = ({ onClose, showNotification }) => {
     isPromptPayId(selectedBank.account_no)
   );
 
-  // Generate real EMVCo PromptPay QR whenever selected bank or package price changes
+  const basePrice = Number(selectedPkg?.price) || 0;
+  const discountAmount = appliedPromo
+    ? appliedPromo.discount_type === 'percent'
+      ? Math.round((basePrice * Math.min(100, Math.max(0, Number(appliedPromo.discount_value || 0)))) / 100)
+      : Math.min(basePrice, Math.max(0, Number(appliedPromo.discount_value || 0)))
+    : 0;
+  const finalPrice = Math.max(0, basePrice - discountAmount);
+
+  const handleApplyPromo = async () => {
+    const clean = promoInput.trim().toUpperCase();
+    if (!clean) return;
+    setPromoChecking(true);
+    setPromoError('');
+    try {
+      const { data, error } = await supabase
+        .from('promo_codes')
+        .select('*')
+        .ilike('code', clean)
+        .eq('is_active', true)
+        .maybeSingle();
+
+      if (error || !data) {
+        setAppliedPromo(null);
+        setPromoError('ไม่พบโค้ดส่วนลดนี้ หรือโค้ดถูกปิดใช้งานแล้ว');
+      } else if (data.expires_at && new Date(data.expires_at).getTime() <= Date.now()) {
+        setAppliedPromo(null);
+        setPromoError('โค้ดส่วนลดนี้หมดอายุแล้ว');
+      } else if (data.max_uses && Number(data.used_count || 0) >= Number(data.max_uses)) {
+        setAppliedPromo(null);
+        setPromoError('โค้ดส่วนลดนี้ถูกใช้ครบจำนวนสิทธิ์แล้ว');
+      } else {
+        setAppliedPromo(data);
+        setPromoError('');
+        showNotification?.(`ใช้โค้ด ${data.code} สำเร็จ!`, 'success');
+      }
+    } catch {
+      setPromoError('ตรวจสอบโค้ดไม่สำเร็จ กรุณาลองใหม่');
+    } finally {
+      setPromoChecking(false);
+    }
+  };
+
+  // Generate real EMVCo PromptPay QR whenever selected bank or final discounted price changes
   useEffect(() => {
-    if (!canGenerateQr || !selectedPkg || selectedPkg.price <= 0) {
+    if (!canGenerateQr || !selectedPkg || finalPrice <= 0) {
       setQrUrl(null);
       return;
     }
-    const payload = generatePromptPayPayload(selectedBank.account_no, selectedPkg.price);
+    const payload = generatePromptPayPayload(selectedBank.account_no, finalPrice);
     QRCode.toDataURL(payload, { width: 220, margin: 2 })
       .then(url => setQrUrl(url))
       .catch(() => setQrUrl(null));
-  }, [canGenerateQr, selectedBank, selectedPkg]);
+  }, [canGenerateQr, selectedBank, selectedPkg, finalPrice]);
 
   const handleSelectPackage = (pkg) => {
     const isCurrentPaidRenewable =
@@ -111,6 +157,9 @@ const ScreenPackages = ({ onClose, showNotification }) => {
     setSelectedPkg(pkg);
     setSlipFile(null);
     setSlipPreview(null);
+    setPromoInput('');
+    setAppliedPromo(null);
+    setPromoError('');
     setStep('payment');
   };
 
@@ -168,7 +217,8 @@ const ScreenPackages = ({ onClose, showNotification }) => {
           base64Image: optimizedSlip,
           fileName: slipFile?.name || 'slip.jpg',
           packageId: selectedPkg.id,
-          bankAccountId: selectedBank?.id || null
+          bankAccountId: selectedBank?.id || null,
+          promoCode: appliedPromo?.code || null
         })
       });
 
@@ -403,16 +453,62 @@ const ScreenPackages = ({ onClose, showNotification }) => {
             </div>
             <div className="border-t border-white/5 pt-3 flex justify-between items-center">
               <span className="text-sm text-gray-400 font-bold">ราคา</span>
-              <span className="text-2xl font-black text-white">
-                {selectedPkg.price === 0 ? 'ฟรี' : formatCurrency(selectedPkg.price)}
-              </span>
+              <div className="text-right">
+                {discountAmount > 0 && (
+                  <div className="text-xs text-gray-500 line-through font-bold">
+                    {formatCurrency(selectedPkg.price)}
+                  </div>
+                )}
+                <span className="text-2xl font-black text-white">
+                  {finalPrice === 0 ? 'ฟรี' : formatCurrency(finalPrice)}
+                </span>
+              </div>
             </div>
+            {discountAmount > 0 && (
+              <div className="flex justify-between items-center mt-1 text-xs font-bold text-green-500">
+                <span>ส่วนลดโค้ด {appliedPromo?.code}</span>
+                <span>-{formatCurrency(discountAmount)}</span>
+              </div>
+            )}
             <div className="flex justify-between items-center mt-1.5">
               <span className="text-sm text-gray-400 font-bold">ระยะเวลา</span>
               <span className="text-sm font-black text-gold-primary">
                 {selectedPkg.duration_days > 0 ? `${selectedPkg.duration_days} วัน` : 'ไม่หมดอายุ'}
               </span>
             </div>
+
+            {Number(selectedPkg.price) > 0 && (
+              <div className="mt-3 pt-3 border-t border-white/10 space-y-1.5">
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={promoInput}
+                    onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
+                    placeholder="กรอกโค้ดส่วนลด (ถ้ามี)"
+                    className="flex-1 min-w-0 px-3 py-2 bg-white/5 border border-white/10 rounded-xl text-xs font-black text-white uppercase tracking-wider outline-none focus:border-gold-primary/50"
+                  />
+                  {appliedPromo ? (
+                    <button
+                      type="button"
+                      onClick={() => { setAppliedPromo(null); setPromoInput(''); setPromoError(''); }}
+                      className="px-3 py-2 rounded-xl bg-red-500/15 text-red-400 border border-red-500/30 text-xs font-black shrink-0"
+                    >
+                      ยกเลิก
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={promoChecking || !promoInput.trim()}
+                      onClick={handleApplyPromo}
+                      className="px-3.5 py-2 rounded-xl gold-bg text-black text-xs font-black shrink-0 disabled:opacity-50"
+                    >
+                      {promoChecking ? '...' : 'ใช้โค้ด'}
+                    </button>
+                  )}
+                </div>
+                {promoError && <p className="text-[0.6875rem] text-red-400 font-bold">{promoError}</p>}
+              </div>
+            )}
           </div>
 
           {selectedPkg.slug === 'free' ? (
@@ -504,7 +600,7 @@ const ScreenPackages = ({ onClose, showNotification }) => {
                           PromptPay: {selectedBank.account_no}
                         </p>
                         <p className="text-sm font-black gold-text">
-                          ยอดโอน {formatCurrency(selectedPkg.price)}
+                          ยอดโอน {formatCurrency(finalPrice)}
                         </p>
                       </div>
                       <p className="text-xs text-gray-500 font-bold">สแกน QR Code ด้วยแอปธนาคารเพื่อชำระเงิน</p>
@@ -514,7 +610,7 @@ const ScreenPackages = ({ onClose, showNotification }) => {
                       <div className="text-xs font-black text-gray-400 uppercase tracking-widest break-words">{selectedBank.bank_name}</div>
                       <div className="text-xl font-black gold-text tracking-wider break-all">{selectedBank.account_no}</div>
                       <div className="text-sm font-bold text-white break-words">{selectedBank.account_name}</div>
-                      <div className="text-xs text-gray-400 font-bold">ยอดโอน: {formatCurrency(selectedPkg.price)}</div>
+                      <div className="text-xs text-gray-400 font-bold">ยอดโอน: {formatCurrency(finalPrice)}</div>
                     </div>
                   )}
 

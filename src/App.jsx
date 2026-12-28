@@ -6,6 +6,7 @@ import { Icons } from './components/ui/Icons';
 import ConfirmModal from './components/ui/ConfirmModal';
 import InstallPromptBanner from './components/ui/InstallPromptBanner';
 import SlipProgressOverlay from './components/ui/SlipProgressOverlay';
+import OnboardingModal from './components/ui/OnboardingModal';
 import ScreenAuth from './components/auth/ScreenAuth';
 import ScreenDashboard from './components/dashboard/ScreenDashboard';
 import ScreenAdd from './components/transactions/ScreenAdd';
@@ -84,7 +85,31 @@ function App() {
   const [isGlobalListening, setIsGlobalListening] = useState(false);
   const [globalSlipLoading, setGlobalSlipLoading] = useState(false);
   const [globalSlipProgress, setGlobalSlipProgress] = useState(null);
+  const [showOnboarding, setShowOnboarding] = useState(false);
   const [historySelectMode, setHistorySelectMode] = useState(false);
+
+  // Capture ?ref=CODE from URL so it persists through login/signup into Onboarding
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const ref = (params.get('ref') || '').trim().toUpperCase();
+      if (ref && ref.length >= 4) {
+        localStorage.setItem('jodjang_pending_ref', ref);
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  // Auto-open 3-step onboarding once for brand-new users (0 transactions & not completed yet)
+  useEffect(() => {
+    if (!user?.id || dataLoading) return;
+    const localDone = (() => {
+      try { return localStorage.getItem(`jodjang_onboarding_done_${user.id}`) === '1'; } catch { return false; }
+    })();
+    if (localDone || settings?.onboarding_completed === '1' || transactions.length > 0) return;
+    setShowOnboarding(true);
+  }, [user?.id, dataLoading, settings?.onboarding_completed, transactions.length]);
   const globalRecogRef = useRef(null);
   const globalSlipInputRef = useRef(null);
   const notifTimerRef = useRef(null);
@@ -601,7 +626,13 @@ function App() {
         {activeTab === 'settings' && (
           <ScreenSettings showNotification={showNotification} requestConfirm={requestConfirm} />
         )}
-        {activeTab === 'me' && <ScreenMe onOpenAdmin={() => setShowAdmin(true)} showNotification={showNotification} />}
+        {activeTab === 'me' && (
+          <ScreenMe
+            onOpenAdmin={() => setShowAdmin(true)}
+            onOpenOnboarding={() => setShowOnboarding(true)}
+            showNotification={showNotification}
+          />
+        )}
         {activeTab === 'admin' && isAdmin && (
           <Suspense
             fallback={
@@ -734,6 +765,13 @@ function App() {
 
         {/* Blocking Slip Reading Progress Overlay */}
         <SlipProgressOverlay progress={globalSlipProgress} />
+
+        {/* New User 3-Step Onboarding */}
+        <OnboardingModal
+          isOpen={showOnboarding}
+          onClose={() => setShowOnboarding(false)}
+          showNotification={showNotification}
+        />
 
         {/* Confirm Modal */}
         <ConfirmModal

@@ -5,16 +5,25 @@ import { Icons } from '../ui/Icons';
 import { formatThaiDate } from '../../lib/utils';
 import ScreenPackages from '../packages/ScreenPackages';
 import ProfileSettingsModal from './ProfileSettingsModal';
+import ReferralModal from './ReferralModal';
+import PaymentHistoryModal from './PaymentHistoryModal';
+import SupportFeedbackModal from './SupportFeedbackModal';
 import { useBackHandler } from '../../hooks/useBackHandler';
 
-const ScreenMe = ({ onOpenAdmin, showNotification }) => {
+const ScreenMe = ({ onOpenAdmin, onOpenOnboarding, showNotification }) => {
   const { user, logout, isAdmin } = useAuth();
   const { currentPackage, subscription, isPremium } = usePackage();
   const [showPackages, setShowPackages] = useState(false);
   const [showProfileSettings, setShowProfileSettings] = useState(false);
+  const [showReferral, setShowReferral] = useState(false);
+  const [showPaymentHistory, setShowPaymentHistory] = useState(false);
+  const [showSupport, setShowSupport] = useState(false);
 
   useBackHandler(showPackages, () => setShowPackages(false));
   useBackHandler(showProfileSettings, () => setShowProfileSettings(false));
+  useBackHandler(showReferral, () => setShowReferral(false));
+  useBackHandler(showPaymentHistory, () => setShowPaymentHistory(false));
+  useBackHandler(showSupport, () => setShowSupport(false));
 
   const expiresAt = subscription?.expires_at ? new Date(subscription.expires_at) : null;
   const daysLeft = expiresAt ? Math.max(0, Math.ceil((expiresAt - new Date()) / (1000 * 60 * 60 * 24))) : null;
@@ -101,6 +110,76 @@ const ScreenMe = ({ onOpenAdmin, showNotification }) => {
           </div>
         </div>
 
+        {/* Referral Card */}
+        <div
+          onClick={() => setShowReferral(true)}
+          className="w-full glass-dark p-3.5 sm:p-4 rounded-2xl border border-gold-primary/25 cursor-pointer hover:border-gold-primary/40 transition-all active:scale-[0.98] flex items-center justify-between gap-3"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-11 h-11 rounded-xl gold-bg text-black flex items-center justify-center shrink-0">
+              <Icons.Star size={20} />
+            </div>
+            <div className="min-w-0">
+              <div className="text-sm font-black text-white">ชวนเพื่อนรับวันใช้ AI ฟรี</div>
+              <div className="text-xs text-gray-500 font-bold">แชร์รหัสรับโบนัส +7 วันทั้งคู่</div>
+            </div>
+          </div>
+          <Icons.ChevronRight size={16} className="text-gray-500 shrink-0" />
+        </div>
+
+        {/* Payment History */}
+        <div
+          onClick={() => setShowPaymentHistory(true)}
+          className="w-full glass-dark p-3.5 sm:p-4 rounded-2xl border border-white/10 cursor-pointer hover:border-gold-primary/30 transition-all active:scale-[0.98] flex items-center justify-between gap-3"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-11 h-11 rounded-xl bg-blue-500/15 text-blue-400 flex items-center justify-center shrink-0">
+              <Icons.CreditCard size={20} />
+            </div>
+            <div className="min-w-0">
+              <div className="text-sm font-black text-white">ประวัติการชำระเงิน</div>
+              <div className="text-xs text-gray-500 font-bold">ดูรายการสมัครและต่ออายุแพ็คเกจ</div>
+            </div>
+          </div>
+          <Icons.ChevronRight size={16} className="text-gray-500 shrink-0" />
+        </div>
+
+        {/* Support / Feedback */}
+        <div
+          onClick={() => setShowSupport(true)}
+          className="w-full glass-dark p-3.5 sm:p-4 rounded-2xl border border-white/10 cursor-pointer hover:border-gold-primary/30 transition-all active:scale-[0.98] flex items-center justify-between gap-3"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-11 h-11 rounded-xl bg-green-500/15 text-green-400 flex items-center justify-center shrink-0">
+              <Icons.AlertCircle size={20} />
+            </div>
+            <div className="min-w-0">
+              <div className="text-sm font-black text-white">แจ้งปัญหา / เสนอฟีเจอร์</div>
+              <div className="text-xs text-gray-500 font-bold">ติดต่อทีมงานและติดตามคำตอบ</div>
+            </div>
+          </div>
+          <Icons.ChevronRight size={16} className="text-gray-500 shrink-0" />
+        </div>
+
+        {/* Reopen Onboarding Guide */}
+        {onOpenOnboarding && (
+          <div
+            onClick={onOpenOnboarding}
+            className="w-full glass-dark p-3.5 sm:p-4 rounded-2xl border border-white/10 cursor-pointer hover:border-gold-primary/30 transition-all active:scale-[0.98] flex items-center justify-between gap-3"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-11 h-11 rounded-xl bg-purple-500/15 text-purple-400 flex items-center justify-center shrink-0">
+                <Icons.Sparkles size={20} />
+              </div>
+              <div className="min-w-0">
+                <div className="text-sm font-black text-white">คู่มือเริ่มต้นใช้งาน</div>
+                <div className="text-xs text-gray-500 font-bold">ตั้งค่าชื่อบัญชีอ่านสลิป & แนะนำปุ่มลัด</div>
+              </div>
+            </div>
+            <Icons.ChevronRight size={16} className="text-gray-500 shrink-0" />
+          </div>
+        )}
+
         {/* Profile Settings Button */}
         <div
           onClick={() => setShowProfileSettings(true)}
@@ -142,6 +221,15 @@ const ScreenMe = ({ onOpenAdmin, showNotification }) => {
       )}
       {showProfileSettings && (
         <ProfileSettingsModal onClose={() => setShowProfileSettings(false)} showNotification={showNotification} />
+      )}
+      {showReferral && (
+        <ReferralModal onClose={() => setShowReferral(false)} showNotification={showNotification} />
+      )}
+      {showPaymentHistory && (
+        <PaymentHistoryModal onClose={() => setShowPaymentHistory(false)} />
+      )}
+      {showSupport && (
+        <SupportFeedbackModal onClose={() => setShowSupport(false)} showNotification={showNotification} />
       )}
     </div>
   );

@@ -22,7 +22,7 @@ export default async function handler(req, res) {
     return res.status(401).json({ success: false, error: 'กรุณาเข้าสู่ระบบก่อนทำรายการ' });
   }
 
-  const { base64Image, fileName, packageId, bankAccountId } = req.body || {};
+  const { base64Image, fileName, packageId, bankAccountId, promoCode } = req.body || {};
   if (!base64Image || !packageId) {
     return res.status(400).json({ success: false, error: 'กรุณาแนบรูปสลิปและเลือกแพ็คเกจ' });
   }
@@ -52,7 +52,34 @@ export default async function handler(req, res) {
     return res.status(403).json({ success: false, error: 'แพ็คเกจนี้ถูกปิดการแสดงผลโดยผู้ดูแลระบบแล้ว' });
   }
 
-  const expectedAmount = Number(pkg.price) || 0;
+  const basePrice = Number(pkg.price) || 0;
+  let discountAmount = 0;
+  let validatedPromo = null;
+
+  if (promoCode && typeof promoCode === 'string' && promoCode.trim()) {
+    const cleanCode = promoCode.trim().toUpperCase();
+    const { data: promo } = await supabaseAdmin
+      .from('promo_codes')
+      .select('*')
+      .ilike('code', cleanCode)
+      .eq('is_active', true)
+      .maybeSingle();
+
+    if (promo) {
+      const notExpired = !promo.expires_at || new Date(promo.expires_at).getTime() > Date.now();
+      const underLimit = !promo.max_uses || Number(promo.used_count || 0) < Number(promo.max_uses);
+      if (notExpired && underLimit) {
+        validatedPromo = promo;
+        if (promo.discount_type === 'percent') {
+          discountAmount = Math.round((basePrice * Math.min(100, Math.max(0, Number(promo.discount_value || 0)))) / 100);
+        } else {
+          discountAmount = Math.min(basePrice, Math.max(0, Number(promo.discount_value || 0)));
+        }
+      }
+    }
+  }
+
+  const expectedAmount = Math.max(0, basePrice - discountAmount);
   const requestId = 'pay_' + crypto.randomBytes(6).toString('hex');
 
   const createPendingRequest = async (reason, slipData = null) => {
@@ -62,6 +89,8 @@ export default async function handler(req, res) {
       package_id: pkg.id,
       bank_account_id: bankAccountId || null,
       amount: expectedAmount,
+      promo_code: validatedPromo?.code || null,
+      discount_amount: discountAmount,
       slip_data: slipData,
       status: 'pending',
       rejection_reason: reason || null
@@ -242,6 +271,8 @@ export default async function handler(req, res) {
       package_id: pkg.id,
       bank_account_id: bankAccountId || null,
       amount: verifiedAmount,
+      promo_code: validatedPromo?.code || null,
+      discount_amount: discountAmount,
       trans_ref: transRef,
       sender_name: slipData.sender?.displayName || slipData.sender?.name || null,
       receiver_name: slipData.receiver?.displayName || slipData.receiver?.name || null,
@@ -253,6 +284,14 @@ export default async function handler(req, res) {
     if (reqErr) {
       console.error('Insert payment_requests error:', reqErr.message);
       return res.status(500).json({ success: false, error: 'บันทึกคำขอชำระเงินไม่สำเร็จ: ' + reqErr.message });
+    }
+
+    // Increment promo code usage count if applied
+    if (validatedPromo?.id) {
+      await supabaseAdmin
+        .from('promo_codes')
+        .update({ used_count: Number(validatedPromo.used_count || 0) + 1 })
+        .eq('id', validatedPromo.id);
     }
 
     // 4. Record used slip to prevent reuse

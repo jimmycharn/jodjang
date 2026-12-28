@@ -147,9 +147,15 @@ input:focus {
   outline: none;
 }
 
-/* Button active state */
+/* Button active state — use individual `scale` property so it never clobbers translate classes */
 button:active {
-  transform: scale(0.98);
+  scale: 0.98;
+}
+
+/* Hide Edge/IE built-in password reveal icon so it never overlaps our custom Eye button */
+input::-ms-reveal,
+input::-ms-clear {
+  display: none;
 }
 
 /* Custom scrollbar for modals */
