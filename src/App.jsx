@@ -5,6 +5,7 @@ import { usePackage } from './context/PackageContext';
 import { Icons } from './components/ui/Icons';
 import ConfirmModal from './components/ui/ConfirmModal';
 import InstallPromptBanner from './components/ui/InstallPromptBanner';
+import SlipProgressOverlay from './components/ui/SlipProgressOverlay';
 import ScreenAuth from './components/auth/ScreenAuth';
 import ScreenDashboard from './components/dashboard/ScreenDashboard';
 import ScreenAdd from './components/transactions/ScreenAdd';
@@ -82,6 +83,7 @@ function App() {
   const [confirmDialog, setConfirmDialog] = useState({ isOpen: false, title: '', message: '', onConfirm: null });
   const [isGlobalListening, setIsGlobalListening] = useState(false);
   const [globalSlipLoading, setGlobalSlipLoading] = useState(false);
+  const [globalSlipProgress, setGlobalSlipProgress] = useState(null);
   const [historySelectMode, setHistorySelectMode] = useState(false);
   const globalRecogRef = useRef(null);
   const globalSlipInputRef = useRef(null);
@@ -194,7 +196,7 @@ function App() {
 
     setGlobalSlipLoading(true);
     const totalFiles = files.length;
-    showNotification(`กำลังอ่านสลิป ${totalFiles} รูป...`, 'success');
+    setGlobalSlipProgress({ current: 1, completed: 0, total: totalFiles, success: 0, skip: 0, error: 0 });
 
     const rawTargetWalletId = activeWalletId === 'all' ? (getPrimaryWalletId(wallets) || wallets[0]?.id || '') : activeWalletId;
     const targetWalletId = isWalletLocked(rawTargetWalletId, wallets, pkgFeatures)
@@ -208,10 +210,27 @@ function App() {
     const duplicateDates = new Set();
     const savedBatch = [];
 
+    try {
     for (let i = 0; i < files.length; i++) {
+      setGlobalSlipProgress({
+        current: i + 1,
+        completed: i,
+        total: totalFiles,
+        success: successCount,
+        skip: skipCount,
+        error: errorCount
+      });
       const file = files[i];
       if (file.size > 5 * 1024 * 1024) {
         errorCount++;
+        setGlobalSlipProgress({
+          current: i + 1,
+          completed: i + 1,
+          total: totalFiles,
+          success: successCount,
+          skip: skipCount,
+          error: errorCount
+        });
         continue;
       }
 
@@ -286,6 +305,15 @@ function App() {
       } catch (err) {
         console.error('Global slip reading error:', err);
         errorCount++;
+      } finally {
+        setGlobalSlipProgress({
+          current: i + 1,
+          completed: i + 1,
+          total: totalFiles,
+          success: successCount,
+          skip: skipCount,
+          error: errorCount
+        });
       }
     }
 
@@ -343,9 +371,11 @@ function App() {
     } else {
       showNotification('ไม่สามารถอ่านข้อมูลสลิปได้', 'error');
     }
-
-    setGlobalSlipLoading(false);
-    if (globalSlipInputRef.current) globalSlipInputRef.current.value = '';
+    } finally {
+      setGlobalSlipLoading(false);
+      setGlobalSlipProgress(null);
+      if (globalSlipInputRef.current) globalSlipInputRef.current.value = '';
+    }
   };
 
   if (authLoading || dataLoading) {
@@ -683,6 +713,9 @@ function App() {
             </div>
           </div>
         )}
+
+        {/* Blocking Slip Reading Progress Overlay */}
+        <SlipProgressOverlay progress={globalSlipProgress} />
 
         {/* Confirm Modal */}
         <ConfirmModal

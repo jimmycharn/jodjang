@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { usePackage } from '../../context/PackageContext';
 import { Icons } from '../ui/Icons';
 import ThaiDateInput from '../ui/ThaiDateInput';
+import SlipProgressOverlay from '../ui/SlipProgressOverlay';
 import { toLocalDateString, formatThaiDateLong, generateId, filterCategoriesForWallet, getPrimaryWalletId, isWalletLocked } from '../../lib/utils';
 import { processWithGemini, processAudioWithGemini } from '../../services/geminiService';
 import { readSlipWithAI, findLearnedCategoryForCounterparty } from '../../lib/slipReader';
@@ -87,6 +88,7 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
   const [aiText, setAiText] = useState(savedDraft?.aiText || '');
   const [aiLoading, setAiLoading] = useState(false);
   const [slipLoading, setSlipLoading] = useState(false);
+  const [slipProgress, setSlipProgress] = useState(null);
   const [isListening, setIsListening] = useState(false);
   const [useAiMode, setUseAiMode] = useState(() => {
     if (editTx || prefillTx || !hasAnyAi) return false;
@@ -355,7 +357,7 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
 
     setSlipLoading(true);
     const totalFiles = files.length;
-    showNotification(`กำลังอ่านสลิป ${totalFiles} รูป...`, 'success');
+    setSlipProgress({ current: 1, completed: 0, total: totalFiles, success: 0, skip: 0, error: 0 });
 
     let successCount = 0;
     let skipCount = 0;
@@ -365,12 +367,29 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
     const duplicateDates = new Set();
     const savedBatch = [];
 
+    try {
     for (let i = 0; i < files.length; i++) {
+      setSlipProgress({
+        current: i + 1,
+        completed: i,
+        total: totalFiles,
+        success: successCount,
+        skip: skipCount,
+        error: errorCount
+      });
       const file = files[i];
       
       // Skip files larger than 5MB
       if (file.size > 5 * 1024 * 1024) {
         errorCount++;
+        setSlipProgress({
+          current: i + 1,
+          completed: i + 1,
+          total: totalFiles,
+          success: successCount,
+          skip: skipCount,
+          error: errorCount
+        });
         continue;
       }
 
@@ -451,6 +470,15 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
       } catch (error) {
         console.error("Slip reading error:", error);
         errorCount++;
+      } finally {
+        setSlipProgress({
+          current: i + 1,
+          completed: i + 1,
+          total: totalFiles,
+          success: successCount,
+          skip: skipCount,
+          error: errorCount
+        });
       }
     }
 
@@ -517,9 +545,11 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
     } else {
       showNotification('ไม่สามารถอ่านข้อมูลสลิปได้', 'error');
     }
-
-    setSlipLoading(false);
-    if (fileInputRef.current) fileInputRef.current.value = '';
+    } finally {
+      setSlipLoading(false);
+      setSlipProgress(null);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
   };
 
   const handleSubmit = (e) => {
@@ -795,6 +825,7 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
           </div>
         </>
       )}
+      <SlipProgressOverlay progress={slipProgress} />
     </div>
   );
 };
