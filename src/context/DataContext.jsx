@@ -47,6 +47,7 @@ export const DataProvider = ({ children }) => {
             .select('*')
             .eq('user_id', user.id)
             .order('date', { ascending: false })
+            .order('created_at', { ascending: false })
             .order('id', { ascending: false })
         ),
         supabase.from('categories').select('*').eq('user_id', user.id),

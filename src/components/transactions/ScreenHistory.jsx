@@ -213,7 +213,14 @@ const ScreenHistory = ({
       if (!noteMatch && !amountMatch && !catMatch) return false;
     }
     return true;
-  }).sort((a, b) => b.date.localeCompare(a.date));
+  }).sort((a, b) => {
+    const dateDiff = String(b.date || '').localeCompare(String(a.date || ''));
+    if (dateDiff !== 0) return dateDiff;
+    const aTime = a.created_at ? new Date(a.created_at).getTime() : Number.MAX_SAFE_INTEGER;
+    const bTime = b.created_at ? new Date(b.created_at).getTime() : Number.MAX_SAFE_INTEGER;
+    if (aTime !== bTime) return bTime - aTime;
+    return 0;
+  });
 
   const totalFiltered = filtered.reduce((s, t) => s + (t.type === 'income' ? Number(t.amount) : -Number(t.amount)), 0);
   const grouped = filtered.reduce((acc, t) => {
