@@ -8,6 +8,7 @@ export function computeFinancialInsights({
   transactions = [],
   categories = [],
   recurringTransactions = [],
+  debts = [],
   activeWalletId = 'all',
   selMonth
 }) {
@@ -144,6 +145,38 @@ export function computeFinancialInsights({
     }
   }
 
+  // Due / overdue debts (open debts with dueDate <= today + 3 days)
+  const dueDebts = [];
+  if (isCurrentMonth && Array.isArray(debts)) {
+    const nowDate = new Date();
+    const todayMidnight = new Date(nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate());
+    for (const d of debts) {
+      if (d.status === 'settled' || !d.dueDate) continue;
+      if (activeWalletId !== 'all' && d.walletId && d.walletId !== activeWalletId) continue;
+      const parts = String(d.dueDate).split('-').map(Number);
+      if (parts.length !== 3 || parts.some(isNaN)) continue;
+      // Next installment due date = loan date + (paid cycles + 1) months
+      const paidCycles = Array.isArray(d.payments) ? d.payments.length : 0;
+      const targetMonth = parts[1] - 1 + paidCycles + 1;
+      const maxDay = new Date(parts[0], targetMonth + 1, 0).getDate();
+      const due = new Date(parts[0], targetMonth, Math.min(parts[2], maxDay));
+      const daysUntil = Math.round((due - todayMidnight) / (1000 * 60 * 60 * 24));
+      if (daysUntil <= 3) {
+        const remaining = Math.max(0, Number(d.totalAmount || 0) - Number(d.paidAmount || 0));
+        if (remaining > 0) {
+          dueDebts.push({
+            id: d.id,
+            personName: d.personName,
+            direction: d.direction,
+            remaining,
+            daysUntil
+          });
+        }
+      }
+    }
+    dueDebts.sort((a, b) => a.daysUntil - b.daysUntil);
+  }
+
   return {
     isCurrentMonth,
     elapsedDays,
@@ -164,6 +197,7 @@ export function computeFinancialInsights({
     upcomingRecurringIncome,
     budgetAlerts: budgetAlerts.slice(0, 3),
     topSpike,
-    upcomingBills: upcomingBills.slice(0, 3)
+    upcomingBills: upcomingBills.slice(0, 3),
+    dueDebts: dueDebts.slice(0, 3)
   };
 }

@@ -9,15 +9,19 @@ import TrendChart from '../ui/TrendChart';
 import MonthlyComparisonChart from '../ui/MonthlyComparisonChart';
 import { Icons } from '../ui/Icons';
 import AskJodjangModal from '../ai/AskJodjangModal';
+import NetWorthModal from '../settings/NetWorthModal';
 import { useHorizontalArrowNav } from '../../hooks/useHorizontalArrowNav';
+import { useBackHandler } from '../../hooks/useBackHandler';
 
 const ScreenDashboard = ({ activeWalletId, setActiveWalletId, onSelectCategory, showNotification }) => {
-  const { transactions, categories, wallets, savingsGoals, recurringTransactions } = useData();
+  const { transactions, categories, wallets, savingsGoals, recurringTransactions, debts, installments, settings } = useData();
   const { features: pkgFeatures } = usePackage();
   const { theme } = useTheme();
   const isLight = theme === 'light';
   const [dashboardTab, setDashboardTab] = useState('expense');
   const [showAskAi, setShowAskAi] = useState(false);
+  const [showNetWorth, setShowNetWorth] = useState(false);
+  useBackHandler(showNetWorth, () => setShowNetWorth(false));
   const today = new Date();
 
   const monthOptions = useMemo(() => {
@@ -121,13 +125,45 @@ const ScreenDashboard = ({ activeWalletId, setActiveWalletId, onSelectCategory, 
         transactions,
         categories,
         recurringTransactions,
+        debts,
         activeWalletId,
         selMonth
       }),
-    [transactions, categories, recurringTransactions, activeWalletId, selMonth]
+    [transactions, categories, recurringTransactions, debts, activeWalletId, selMonth]
   );
 
   const hasAiChat = Boolean(pkgFeatures?.ai_chat);
+
+  const netWorthSummary = useMemo(() => {
+    const walletTotal = Number(walletBalances.total || 0);
+    const savingsTotal = (savingsGoals || []).reduce((s, g) => s + Math.max(0, Number(g.currentamount ?? g.current ?? 0)), 0);
+    const openDebts = (debts || []).filter(d => d.status !== 'settled');
+    const lentRem = openDebts
+      .filter(d => d.direction === 'lent')
+      .reduce((s, d) => s + Math.max(0, Number(d.totalAmount || 0) - Number(d.paidAmount || 0)), 0);
+    const borrowedRem = openDebts
+      .filter(d => d.direction === 'borrowed')
+      .reduce((s, d) => s + Math.max(0, Number(d.totalAmount || 0) - Number(d.paidAmount || 0)), 0);
+    const instRem = (installments || [])
+      .filter(i => i.status !== 'completed')
+      .reduce((s, i) => s + Math.max(0, Number(i.totalMonths || 0) - Number(i.paidMonths || 0)) * Number(i.monthlyAmount || 0), 0);
+
+    let customItems = [];
+    try {
+      const parsed = JSON.parse(settings?.custom_assets_json || '[]');
+      if (Array.isArray(parsed)) customItems = parsed;
+    } catch { /* ignore */ }
+    const customAssets = customItems.filter(i => i.kind === 'asset').reduce((s, i) => s + Number(i.amount || 0), 0);
+    const customLiab = customItems.filter(i => i.kind === 'liability').reduce((s, i) => s + Number(i.amount || 0), 0);
+
+    const totalAssets = Math.max(0, walletTotal) + savingsTotal + lentRem + customAssets;
+    const totalLiabilities = (walletTotal < 0 ? Math.abs(walletTotal) : 0) + borrowedRem + instRem + customLiab;
+    const netWorth = totalAssets - totalLiabilities;
+    const assetBarPct = totalAssets + totalLiabilities > 0
+      ? Math.round((totalAssets / (totalAssets + totalLiabilities)) * 100)
+      : 100;
+    return { totalAssets, totalLiabilities, netWorth, assetBarPct };
+  }, [walletBalances.total, savingsGoals, debts, installments, settings?.custom_assets_json]);
   const walletIds = useMemo(() => ['all', ...wallets.map(w => w.id)], [wallets]);
   const { handleKeyDown: handleWalletKeyDown, setItemRef: setWalletRef, selectAt: selectWalletAt } =
     useHorizontalArrowNav(walletIds, activeWalletId, setActiveWalletId);
@@ -260,8 +296,8 @@ const ScreenDashboard = ({ activeWalletId, setActiveWalletId, onSelectCategory, 
             </div>
           </div>
 
-          {/* Budget Alerts, Top Spike & Upcoming Recurring Bills - full readable text */}
-          {(insights.budgetAlerts.length > 0 || insights.topSpike || (insights.upcomingBills && insights.upcomingBills.length > 0)) && (
+          {/* Budget Alerts, Top Spike, Upcoming Bills & Due Debts - full readable text */}
+          {(insights.budgetAlerts.length > 0 || insights.topSpike || (insights.upcomingBills && insights.upcomingBills.length > 0) || (insights.dueDebts && insights.dueDebts.length > 0)) && (
             <div className="space-y-2 pt-1.5 border-t border-white/5">
               {insights.budgetAlerts.length > 0 && (
                 <div className="space-y-1.5">
@@ -335,6 +371,36 @@ const ScreenDashboard = ({ activeWalletId, setActiveWalletId, onSelectCategory, 
                       </span>
                       <span className="font-black whitespace-nowrap">
                         {bill.type === 'income' ? '+' : '-'}{formatCurrency(bill.amount)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {insights.dueDebts && insights.dueDebts.length > 0 && (
+                <div className="space-y-1.5">
+                  <div className="text-xs font-bold text-gray-400 px-1">
+                    🤝 ลูกหนี้/หนี้สินครบกำหนดชำระ
+                  </div>
+                  {insights.dueDebts.map(d => (
+                    <div
+                      key={d.id}
+                      className={`flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 px-3 py-2 rounded-xl text-xs font-bold leading-snug ${
+                        d.daysUntil < 0
+                          ? (isLight ? 'bg-red-50 text-red-600 border border-red-200' : 'bg-red-500/15 text-red-400 border border-red-500/30')
+                          : (isLight ? 'bg-amber-50 text-amber-800 border border-amber-300/80' : 'bg-amber-500/15 text-amber-300 border border-amber-500/30')
+                      }`}
+                    >
+                      <span>
+                        {d.direction === 'lent' ? 'ลูกหนี้' : 'เจ้าหนี้'}: {d.personName} (
+                        {d.daysUntil < 0
+                          ? `เลยกำหนด ${Math.abs(d.daysUntil)} วัน`
+                          : d.daysUntil === 0
+                            ? 'วันนี้'
+                            : `อีก ${d.daysUntil} วัน`}
+                        )
+                      </span>
+                      <span className="font-black whitespace-nowrap">
+                        {formatCurrency(d.remaining)}
                       </span>
                     </div>
                   ))}
@@ -439,6 +505,44 @@ const ScreenDashboard = ({ activeWalletId, setActiveWalletId, onSelectCategory, 
 
       {/* 6 / 12-Month Income vs Expense Comparison Chart */}
       <MonthlyComparisonChart transactions={transactions} activeWalletId={activeWalletId} />
+
+      {/* Compact Net Worth Summary Card */}
+      <div
+        onClick={() => setShowNetWorth(true)}
+        className="glass-dark rounded-2xl p-3.5 sm:p-4 mt-4 border border-white/10 hover:border-gold-primary/30 cursor-pointer active:scale-[0.99] transition-all space-y-3"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <div className="text-sm font-black text-white leading-snug">ความมั่งคั่งสุทธิ (Net Worth)</div>
+            <div className="text-xs text-gray-500 font-bold">ภาพรวมสินทรัพย์ลบหนี้สินทั้งหมด</div>
+          </div>
+          <div className="flex items-center gap-1 text-xs font-black gold-text shrink-0">
+            <span>รายละเอียด</span>
+            <Icons.ChevronRight size={15} />
+          </div>
+        </div>
+
+        <div className={`text-2xl sm:text-3xl font-black tracking-tight ${netWorthSummary.netWorth >= 0 ? 'gold-text' : 'text-red-500'}`}>
+          {netWorthSummary.netWorth >= 0 ? '' : '-'}{formatCurrency(Math.abs(netWorthSummary.netWorth))}
+        </div>
+
+        <div className="space-y-1.5">
+          <div className="h-2 w-full rounded-full bg-red-500/35 overflow-hidden flex">
+            <div
+              className="h-full bg-green-500 transition-all duration-500"
+              style={{ width: `${netWorthSummary.assetBarPct}%` }}
+            />
+          </div>
+          <div className="flex items-center justify-between text-xs font-bold">
+            <span className="text-green-500">สินทรัพย์ {formatCurrency(netWorthSummary.totalAssets)}</span>
+            <span className="text-red-500">หนี้สิน {formatCurrency(netWorthSummary.totalLiabilities)}</span>
+          </div>
+        </div>
+      </div>
+
+      {showNetWorth && (
+        <NetWorthModal onClose={() => setShowNetWorth(false)} showNotification={showNotification} />
+      )}
 
       <AskJodjangModal
         isOpen={showAskAi}

@@ -58,25 +58,34 @@ export const DataProvider = ({ children }) => {
         supabase.from('installments').select('*').eq('user_id', user.id).order('created_at', { ascending: false })
       ]);
 
-      // Load debts (with localStorage fallback if table hasn't been created yet)
+      // Load debts (with localStorage fallback if table/columns haven't been migrated yet)
       const debtKey = `jodjang_debts_${user.id}`;
-      const debtCatKey = `jodjang_debt_cats_${user.id}`;
-      let localDebtCats = {};
-      try { localDebtCats = JSON.parse(localStorage.getItem(debtCatKey) || '{}') || {}; } catch { localDebtCats = {}; }
+      const debtMetaKey = `jodjang_debt_meta_${user.id}`;
+      let localDebtMeta = {};
+      try { localDebtMeta = JSON.parse(localStorage.getItem(debtMetaKey) || '{}') || {}; } catch { localDebtMeta = {}; }
       if (debtRes && !debtRes.error && Array.isArray(debtRes.data)) {
-        const mappedDebts = debtRes.data.map(d => ({
-          id: d.id,
-          direction: d.direction,
-          personName: d.person_name,
-          totalAmount: Number(d.total_amount || 0),
-          paidAmount: Number(d.paid_amount || 0),
-          dueDate: d.due_date || '',
-          walletId: d.wallet_id || '',
-          categoryId: d.category_id || localDebtCats[d.id] || '',
-          note: d.note || '',
-          status: d.status || 'open',
-          createdAt: d.created_at
-        }));
+        const mappedDebts = debtRes.data.map(d => {
+          const meta = localDebtMeta[d.id] || {};
+          return {
+            id: d.id,
+            direction: d.direction,
+            personName: d.person_name,
+            totalAmount: Number(d.total_amount || 0),
+            paidAmount: Number(d.paid_amount || 0),
+            dueDate: d.due_date || '',
+            walletId: d.wallet_id || '',
+            categoryId: d.category_id ?? meta.categoryId ?? '',
+            interestMode: d.interest_mode ?? meta.interestMode ?? 'none',
+            interestRate: Number(d.interest_rate ?? meta.interestRate ?? 0),
+            totalMonths: d.total_months ?? meta.totalMonths ?? null,
+            interestPaid: Number(d.interest_paid ?? meta.interestPaid ?? 0),
+            initialTxId: d.initial_tx_id ?? meta.initialTxId ?? null,
+            payments: Array.isArray(d.payments) ? d.payments : (Array.isArray(meta.payments) ? meta.payments : []),
+            note: d.note || '',
+            status: d.status || 'open',
+            createdAt: d.created_at
+          };
+        });
         setDebts(mappedDebts);
         try { localStorage.setItem(debtKey, JSON.stringify(mappedDebts)); } catch { /* ignore */ }
       } else {
@@ -320,6 +329,31 @@ export const DataProvider = ({ children }) => {
     }
   };
 
+  const reverseLinkedDebtPayments = async (deletedTxIds = []) => {
+    const idSet = new Set(deletedTxIds.filter(Boolean));
+    if (idSet.size === 0 || !Array.isArray(debts) || debts.length === 0) return;
+
+    for (const d of debts) {
+      const payments = Array.isArray(d.payments) ? d.payments : [];
+      const removed = payments.filter(p => p.txId && idSet.has(p.txId));
+      if (removed.length === 0) continue;
+
+      const principalSub = removed.reduce((s, p) => s + Number(p.principal || 0), 0);
+      const interestSub = removed.reduce((s, p) => s + Number(p.interest || 0), 0);
+      const nextPaid = Math.max(0, Number(d.paidAmount || 0) - principalSub);
+      const nextInterest = Math.max(0, Number(d.interestPaid || 0) - interestSub);
+      const nextPayments = payments.filter(p => !(p.txId && idSet.has(p.txId)));
+      const updated = {
+        ...d,
+        paidAmount: nextPaid,
+        interestPaid: nextInterest,
+        payments: nextPayments,
+        status: nextPaid >= Number(d.totalAmount || 0) ? 'settled' : 'open'
+      };
+      await saveDebt(updated, true);
+    }
+  };
+
   const deleteTransaction = async (id) => {
     if (!user) return { success: false };
     try {
@@ -329,6 +363,7 @@ export const DataProvider = ({ children }) => {
         .eq('id', id)
         .eq('user_id', user.id);
       if (error) return { success: false, error: error.message };
+      await reverseLinkedDebtPayments([id]);
       return { success: true };
     } catch (error) {
       return { success: false, error: error.message };
@@ -344,6 +379,7 @@ export const DataProvider = ({ children }) => {
         .in('id', ids)
         .eq('user_id', user.id);
       if (error) return { success: false, error: error.message };
+      await reverseLinkedDebtPayments(ids);
       return { success: true };
     } catch (error) {
       return { success: false, error: error.message };
@@ -547,7 +583,7 @@ export const DataProvider = ({ children }) => {
   const saveDebt = async (item, isEdit = false) => {
     if (!user) return { success: false };
     const debtKey = `jodjang_debts_${user.id}`;
-    const debtCatKey = `jodjang_debt_cats_${user.id}`;
+    const debtMetaKey = `jodjang_debt_meta_${user.id}`;
     try {
       const baseRow = {
         id: item.id,
@@ -561,14 +597,23 @@ export const DataProvider = ({ children }) => {
         note: item.note || '',
         status: item.status || 'open'
       };
-      const rowWithCat = { ...baseRow, category_id: item.categoryId || null };
+      const extendedRow = {
+        ...baseRow,
+        category_id: item.categoryId || null,
+        interest_mode: item.interestMode || 'none',
+        interest_rate: Number(item.interestRate || 0),
+        total_months: item.totalMonths ? Number(item.totalMonths) : null,
+        interest_paid: Number(item.interestPaid || 0),
+        initial_tx_id: item.initialTxId || null,
+        payments: Array.isArray(item.payments) ? item.payments : []
+      };
 
       let { error } = isEdit
-        ? await supabase.from('debts').update(rowWithCat).eq('id', item.id).eq('user_id', user.id)
-        : await supabase.from('debts').insert(rowWithCat);
+        ? await supabase.from('debts').update(extendedRow).eq('id', item.id).eq('user_id', user.id)
+        : await supabase.from('debts').insert(extendedRow);
 
-      // Graceful fallback if category_id column hasn't been added to public.debts yet
-      if (error && /category_id|column|schema cache/i.test(error.message || '')) {
+      // Graceful fallback if extended loan columns haven't been added to public.debts yet
+      if (error && /column|schema cache/i.test(error.message || '')) {
         const retry = isEdit
           ? await supabase.from('debts').update(baseRow).eq('id', item.id).eq('user_id', user.id)
           : await supabase.from('debts').insert(baseRow);
@@ -576,9 +621,17 @@ export const DataProvider = ({ children }) => {
       }
 
       try {
-        const prevCats = JSON.parse(localStorage.getItem(debtCatKey) || '{}') || {};
-        prevCats[item.id] = item.categoryId || '';
-        localStorage.setItem(debtCatKey, JSON.stringify(prevCats));
+        const prevMeta = JSON.parse(localStorage.getItem(debtMetaKey) || '{}') || {};
+        prevMeta[item.id] = {
+          categoryId: item.categoryId || '',
+          interestMode: item.interestMode || 'none',
+          interestRate: Number(item.interestRate || 0),
+          totalMonths: item.totalMonths ? Number(item.totalMonths) : null,
+          interestPaid: Number(item.interestPaid || 0),
+          initialTxId: item.initialTxId || null,
+          payments: Array.isArray(item.payments) ? item.payments : []
+        };
+        localStorage.setItem(debtMetaKey, JSON.stringify(prevMeta));
       } catch { /* ignore */ }
 
       setDebts(prev => {
