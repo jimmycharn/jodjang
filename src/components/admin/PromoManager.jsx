@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '../../lib/supabase';
 import { Icons } from '../ui/Icons';
+import ThaiDateInput from '../ui/ThaiDateInput';
 import { formatThaiDate, generateId } from '../../lib/utils';
 
 const PromoManager = ({ showNotification }) => {
@@ -14,15 +15,48 @@ const PromoManager = ({ showNotification }) => {
   const [expiresAt, setExpiresAt] = useState('');
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
+  const [refBonusDays, setRefBonusDays] = useState('7');
+  const [savingRefDays, setSavingRefDays] = useState(false);
+  const [copiedId, setCopiedId] = useState('');
+
+  const handleCopyCode = async (p) => {
+    try {
+      await navigator.clipboard.writeText(p.code);
+      setCopiedId(p.id);
+      showNotification?.(`คัดลอกโค้ด ${p.code} แล้ว`, 'success');
+      setTimeout(() => setCopiedId(''), 1800);
+    } catch {
+      showNotification?.('ไม่สามารถคัดลอกโค้ดได้', 'error');
+    }
+  };
 
   const loadPromos = async () => {
     setLoading(true);
-    const { data, error } = await supabase
-      .from('promo_codes')
-      .select('*')
-      .order('created_at', { ascending: false });
-    if (!error && Array.isArray(data)) setPromos(data);
+    const [promoRes, refSetRes] = await Promise.all([
+      supabase.from('promo_codes').select('*').order('created_at', { ascending: false }),
+      supabase.from('app_settings').select('value').eq('key', 'referral_bonus_days').maybeSingle()
+    ]);
+    if (!promoRes.error && Array.isArray(promoRes.data)) setPromos(promoRes.data);
+    if (!refSetRes.error && refSetRes.data?.value) {
+      const parsed = parseInt(refSetRes.data.value, 10);
+      if (!isNaN(parsed) && parsed >= 1) setRefBonusDays(String(parsed));
+    }
     setLoading(false);
+  };
+
+  const handleSaveRefDays = async () => {
+    const val = Math.max(1, Math.min(365, parseInt(refBonusDays, 10) || 7));
+    setSavingRefDays(true);
+    const { error } = await supabase
+      .from('app_settings')
+      .upsert({ key: 'referral_bonus_days', value: String(val) }, { onConflict: 'key' });
+    setSavingRefDays(false);
+    if (error) {
+      showNotification?.('บันทึกไม่สำเร็จ: ' + error.message, 'error');
+      return;
+    }
+    setRefBonusDays(String(val));
+    showNotification?.(`ตั้งค่าโบนัสชวนเพื่อนเป็น +${val} วันแล้ว`, 'success');
   };
 
   useEffect(() => {
@@ -83,7 +117,36 @@ const PromoManager = ({ showNotification }) => {
   };
 
   return (
-    <div className="glass-dark p-3.5 sm:p-4 rounded-2xl border border-white/10 space-y-3 mt-4">
+    <div className="space-y-4 mt-4">
+      {/* Referral Bonus Days Setting */}
+      <div className="glass-dark p-3.5 sm:p-4 rounded-2xl border border-white/10 space-y-2.5">
+        <div>
+          <h3 className="text-sm font-black text-white">โบนัสชวนเพื่อน (Referral)</h3>
+          <p className="text-xs text-gray-500 font-bold">จำนวนวันใช้งาน AI ฟรีที่ทั้งผู้ชวนและเพื่อนจะได้รับ</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <input
+            type="number"
+            min="1"
+            max="365"
+            value={refBonusDays}
+            onChange={(e) => setRefBonusDays(e.target.value)}
+            className="w-24 p-2.5 bg-white/5 border border-white/10 rounded-xl text-center text-sm font-black text-white outline-none focus:border-gold-primary/50"
+          />
+          <span className="text-xs font-bold text-gray-400">วัน / คน</span>
+          <button
+            type="button"
+            disabled={savingRefDays}
+            onClick={handleSaveRefDays}
+            className="ml-auto px-4 py-2.5 rounded-xl gold-bg text-black text-xs font-black active:scale-95 transition-all disabled:opacity-50"
+          >
+            {savingRefDays ? 'กำลังบันทึก...' : 'บันทึก'}
+          </button>
+        </div>
+      </div>
+
+      {/* Promo Codes Card */}
+      <div className="glass-dark p-3.5 sm:p-4 rounded-2xl border border-white/10 space-y-3">
       <div className="flex items-center justify-between gap-2">
         <div>
           <h3 className="text-sm font-black text-white">โค้ดส่วนลด (Promo Codes)</h3>
@@ -101,56 +164,75 @@ const PromoManager = ({ showNotification }) => {
       {showForm && (
         <form onSubmit={handleCreate} className="p-3.5 rounded-xl bg-white/5 border border-white/10 space-y-2.5">
           <div className="grid grid-cols-2 gap-2">
-            <input
-              type="text"
-              value={code}
-              onChange={(e) => setCode(e.target.value.toUpperCase())}
-              placeholder="โค้ด เช่น LAUNCH50"
-              required
-              className="p-2.5 bg-black/30 border border-white/10 rounded-xl text-xs font-black text-white uppercase outline-none"
-            />
-            <select
-              value={discountType}
-              onChange={(e) => setDiscountType(e.target.value)}
-              className="p-2.5 bg-black/30 border border-white/10 rounded-xl text-xs font-bold text-white outline-none"
-            >
-              <option value="fixed" className="bg-[#1a1a1a]">ลดเป็นบาท (฿)</option>
-              <option value="percent" className="bg-[#1a1a1a]">ลดเป็นเปอร์เซ็นต์ (%)</option>
-            </select>
+            <div>
+              <label className="text-[0.6875rem] font-bold text-gray-500 ml-1">รหัสโค้ด</label>
+              <input
+                type="text"
+                value={code}
+                onChange={(e) => setCode(e.target.value.toUpperCase())}
+                placeholder="เช่น LAUNCH50"
+                required
+                className="w-full mt-1 p-2.5 bg-white/5 border border-white/10 rounded-xl text-xs font-black text-white uppercase outline-none"
+              />
+            </div>
+            <div>
+              <label className="text-[0.6875rem] font-bold text-gray-500 ml-1">ประเภทส่วนลด</label>
+              <select
+                value={discountType}
+                onChange={(e) => setDiscountType(e.target.value)}
+                className="w-full mt-1 p-2.5 bg-white/5 border border-white/10 rounded-xl text-xs font-bold text-white outline-none"
+              >
+                <option value="fixed" className="bg-[#1a1a1a]">ลดเป็นบาท (฿)</option>
+                <option value="percent" className="bg-[#1a1a1a]">ลดเป็นเปอร์เซ็นต์ (%)</option>
+              </select>
+            </div>
           </div>
           <div className="grid grid-cols-2 gap-2">
-            <input
-              type="number"
-              min="1"
-              value={discountValue}
-              onChange={(e) => setDiscountValue(e.target.value)}
-              placeholder={discountType === 'percent' ? 'ลดกี่ % (เช่น 20)' : 'ลดกี่บาท (เช่น 50)'}
-              required
-              className="p-2.5 bg-black/30 border border-white/10 rounded-xl text-xs font-bold text-white outline-none"
-            />
-            <input
-              type="number"
-              min="1"
-              value={maxUses}
-              onChange={(e) => setMaxUses(e.target.value)}
-              placeholder="จำกัดจำนวนสิทธิ์ (ว่าง=ไม่จำกัด)"
-              className="p-2.5 bg-black/30 border border-white/10 rounded-xl text-xs font-bold text-white outline-none"
-            />
+            <div>
+              <label className="text-[0.6875rem] font-bold text-gray-500 ml-1">
+                {discountType === 'percent' ? 'ลดกี่ %' : 'ลดกี่บาท (฿)'}
+              </label>
+              <input
+                type="number"
+                min="1"
+                value={discountValue}
+                onChange={(e) => setDiscountValue(e.target.value)}
+                placeholder={discountType === 'percent' ? 'เช่น 20' : 'เช่น 50'}
+                required
+                className="w-full mt-1 p-2.5 bg-white/5 border border-white/10 rounded-xl text-xs font-bold text-white outline-none"
+              />
+            </div>
+            <div>
+              <label className="text-[0.6875rem] font-bold text-gray-500 ml-1">จำกัดสิทธิ์ (ว่าง=ไม่จำกัด)</label>
+              <input
+                type="number"
+                min="1"
+                value={maxUses}
+                onChange={(e) => setMaxUses(e.target.value)}
+                placeholder="เช่น 100"
+                className="w-full mt-1 p-2.5 bg-white/5 border border-white/10 rounded-xl text-xs font-bold text-white outline-none"
+              />
+            </div>
           </div>
           <div className="grid grid-cols-2 gap-2">
-            <input
-              type="date"
-              value={expiresAt}
-              onChange={(e) => setExpiresAt(e.target.value)}
-              className="p-2.5 bg-black/30 border border-white/10 rounded-xl text-xs font-bold text-white outline-none"
-            />
-            <input
-              type="text"
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder="หมายเหตุ (ไม่บังคับ)"
-              className="p-2.5 bg-black/30 border border-white/10 rounded-xl text-xs font-bold text-white outline-none"
-            />
+            <div>
+              <label className="text-[0.6875rem] font-bold text-gray-500 ml-1">วันหมดอายุ (ว่าง=ไม่หมด)</label>
+              <ThaiDateInput
+                value={expiresAt}
+                onChange={setExpiresAt}
+                className="w-full mt-1 p-2.5 bg-white/5 border border-white/10 rounded-xl text-xs font-bold text-white"
+              />
+            </div>
+            <div>
+              <label className="text-[0.6875rem] font-bold text-gray-500 ml-1">หมายเหตุ (ไม่บังคับ)</label>
+              <input
+                type="text"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="เช่น โปรเปิดตัว"
+                className="w-full mt-1 p-2.5 bg-white/5 border border-white/10 rounded-xl text-xs font-bold text-white outline-none"
+              />
+            </div>
           </div>
           <button
             type="submit"
@@ -191,6 +273,19 @@ const PromoManager = ({ showNotification }) => {
               <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
+                  onClick={() => handleCopyCode(p)}
+                  title="คัดลอกโค้ด"
+                  aria-label="คัดลอกโค้ด"
+                  className={`p-1.5 rounded-lg border transition-all ${
+                    copiedId === p.id
+                      ? 'bg-green-500/20 text-green-500 border-green-500/30'
+                      : 'bg-white/5 text-gold-primary border-white/10 hover:bg-gold-primary/10'
+                  }`}
+                >
+                  {copiedId === p.id ? <Icons.Check size={14} /> : <Icons.Copy size={14} />}
+                </button>
+                <button
+                  type="button"
                   onClick={() => toggleActive(p)}
                   className="px-2.5 py-1.5 rounded-lg bg-white/5 border border-white/10 text-[0.6875rem] font-black text-gray-300"
                 >
@@ -209,6 +304,7 @@ const PromoManager = ({ showNotification }) => {
           ))}
         </div>
       )}
+      </div>
     </div>
   );
 };

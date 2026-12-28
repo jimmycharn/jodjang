@@ -18,6 +18,7 @@ const OnboardingModal = ({ isOpen, onClose, showNotification }) => {
   const [step, setStep] = useState(0); // 0, 1, 2
   const [accountNames, setAccountNames] = useState('');
   const [refCode, setRefCode] = useState('');
+  const [refBonusDays, setRefBonusDays] = useState(7);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -30,6 +31,16 @@ const OnboardingModal = ({ isOpen, onClose, showNotification }) => {
     } catch {
       setRefCode('');
     }
+    supabase
+      .from('app_settings')
+      .select('value')
+      .eq('key', 'referral_bonus_days')
+      .maybeSingle()
+      .then(({ data }) => {
+        const parsed = parseInt(data?.value, 10);
+        if (!isNaN(parsed) && parsed >= 1) setRefBonusDays(parsed);
+      })
+      .catch(() => {});
   }, [isOpen, settings?.bank_account_names, user?.name]);
 
   if (!isOpen) return null;
@@ -271,7 +282,7 @@ const OnboardingModal = ({ isOpen, onClose, showNotification }) => {
             {/* Optional Referral Code */}
             <div className={`p-3 rounded-2xl border space-y-1.5 ${isLight ? 'bg-amber-50/70 border-amber-200' : 'bg-gold-primary/5 border-gold-primary/20'}`}>
               <label className="text-xs font-black gold-text flex items-center gap-1.5">
-                <Icons.Star size={13} /> มีรหัสแนะนำจากเพื่อนไหม? (รับฟรี +7 วัน)
+                <Icons.Star size={13} /> มีรหัสแนะนำจากเพื่อนไหม? (รับฟรี +{refBonusDays} วัน)
               </label>
               <input
                 type="text"

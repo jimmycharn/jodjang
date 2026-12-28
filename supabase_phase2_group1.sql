@@ -89,6 +89,7 @@ DECLARE
   v_clean text := upper(trim(coalesce(p_code, '')));
   v_referrer_id uuid;
   v_bonus_days integer := 7;
+  v_setting_val text;
   v_already_referred boolean;
   v_sub record;
   v_default_pkg_id text;
@@ -96,6 +97,15 @@ DECLARE
 BEGIN
   IF v_me IS NULL THEN
     RETURN jsonb_build_object('success', false, 'error', 'กรุณาเข้าสู่ระบบก่อน');
+  END IF;
+
+  -- Read dynamic referral bonus days configured by Admin in app_settings (default 7)
+  SELECT value INTO v_setting_val
+  FROM public.app_settings
+  WHERE key = 'referral_bonus_days'
+  LIMIT 1;
+  IF v_setting_val IS NOT NULL AND v_setting_val ~ '^[0-9]+$' THEN
+    v_bonus_days := GREATEST(1, LEAST(365, v_setting_val::integer));
   END IF;
 
   IF v_clean = '' THEN

@@ -9,6 +9,7 @@ const ReferralModal = ({ onClose, showNotification }) => {
   const { user } = useAuth();
   const { fetchSubscription } = usePackage();
   const [myCode, setMyCode] = useState('');
+  const [bonusDays, setBonusDays] = useState(7);
   const [referrals, setReferrals] = useState([]);
   const [alreadyRedeemed, setAlreadyRedeemed] = useState(false);
   const [friendCode, setFriendCode] = useState('');
@@ -24,13 +25,18 @@ const ReferralModal = ({ onClose, showNotification }) => {
     if (!user?.id) return;
     setLoading(true);
     try {
-      const [userRes, refRes] = await Promise.all([
+      const [userRes, refRes, setRes] = await Promise.all([
         supabase.from('users').select('referral_code, referred_by').eq('id', user.id).maybeSingle(),
-        supabase.from('referrals').select('*').order('created_at', { ascending: false })
+        supabase.from('referrals').select('*').order('created_at', { ascending: false }),
+        supabase.from('app_settings').select('value').eq('key', 'referral_bonus_days').maybeSingle()
       ]);
 
       setMyCode(userRes.data?.referral_code || fallbackCode);
       if (userRes.data?.referred_by) setAlreadyRedeemed(true);
+      if (!setRes.error && setRes.data?.value) {
+        const parsed = parseInt(setRes.data.value, 10);
+        if (!isNaN(parsed) && parsed >= 1) setBonusDays(parsed);
+      }
 
       if (!refRes.error && Array.isArray(refRes.data)) {
         const myInvited = refRes.data.filter(r => r.referrer_id === user.id);
@@ -94,7 +100,7 @@ const ReferralModal = ({ onClose, showNotification }) => {
         </button>
         <div>
           <h2 className="text-lg font-black text-white">ชวนเพื่อนรับวันใช้ AI ฟรี</h2>
-          <p className="text-xs text-gray-500 font-bold">เพื่อนสมัครรับฟรี +7 วัน คุณก็ได้เพิ่ม +7 วัน</p>
+          <p className="text-xs text-gray-500 font-bold">เพื่อนสมัครรับฟรี +{bonusDays} วัน คุณก็ได้เพิ่ม +{bonusDays} วัน</p>
         </div>
       </div>
 
@@ -148,7 +154,7 @@ const ReferralModal = ({ onClose, showNotification }) => {
           <form onSubmit={handleRedeem} className="glass-dark p-4 rounded-2xl border border-white/10 space-y-2.5">
             <div className="text-xs font-black text-white">มีรหัสแนะนำจากเพื่อน?</div>
             <p className="text-[0.6875rem] text-gray-500 font-bold">
-              กรอกรหัสของเพื่อนเพื่อรับวันใช้งาน AI ฟรีเพิ่ม +7 วันทันที (ใช้ได้ 1 ครั้งต่อบัญชี)
+              กรอกรหัสของเพื่อนเพื่อรับวันใช้งาน AI ฟรีเพิ่ม +{bonusDays} วันทันที (ใช้ได้ 1 ครั้งต่อบัญชี)
             </p>
             <div className="flex gap-2">
               <input

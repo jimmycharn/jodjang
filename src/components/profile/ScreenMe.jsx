@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { usePackage } from '../../context/PackageContext';
+import { supabase } from '../../lib/supabase';
 import { Icons } from '../ui/Icons';
 import { formatThaiDate } from '../../lib/utils';
 import ScreenPackages from '../packages/ScreenPackages';
@@ -18,6 +19,20 @@ const ScreenMe = ({ onOpenAdmin, onOpenOnboarding, showNotification }) => {
   const [showReferral, setShowReferral] = useState(false);
   const [showPaymentHistory, setShowPaymentHistory] = useState(false);
   const [showSupport, setShowSupport] = useState(false);
+  const [refBonusDays, setRefBonusDays] = useState(7);
+
+  useEffect(() => {
+    supabase
+      .from('app_settings')
+      .select('value')
+      .eq('key', 'referral_bonus_days')
+      .maybeSingle()
+      .then(({ data }) => {
+        const parsed = parseInt(data?.value, 10);
+        if (!isNaN(parsed) && parsed >= 1) setRefBonusDays(parsed);
+      })
+      .catch(() => {});
+  }, []);
 
   useBackHandler(showPackages, () => setShowPackages(false));
   useBackHandler(showProfileSettings, () => setShowProfileSettings(false));
@@ -121,7 +136,7 @@ const ScreenMe = ({ onOpenAdmin, onOpenOnboarding, showNotification }) => {
             </div>
             <div className="min-w-0">
               <div className="text-sm font-black text-white">ชวนเพื่อนรับวันใช้ AI ฟรี</div>
-              <div className="text-xs text-gray-500 font-bold">แชร์รหัสรับโบนัส +7 วันทั้งคู่</div>
+              <div className="text-xs text-gray-500 font-bold">แชร์รหัสรับโบนัส +{refBonusDays} วันทั้งคู่</div>
             </div>
           </div>
           <Icons.ChevronRight size={16} className="text-gray-500 shrink-0" />
