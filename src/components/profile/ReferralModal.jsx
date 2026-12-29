@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import QRCode from 'qrcode';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../context/AuthContext';
 import { usePackage } from '../../context/PackageContext';
@@ -11,11 +12,13 @@ const ReferralModal = ({ onClose, showNotification }) => {
   const [myCode, setMyCode] = useState('');
   const [bonusDays, setBonusDays] = useState(7);
   const [referrals, setReferrals] = useState([]);
+  const [myRedeemed, setMyRedeemed] = useState(null);
   const [alreadyRedeemed, setAlreadyRedeemed] = useState(false);
   const [friendCode, setFriendCode] = useState('');
   const [loading, setLoading] = useState(true);
   const [redeeming, setRedeeming] = useState(false);
   const [copiedType, setCopiedType] = useState('');
+  const [qrUrl, setQrUrl] = useState('');
 
   const fallbackCode = user?.id
     ? 'JOD-' + String(user.id).replace(/-/g, '').slice(0, 6).toUpperCase()
@@ -45,7 +48,9 @@ const ReferralModal = ({ onClose, showNotification }) => {
       if (!refRes.error && Array.isArray(refRes.data)) {
         const myInvited = refRes.data.filter(r => r.referrer_id === user.id);
         setReferrals(myInvited);
-        if (refRes.data.some(r => r.referred_id === user.id)) {
+        const redeemedRow = refRes.data.find(r => r.referred_id === user.id) || null;
+        setMyRedeemed(redeemedRow);
+        if (redeemedRow) {
           setAlreadyRedeemed(true);
         }
       }
@@ -59,6 +64,13 @@ const ReferralModal = ({ onClose, showNotification }) => {
   }, [user?.id]);
 
   const shareUrl = `${window.location.origin}/?ref=${myCode || fallbackCode}`;
+
+  useEffect(() => {
+    if (!shareUrl || !(myCode || fallbackCode)) return;
+    QRCode.toDataURL(shareUrl, { width: 200, margin: 2 })
+      .then(url => setQrUrl(url))
+      .catch(() => setQrUrl(''));
+  }, [shareUrl, myCode, fallbackCode]);
 
   const copyText = async (text, type) => {
     try {
@@ -94,7 +106,9 @@ const ReferralModal = ({ onClose, showNotification }) => {
     }
   };
 
-  const totalBonusDays = referrals.reduce((s, r) => s + Number(r.bonus_days || 7), 0);
+  const invitedBonusDays = referrals.reduce((s, r) => s + Number(r.bonus_days || 7), 0);
+  const redeemedBonusDays = myRedeemed ? Number(myRedeemed.bonus_days || 7) : 0;
+  const totalBonusDays = invitedBonusDays + redeemedBonusDays;
 
   return (
     <div className="fixed inset-0 z-[150] bg-[#0a0a0a] flex flex-col max-w-md mx-auto">
@@ -109,14 +123,25 @@ const ReferralModal = ({ onClose, showNotification }) => {
       </div>
 
       <div className="flex-1 overflow-y-auto px-2.5 sm:px-4 py-4 space-y-4">
-        {/* My Referral Code Card */}
+        {/* My Referral Code & QR Card */}
         <div className="glass-dark p-4 sm:p-5 rounded-2xl border border-gold-primary/30 text-center space-y-3">
-          <div className="w-12 h-12 rounded-2xl gold-bg text-black flex items-center justify-center mx-auto shadow-lg">
-            <Icons.Star size={24} />
-          </div>
+          {qrUrl ? (
+            <div className="space-y-1.5">
+              <div className="inline-block p-2.5 bg-white rounded-2xl shadow-lg">
+                <img src={qrUrl} alt="QR ชวนเพื่อน Jodjang" className="w-40 h-40 object-contain" />
+              </div>
+              <div className="text-[0.6875rem] text-gray-400 font-bold">
+                ให้เพื่อนเปิดกล้องสแกน QR เพื่อสมัครและรับวันฟรีทันที
+              </div>
+            </div>
+          ) : (
+            <div className="w-12 h-12 rounded-2xl gold-bg text-black flex items-center justify-center mx-auto shadow-lg">
+              <Icons.Star size={24} />
+            </div>
+          )}
           <div>
             <div className="text-xs font-bold text-gray-400">รหัสแนะนำเพื่อนของคุณ</div>
-            <div className="text-2xl font-black gold-text tracking-widest mt-1">
+            <div className="text-2xl font-black gold-text tracking-widest mt-0.5">
               {myCode || fallbackCode}
             </div>
           </div>
@@ -152,6 +177,23 @@ const ReferralModal = ({ onClose, showNotification }) => {
             <div className="text-2xl font-black gold-text mt-1">+{totalBonusDays} วัน</div>
           </div>
         </div>
+
+        {/* Redeemed Bonus Confirmation Banner (for invited user) */}
+        {myRedeemed && (
+          <div className="p-3.5 rounded-2xl bg-green-500/10 border border-green-500/30 flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <div className="text-xs font-black text-green-500">
+                ✓ รับโบนัสจากรหัสเพื่อนแล้ว ({myRedeemed.code_used})
+              </div>
+              <div className="text-[0.6875rem] text-gray-400 font-bold mt-0.5">
+                รับสิทธิ์เมื่อ {formatThaiDate(myRedeemed.created_at)} • ต่อวันใช้งานแพ็คเกจให้แล้ว
+              </div>
+            </div>
+            <span className="px-2.5 py-1 rounded-full bg-green-500/20 text-green-500 font-black text-xs shrink-0">
+              +{myRedeemed.bonus_days || 7} วัน
+            </span>
+          </div>
+        )}
 
         {/* Redeem Friend's Code */}
         {!alreadyRedeemed && (
