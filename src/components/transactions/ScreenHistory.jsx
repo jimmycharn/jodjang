@@ -347,34 +347,33 @@ const ScreenHistory = ({
           </div>
         </div>
 
-        {/* Period Hero Summary Card */}
+        {/* Period Hero Summary Card (1+2 layout so large amounts never clip on mobile) */}
         <div className="glass-dark rounded-2xl p-3.5 sm:p-4 border border-white/10 shadow-xl space-y-3 relative overflow-hidden">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[0.6875rem] font-black text-gray-500 uppercase tracking-wider">
-              สรุปช่วงที่เลือก
-            </span>
-            <span className="px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-[0.6875rem] font-bold text-gray-400 tabular-nums">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <div className="text-[0.6875rem] font-black text-gray-500 uppercase tracking-wider">
+                ยอดสุทธิช่วงนี้
+              </div>
+              <div className={`text-2xl sm:text-3xl font-black tabular-nums tracking-tight leading-tight mt-0.5 ${totalFiltered >= 0 ? 'gold-text' : 'text-red-500'}`}>
+                {totalFiltered > 0 ? '+' : ''}{formatCurrency(totalFiltered)}
+              </div>
+            </div>
+            <span className="px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-[0.6875rem] font-bold text-gray-400 tabular-nums shrink-0">
               {filtered.length.toLocaleString()} รายการ
             </span>
           </div>
 
-          <div className="grid grid-cols-3 gap-2 text-center">
-            <div className="p-2 rounded-xl bg-green-500/5 border border-green-500/15">
+          <div className="grid grid-cols-2 gap-2">
+            <div className="px-3 py-2 rounded-xl bg-green-500/5 border border-green-500/15">
               <div className="text-[0.6875rem] font-bold text-gray-500">รายรับ</div>
-              <div className="text-sm sm:text-base font-black text-green-500 tabular-nums mt-0.5 truncate">
+              <div className="text-sm sm:text-base font-black text-green-500 tabular-nums mt-0.5 break-all">
                 +{formatCurrency(periodIncome)}
               </div>
             </div>
-            <div className="p-2 rounded-xl bg-red-500/5 border border-red-500/15">
+            <div className="px-3 py-2 rounded-xl bg-red-500/5 border border-red-500/15">
               <div className="text-[0.6875rem] font-bold text-gray-500">รายจ่าย</div>
-              <div className="text-sm sm:text-base font-black text-red-500 tabular-nums mt-0.5 truncate">
+              <div className="text-sm sm:text-base font-black text-red-500 tabular-nums mt-0.5 break-all">
                 -{formatCurrency(periodExpense)}
-              </div>
-            </div>
-            <div className="p-2 rounded-xl bg-gold-primary/10 border border-gold-primary/20">
-              <div className="text-[0.6875rem] font-bold text-gray-500">สุทธิ</div>
-              <div className={`text-sm sm:text-base font-black tabular-nums mt-0.5 truncate ${totalFiltered >= 0 ? 'gold-text' : 'text-red-500'}`}>
-                {totalFiltered > 0 ? '+' : ''}{formatCurrency(totalFiltered)}
               </div>
             </div>
           </div>
