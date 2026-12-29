@@ -101,20 +101,234 @@ const verifyLineSignature = (rawBody, signature, secret) => {
   return crypto.timingSafeEqual(a, b);
 };
 
-const replyLine = async (replyToken, text, accessToken) => {
+const APP_URL = 'https://jodjang.vercel.app';
+
+const replyLine = async (replyToken, payload, accessToken) => {
   if (!replyToken || !accessToken) return;
+  const messages = typeof payload === 'string'
+    ? [{ type: 'text', text: payload.slice(0, 4900) }]
+    : Array.isArray(payload)
+    ? payload
+    : [payload];
   await fetch('https://api.line.me/v2/bot/message/reply', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       'Authorization': `Bearer ${accessToken}`
     },
-    body: JSON.stringify({
-      replyToken,
-      messages: [{ type: 'text', text: String(text).slice(0, 4900) }]
-    })
+    body: JSON.stringify({ replyToken, messages })
   }).catch(() => {});
 };
+
+const flexRow = (label, value, valueColor = '#1F2937') => ({
+  type: 'box',
+  layout: 'baseline',
+  spacing: 'sm',
+  contents: [
+    { type: 'text', text: label, color: '#6B7280', size: 'xs', flex: 2 },
+    { type: 'text', text: String(value || '-'), color: valueColor, size: 'xs', weight: 'bold', flex: 4, align: 'end', wrap: true }
+  ]
+});
+
+const buildTxFlex = ({ type, amount, note, categoryName, walletName, date, isSlip = false }) => {
+  const isIncome = type === 'income';
+  const accentColor = isIncome ? '#10B981' : '#EF4444';
+  const sign = isIncome ? '+' : '-';
+  const title = isSlip
+    ? `อ่านสลิป • บันทึก${isIncome ? 'รายรับ' : 'รายจ่าย'}แล้ว`
+    : `บันทึก${isIncome ? 'รายรับ' : 'รายจ่าย'}แล้ว`;
+
+  return {
+    type: 'flex',
+    altText: `${title} ${sign}${formatBaht(amount)} (${note})`,
+    contents: {
+      type: 'bubble',
+      size: 'kilo',
+      header: {
+        type: 'box',
+        layout: 'vertical',
+        backgroundColor: '#141414',
+        paddingAll: '14px',
+        contents: [
+          {
+            type: 'box',
+            layout: 'horizontal',
+            alignItems: 'center',
+            contents: [
+              { type: 'text', text: 'JODJANG', color: '#D4AF37', weight: 'bold', size: 'xs', flex: 1 },
+              { type: 'text', text: isSlip ? 'สลิป AI' : 'จดผ่าน LINE', color: '#9CA3AF', size: 'xxs', align: 'end' }
+            ]
+          },
+          { type: 'text', text: title, color: '#FFFFFF', weight: 'bold', size: 'sm', margin: 'sm' },
+          { type: 'text', text: `${sign}${formatBaht(amount)}`, color: accentColor, weight: 'bold', size: 'xxl', margin: 'xs' }
+        ]
+      },
+      body: {
+        type: 'box',
+        layout: 'vertical',
+        spacing: 'sm',
+        paddingAll: '14px',
+        contents: [
+          flexRow('รายการ', note),
+          flexRow('หมวดหมู่', categoryName || 'อื่นๆ'),
+          flexRow('กระเป๋า', walletName || 'หลัก'),
+          flexRow('วันที่', formatThaiDateShort(date))
+        ]
+      },
+      footer: {
+        type: 'box',
+        layout: 'horizontal',
+        spacing: 'sm',
+        paddingAll: '12px',
+        contents: [
+          {
+            type: 'button',
+            style: 'secondary',
+            height: 'sm',
+            action: { type: 'message', label: 'ลบรายการนี้', text: 'ลบ' }
+          },
+          {
+            type: 'button',
+            style: 'primary',
+            color: '#D4AF37',
+            height: 'sm',
+            action: { type: 'uri', label: 'เปิดแอป', uri: APP_URL }
+          }
+        ]
+      }
+    }
+  };
+};
+
+const buildSummaryFlex = ({ todayDate, todayIn, todayOut, monthIn, monthOut }) => {
+  const monthNet = monthIn - monthOut;
+  const netColor = monthNet >= 0 ? '#10B981' : '#EF4444';
+  const netText = `${monthNet >= 0 ? '+' : '-'}${formatBaht(Math.abs(monthNet))}`;
+
+  return {
+    type: 'flex',
+    altText: `สรุปยอด ${formatThaiDateShort(todayDate)} สุทธิเดือนนี้ ${netText}`,
+    contents: {
+      type: 'bubble',
+      size: 'kilo',
+      header: {
+        type: 'box',
+        layout: 'vertical',
+        backgroundColor: '#141414',
+        paddingAll: '14px',
+        contents: [
+          { type: 'text', text: 'JODJANG SUMMARY', color: '#D4AF37', weight: 'bold', size: 'xs' },
+          { type: 'text', text: `สรุปยอด (${formatThaiDateShort(todayDate)})`, color: '#FFFFFF', weight: 'bold', size: 'md', margin: 'xs' }
+        ]
+      },
+      body: {
+        type: 'box',
+        layout: 'vertical',
+        spacing: 'sm',
+        paddingAll: '14px',
+        contents: [
+          { type: 'text', text: 'วันนี้', color: '#6B7280', size: 'xs', weight: 'bold' },
+          flexRow('รายรับวันนี้', `+${formatBaht(todayIn)}`, '#10B981'),
+          flexRow('รายจ่ายวันนี้', `-${formatBaht(todayOut)}`, '#EF4444'),
+          { type: 'separator', margin: 'md' },
+          { type: 'text', text: 'สะสมเดือนนี้', color: '#6B7280', size: 'xs', weight: 'bold', margin: 'md' },
+          flexRow('รายรับเดือนนี้', `+${formatBaht(monthIn)}`, '#10B981'),
+          flexRow('รายจ่ายเดือนนี้', `-${formatBaht(monthOut)}`, '#EF4444'),
+          flexRow('คงเหลือสุทธิ', netText, netColor)
+        ]
+      },
+      footer: {
+        type: 'box',
+        layout: 'vertical',
+        paddingAll: '12px',
+        contents: [
+          {
+            type: 'button',
+            style: 'primary',
+            color: '#D4AF37',
+            height: 'sm',
+            action: { type: 'uri', label: 'ดูกราฟและรายละเอียดในแอป', uri: APP_URL }
+          }
+        ]
+      }
+    }
+  };
+};
+
+const buildHelpFlex = (bannerText = '') => ({
+  type: 'flex',
+  altText: bannerText || 'วิธีใช้งาน Jodjang LINE Bot',
+  contents: {
+    type: 'bubble',
+    size: 'kilo',
+    header: {
+      type: 'box',
+      layout: 'vertical',
+      backgroundColor: '#141414',
+      paddingAll: '14px',
+      contents: [
+        { type: 'text', text: 'JODJANG LINE BOT', color: '#D4AF37', weight: 'bold', size: 'xs' },
+        { type: 'text', text: bannerText || 'วิธีใช้งานจดผ่านแชท LINE', color: '#FFFFFF', weight: 'bold', size: 'md', margin: 'xs', wrap: true }
+      ]
+    },
+    body: {
+      type: 'box',
+      layout: 'vertical',
+      spacing: 'md',
+      paddingAll: '14px',
+      contents: [
+        {
+          type: 'box',
+          layout: 'vertical',
+          spacing: 'xs',
+          contents: [
+            { type: 'text', text: '1. พิมพ์จดรายรับ-รายจ่าย', weight: 'bold', size: 'xs', color: '#111827' },
+            { type: 'text', text: 'เช่น "กาแฟ 65", "ข้าวเที่ยง 85", "รับเงินเดือน 35000"', size: 'xs', color: '#4B5563', wrap: true }
+          ]
+        },
+        {
+          type: 'box',
+          layout: 'vertical',
+          spacing: 'xs',
+          contents: [
+            { type: 'text', text: '2. ส่งรูปสลิป / ใบเสร็จ', weight: 'bold', size: 'xs', color: '#111827' },
+            { type: 'text', text: 'โยนรูปเข้าแชท บอทจะอ่านยอดและบันทึกให้อัตโนมัติ', size: 'xs', color: '#4B5563', wrap: true }
+          ]
+        },
+        {
+          type: 'box',
+          layout: 'vertical',
+          spacing: 'xs',
+          contents: [
+            { type: 'text', text: '3. คำสั่งด่วน', weight: 'bold', size: 'xs', color: '#111827' },
+            { type: 'text', text: 'พิมพ์ "สรุป" ดูยอด • พิมพ์ "ลบ" ยกเลิกรายการล่าสุด', size: 'xs', color: '#4B5563', wrap: true }
+          ]
+        }
+      ]
+    },
+    footer: {
+      type: 'box',
+      layout: 'horizontal',
+      spacing: 'sm',
+      paddingAll: '12px',
+      contents: [
+        {
+          type: 'button',
+          style: 'secondary',
+          height: 'sm',
+          action: { type: 'message', label: 'ดูสรุปยอด', text: 'สรุป' }
+        },
+        {
+          type: 'button',
+          style: 'primary',
+          color: '#D4AF37',
+          height: 'sm',
+          action: { type: 'uri', label: 'เปิดแอป', uri: APP_URL }
+        }
+      ]
+    }
+  }
+});
 
 const showLoadingAnimation = async (lineUserId, accessToken) => {
   if (!lineUserId || !accessToken) return;
@@ -506,7 +720,7 @@ export default async function handler(req, res) {
 
         await replyLine(
           replyToken,
-          `เชื่อมต่อบัญชี Jodjang สำเร็จแล้ว!\n\n${HELP_TEXT}`,
+          buildHelpFlex('เชื่อมต่อบัญชี Jodjang สำเร็จแล้ว!'),
           accessToken
         );
         continue;
@@ -530,7 +744,7 @@ export default async function handler(req, res) {
 
       // 4. Help command (always allowed)
       if (msgType === 'text' && /^(วิธีใช้|ช่วยเหลือ|help|\?)$/i.test(rawText)) {
-        await replyLine(replyToken, HELP_TEXT, accessToken);
+        await replyLine(replyToken, buildHelpFlex(), accessToken);
         continue;
       }
 
@@ -564,10 +778,9 @@ export default async function handler(req, res) {
             if (t.date === today) todayOut += amt;
           }
         }
-        const monthNet = monthIn - monthOut;
         await replyLine(
           replyToken,
-          `สรุปยอด (${formatThaiDateShort(today)})\n\nวันนี้:\n• รายรับ: +${formatBaht(todayIn)}\n• รายจ่าย: -${formatBaht(todayOut)}\n\nเดือนนี้:\n• รายรับ: +${formatBaht(monthIn)}\n• รายจ่าย: -${formatBaht(monthOut)}\n• สุทธิ: ${monthNet >= 0 ? '+' : '-'}${formatBaht(Math.abs(monthNet))}`,
+          buildSummaryFlex({ todayDate: today, todayIn, todayOut, monthIn, monthOut }),
           accessToken
         );
         continue;
@@ -660,7 +873,15 @@ export default async function handler(req, res) {
 
         await replyLine(
           replyToken,
-          `บันทึก${type === 'income' ? 'รายรับ' : 'รายจ่าย'}แล้ว!\n• รายการ: ${note}\n• ยอดเงิน: ${type === 'income' ? '+' : '-'}${formatBaht(amount)}\n• หมวดหมู่: ${cat?.name || 'อื่นๆ'}\n• กระเป๋า: ${wallet?.name || 'หลัก'}\n• วันที่: ${formatThaiDateShort(txDate)}\n\n(พิมพ์ "ลบ" เพื่อยกเลิกรายการนี้)`,
+          buildTxFlex({
+            type,
+            amount,
+            note,
+            categoryName: cat?.name || 'อื่นๆ',
+            walletName: wallet?.name || 'หลัก',
+            date: txDate,
+            isSlip: false
+          }),
           accessToken
         );
         continue;
@@ -761,7 +982,15 @@ export default async function handler(req, res) {
 
         await replyLine(
           replyToken,
-          `อ่านสลิปและบันทึก${type === 'income' ? 'รายรับ' : 'รายจ่าย'}แล้ว!\n• รายการ: ${baseNote}\n• ยอดเงิน: ${type === 'income' ? '+' : '-'}${formatBaht(amount)}\n• หมวดหมู่: ${cat?.name || 'อื่นๆ'}\n• กระเป๋า: ${wallet?.name || 'หลัก'}\n• วันที่: ${formatThaiDateShort(txDate)}\n\n(พิมพ์ "ลบ" เพื่อยกเลิกรายการนี้)`,
+          buildTxFlex({
+            type,
+            amount,
+            note: baseNote,
+            categoryName: cat?.name || 'อื่นๆ',
+            walletName: wallet?.name || 'หลัก',
+            date: txDate,
+            isSlip: true
+          }),
           accessToken
         );
         continue;
