@@ -857,13 +857,13 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
 
           {/* Details & Categories Card */}
           <div className="glass-dark rounded-2xl p-3.5 sm:p-4 border border-white/10 shadow-xl space-y-4">
-            {/* Ultra-Compact Category Pills */}
+            {/* Ultra-Compact Single-Row Scrollable Category Pills */}
             <div>
               <div className="flex items-center justify-between mb-2 ml-0.5">
                 <label className="text-xs font-black text-gray-500 uppercase tracking-wider">หมวดหมู่</label>
                 <span className="text-[0.6875rem] font-bold text-gray-500">{availableCategories.length} หมวด</span>
               </div>
-              <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto">
+              <div className="flex items-center gap-1.5 overflow-x-auto hide-scroll pb-0.5">
                 {availableCategories.map(cat => {
                   const selected = categoryId === cat.id;
                   const catColor = cat.color || '#D4AF37';
@@ -872,7 +872,7 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
                       key={cat.id}
                       type="button"
                       onClick={() => setCategoryId(cat.id)}
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-black transition-all border cursor-pointer active:scale-95 ${
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-black shrink-0 transition-all border cursor-pointer active:scale-95 ${
                         selected
                           ? 'gold-bg text-black border-gold-primary shadow-sm'
                           : 'bg-white/5 text-gray-400 border-white/10 hover:text-white hover:border-white/25'

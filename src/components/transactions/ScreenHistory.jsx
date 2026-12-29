@@ -396,15 +396,15 @@ const ScreenHistory = ({
           )}
         </div>
 
-        {/* 1-Tap Quick Date Presets & Type Segmented Control */}
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 overflow-x-auto hide-scroll">
+        {/* 1-Tap Quick Date Presets & Type Segmented Control (2 clean rows, never overlaps on mobile) */}
+        <div className="space-y-2">
+          <div className="grid grid-cols-4 gap-1.5">
             {datePresets.map(p => (
               <button
                 key={p.key}
                 type="button"
                 onClick={() => updateFilter({ startDate: p.start, endDate: p.end })}
-                className={`px-2.5 py-1.5 rounded-xl text-[0.6875rem] font-black whitespace-nowrap border transition-all cursor-pointer active:scale-95 ${
+                className={`py-1.5 px-2 rounded-xl text-[0.6875rem] font-black text-center whitespace-nowrap border transition-all cursor-pointer active:scale-95 ${
                   activePresetKey === p.key
                     ? 'gold-bg text-black border-gold-primary shadow-sm'
                     : 'bg-white/5 text-gray-400 border-white/10 hover:text-white'
@@ -415,17 +415,17 @@ const ScreenHistory = ({
             ))}
           </div>
 
-          <div className="flex items-center bg-white/5 border border-white/10 rounded-xl p-0.5 shrink-0">
+          <div className="grid grid-cols-3 gap-1 bg-white/5 border border-white/10 rounded-xl p-1">
             {[
               { id: 'all', label: 'ทั้งหมด' },
-              { id: 'expense', label: 'จ่าย' },
-              { id: 'income', label: 'รับ' }
+              { id: 'expense', label: 'รายจ่าย' },
+              { id: 'income', label: 'รายรับ' }
             ].map(m => (
               <button
                 key={m.id}
                 type="button"
                 onClick={() => handleTypeChange(m.id)}
-                className={`px-2 py-1 rounded-lg text-[0.6875rem] font-black transition-all cursor-pointer ${
+                className={`py-1.5 rounded-lg text-xs font-black transition-all cursor-pointer ${
                   filterType === m.id
                     ? m.id === 'expense'
                       ? 'bg-red-500/20 text-red-500'
