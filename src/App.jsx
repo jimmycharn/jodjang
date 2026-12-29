@@ -649,7 +649,7 @@ function App() {
         {activeTab !== 'add' && !historySelectMode && (
         <div className="fixed bottom-2 inset-x-0 z-50 pointer-events-none">
           <div className="max-w-md mx-auto px-2.5 sm:px-4">
-            <nav className="relative pointer-events-auto w-full glass-dark border border-white/10 px-3 sm:px-4 py-2.5 flex items-center justify-between rounded-2xl shadow-2xl">
+            <nav className="relative pointer-events-auto w-full glass-dark border border-white/10 px-1.5 sm:px-3 py-2.5 flex items-center justify-between rounded-2xl shadow-2xl">
               <button
                 onClick={() => setActiveTab('dashboard')}
                 className={`w-12 flex flex-col items-center gap-0.5 py-1 transition-all ${activeTab === 'dashboard' ? 'gold-text' : 'text-gray-500 hover:text-gray-300'}`}
