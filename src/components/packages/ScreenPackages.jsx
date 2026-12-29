@@ -276,6 +276,7 @@ const ScreenPackages = ({ onClose, showNotification }) => {
     { key: 'slip_reader', label: 'อ่านสลิป/ใบเสร็จ AI', icon: <Icons.ImageIcon size={16} /> },
     { key: 'ai_chat', label: 'แชทถาม AI วิเคราะห์การเงิน', icon: <Icons.Sparkles size={16} /> },
     { key: 'debt_manager', label: 'กู้-ยืม / บริหารหนี้', icon: <Icons.Users size={16} /> },
+    { key: 'line_bot', label: 'LINE OA Bot จดผ่านแชทไลน์', icon: <Icons.Sparkles size={16} /> },
     { key: 'max_wallets', label: 'กระเป๋าเงินไม่จำกัด', icon: <Icons.Wallet size={16} /> },
     { key: 'wallet_edit', label: 'เพิ่ม/ลบ/แก้ไขกระเป๋า', icon: <Icons.Settings size={16} /> },
     { key: 'csv_export', label: 'ส่งออกข้อมูล CSV', icon: <Icons.Download size={16} /> },
@@ -734,6 +735,8 @@ const ScreenPackages = ({ onClose, showNotification }) => {
                       ? (features.ai_chat !== undefined ? Boolean(features.ai_chat) : Boolean(features.voice))
                       : feat.key === 'debt_manager'
                       ? (features.debt_manager !== undefined ? Boolean(features.debt_manager) : Boolean(features.wallet_edit))
+                      : feat.key === 'line_bot'
+                      ? (features.line_bot !== undefined ? Boolean(features.line_bot) : Boolean(features.slip_reader !== undefined ? features.slip_reader : features.voice))
                       : Boolean(features[feat.key]);
                   const limitDays = Number(features.feature_days?.[feat.key]) || 0;
                   return (

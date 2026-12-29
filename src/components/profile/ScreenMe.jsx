@@ -9,6 +9,7 @@ import ProfileSettingsModal from './ProfileSettingsModal';
 import ReferralModal from './ReferralModal';
 import PaymentHistoryModal from './PaymentHistoryModal';
 import SupportFeedbackModal from './SupportFeedbackModal';
+import LineConnectModal from './LineConnectModal';
 import { useBackHandler } from '../../hooks/useBackHandler';
 
 const ScreenMe = ({ onOpenAdmin, onOpenOnboarding, showNotification }) => {
@@ -19,6 +20,7 @@ const ScreenMe = ({ onOpenAdmin, onOpenOnboarding, showNotification }) => {
   const [showReferral, setShowReferral] = useState(false);
   const [showPaymentHistory, setShowPaymentHistory] = useState(false);
   const [showSupport, setShowSupport] = useState(false);
+  const [showLineConnect, setShowLineConnect] = useState(false);
   const [refBonusDays, setRefBonusDays] = useState(7);
 
   useEffect(() => {
@@ -39,6 +41,7 @@ const ScreenMe = ({ onOpenAdmin, onOpenOnboarding, showNotification }) => {
   useBackHandler(showReferral, () => setShowReferral(false));
   useBackHandler(showPaymentHistory, () => setShowPaymentHistory(false));
   useBackHandler(showSupport, () => setShowSupport(false));
+  useBackHandler(showLineConnect, () => setShowLineConnect(false));
 
   const expiresAt = subscription?.expires_at ? new Date(subscription.expires_at) : null;
   const daysLeft = expiresAt ? Math.max(0, Math.ceil((expiresAt - new Date()) / (1000 * 60 * 60 * 24))) : null;
@@ -123,6 +126,23 @@ const ScreenMe = ({ onOpenAdmin, onOpenOnboarding, showNotification }) => {
               )}
             </div>
           </div>
+        </div>
+
+        {/* LINE OA Bot Connect Card */}
+        <div
+          onClick={() => setShowLineConnect(true)}
+          className="w-full glass-dark p-3.5 sm:p-4 rounded-2xl border border-[#06C755]/30 cursor-pointer hover:border-[#06C755]/50 transition-all active:scale-[0.98] flex items-center justify-between gap-3"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-11 h-11 rounded-xl bg-[#06C755]/15 text-[#06C755] flex items-center justify-center shrink-0 font-black text-xs">
+              LINE
+            </div>
+            <div className="min-w-0">
+              <div className="text-sm font-black text-white">เชื่อมต่อ LINE OA (@jodjang)</div>
+              <div className="text-xs text-gray-500 font-bold">พิมพ์จด & โยนสลิปในแชทไลน์ได้เลย</div>
+            </div>
+          </div>
+          <Icons.ChevronRight size={16} className="text-gray-500 shrink-0" />
         </div>
 
         {/* Referral Card */}
@@ -245,6 +265,13 @@ const ScreenMe = ({ onOpenAdmin, onOpenOnboarding, showNotification }) => {
       )}
       {showSupport && (
         <SupportFeedbackModal onClose={() => setShowSupport(false)} showNotification={showNotification} />
+      )}
+      {showLineConnect && (
+        <LineConnectModal
+          onClose={() => setShowLineConnect(false)}
+          showNotification={showNotification}
+          onOpenPackages={() => setShowPackages(true)}
+        />
       )}
     </div>
   );
