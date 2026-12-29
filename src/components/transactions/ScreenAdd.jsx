@@ -571,44 +571,91 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
     });
   };
 
+  const todayStr = toLocalDateString(new Date());
+  const yesterdayStr = toLocalDateString(new Date(Date.now() - 86400000));
+  const isIncome = type === 'income';
+  const quickAmounts = [50, 100, 500, 1000];
+
+  const handleQuickAddAmount = (delta) => {
+    const cur = parseFloat(amount) || 0;
+    const next = Math.round((cur + delta) * 100) / 100;
+    setAmount(String(next));
+  };
+
   return (
     <div className="min-h-screen bg-[#0a0a0a] flex flex-col max-w-md mx-auto w-full">
-      {/* Header */}
-      <div className="py-4 px-3.5 sm:px-5 flex justify-between items-center">
+      {/* Compact Header with inline AI/Manual Toggle */}
+      <div className="py-3.5 px-3 sm:px-4 flex justify-between items-center gap-2">
         {editTx ? (
-          <button onClick={handleDelete} className="text-red-500 hover:text-red-400 transition-colors">
-            <Icons.Trash2 />
+          <button
+            type="button"
+            onClick={handleDelete}
+            title="ลบรายการ"
+            className="p-2 rounded-xl bg-red-500/10 border border-red-500/20 text-red-500 hover:bg-red-500/20 active:scale-95 transition-all"
+          >
+            <Icons.Trash2 size={18} />
           </button>
         ) : (
-          <div className="w-8" />
+          <div className="w-9" />
         )}
-        <h2 className="text-xl font-black text-white tracking-tight">
-          {editTx ? 'แก้ไขรายการ' : 'รายการใหม่'}
-        </h2>
-        <button onClick={() => { clearDraft(); setEditTx(null); setPrefillTx?.(null); setActiveTab('history'); }} className="text-gray-500 hover:text-white transition-colors">
-          <Icons.X />
+
+        <div className="flex flex-col items-center">
+          <h2 className="text-lg font-black text-white tracking-tight leading-tight">
+            {editTx ? 'แก้ไขรายการ' : 'รายการใหม่'}
+          </h2>
+          {!editTx && hasAnyAi && (
+            <div className="mt-1.5 flex gap-1 bg-white/5 p-1 rounded-full border border-white/10">
+              <button
+                type="button"
+                onClick={() => handleModeChange(true)}
+                className={`px-3.5 py-1 rounded-full font-black text-[0.6875rem] transition-all flex items-center gap-1.5 cursor-pointer ${useAiMode ? 'gold-bg text-black shadow-sm' : 'text-gray-500 hover:text-gray-300'}`}
+              >
+                <Icons.Sparkles size={12} />
+                AI
+              </button>
+              <button
+                type="button"
+                onClick={() => handleModeChange(false)}
+                className={`px-3.5 py-1 rounded-full font-black text-[0.6875rem] transition-all flex items-center gap-1.5 cursor-pointer ${!useAiMode ? 'gold-bg text-black shadow-sm' : 'text-gray-500 hover:text-gray-300'}`}
+              >
+                <Icons.Edit size={12} />
+                ป้อนเอง
+              </button>
+            </div>
+          )}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => { clearDraft(); setEditTx(null); setPrefillTx?.(null); setActiveTab('history'); }}
+          title="ปิด"
+          className="p-2 rounded-xl bg-white/5 border border-white/10 text-gray-400 hover:text-white active:scale-95 transition-all"
+        >
+          <Icons.X size={18} />
         </button>
       </div>
 
       {/* Wallet Selector */}
-      <div className="px-2.5 sm:px-4 mb-3.5 w-full overflow-x-auto hide-scroll">
-        <div className="flex gap-2 w-max mx-auto p-1">
+      <div className="px-2.5 sm:px-4 mb-3 w-full overflow-x-auto hide-scroll">
+        <div className="flex gap-1.5 w-max mx-auto py-0.5">
           {wallets.map(w => {
             const locked = !canUseWallet(w.id);
+            const active = walletId === w.id;
             return (
               <button
                 key={w.id}
+                type="button"
                 onClick={() => handleWalletSelect(w.id)}
-                className={`px-4 py-2 rounded-xl text-xs font-black whitespace-nowrap shrink-0 transition-all border flex items-center gap-1.5 ${
-                  walletId === w.id
-                    ? 'gold-bg text-black border-gold-primary'
+                className={`px-3.5 py-2 rounded-xl text-xs font-black whitespace-nowrap shrink-0 transition-all border flex items-center gap-1.5 cursor-pointer active:scale-95 ${
+                  active
+                    ? 'gold-bg text-black border-gold-primary shadow-md shadow-gold-900/20'
                     : locked
                     ? 'bg-white/[0.02] text-gray-500 border-white/5 opacity-55'
-                    : 'bg-white/5 text-gray-500 border-white/5'
+                    : 'bg-white/5 text-gray-400 border-white/10 hover:text-white'
                 }`}
                 title={locked ? 'อัปเกรดแพ็คเกจเพื่อบันทึกรายการในกระเป๋านี้' : w.name}
               >
-                {locked && <Icons.Lock size={11} className="shrink-0" />}
+                {locked ? <Icons.Lock size={11} className="shrink-0" /> : <Icons.Wallet size={12} className="shrink-0 opacity-75" />}
                 <span>{w.name}</span>
               </button>
             );
@@ -616,214 +663,299 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
         </div>
       </div>
 
-      {/* Mode Toggle - Only show when adding new transaction and package has AI */}
-      {!editTx && hasAnyAi && (
-        <div className="px-2.5 sm:px-4 mb-3.5 flex justify-center">
-          <div className="flex gap-2 bg-white/5 p-1.5 rounded-full border border-white/10">
-            <button
-              onClick={() => handleModeChange(true)}
-              className={`px-5 py-2 rounded-full font-black text-xs transition-all flex items-center gap-2 ${useAiMode ? 'gold-bg text-black shadow-lg shadow-gold-900/20' : 'text-gray-500'}`}
-            >
-              <Icons.Sparkles size={14} />
-              AI
-            </button>
-            <button
-              onClick={() => handleModeChange(false)}
-              className={`px-5 py-2 rounded-full font-black text-xs transition-all flex items-center gap-2 ${!useAiMode ? 'gold-bg text-black shadow-lg shadow-gold-900/20' : 'text-gray-500'}`}
-            >
-              <Icons.Edit size={14} />
-              ป้อนเอง
-            </button>
-          </div>
-        </div>
-      )}
-
       {/* AI Input - Show when AI mode is on, package has AI, and not editing */}
       {!editTx && hasAnyAi && useAiMode && (
         <div className="px-2.5 sm:px-4 mb-5 space-y-3">
-          <div className={`glass-dark rounded-2xl p-3 flex items-center gap-3 border transition-all shadow-lg relative ${isListening ? 'border-red-500/50 shadow-red-500/20' : 'border-white/10'}`}>
-            <div className={`p-2 transition-colors shrink-0 ${isListening ? 'text-red-500 animate-pulse' : 'text-gold-primary'}`}>
-              <Icons.Sparkles size={20} />
+          <div className={`glass-dark rounded-2xl p-3.5 sm:p-4 border transition-all shadow-xl space-y-3 ${isListening ? 'border-red-500/50 shadow-red-500/20' : 'border-white/10'}`}>
+            <div className="flex items-center gap-2 text-xs font-black gold-text">
+              <Icons.Sparkles size={15} />
+              <span>จดเร็วด้วย AI (พิมพ์ / พูด / โยนสลิป)</span>
             </div>
-            <input
-              ref={aiInputRef}
-              value={aiText}
-              onChange={e => setAiText(e.target.value)}
-              onKeyPress={e => e.key === 'Enter' && handleAI()}
-              className="flex-1 bg-transparent outline-none text-sm font-bold text-white placeholder:text-gray-600 min-w-0 pr-20"
-              placeholder="พิมพ์หรือพูด เช่น 'กินข้าว 50 บาท'..."
-            />
-            <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
+
+            <div className="relative flex items-center bg-white/5 border border-white/10 rounded-xl px-3 py-2.5 focus-within:border-gold-primary/40 transition-all">
+              <input
+                ref={aiInputRef}
+                value={aiText}
+                onChange={e => setAiText(e.target.value)}
+                onKeyPress={e => e.key === 'Enter' && handleAI()}
+                className="flex-1 bg-transparent outline-none text-sm font-bold text-white placeholder:text-gray-500 min-w-0"
+                placeholder="เช่น 'กินข้าว 65 บาท', 'รับเงินเดือน 35000'..."
+              />
+              {aiText && (
+                <button
+                  type="button"
+                  onClick={() => setAiText('')}
+                  className="text-gray-500 hover:text-white ml-2"
+                >
+                  <Icons.X size={16} />
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
               {!/Line/i.test(navigator.userAgent) && pkgFeatures.voice && (
                 <button
+                  type="button"
                   onClick={handleVoiceInput}
-                  className={`p-2 rounded-xl transition-all ${isListening ? 'bg-red-500 text-white animate-pulse' : 'text-gray-400 hover:text-white'}`}
+                  className={`py-2.5 px-3 rounded-xl border text-xs font-black flex items-center justify-center gap-2 transition-all active:scale-95 ${
+                    isListening
+                      ? 'bg-red-500 text-white border-red-400 animate-pulse'
+                      : 'bg-white/5 text-white border-white/10 hover:border-gold-primary/40'
+                  }`}
                 >
-                  <Icons.Mic size={20} />
+                  <Icons.Mic size={16} />
+                  {isListening ? 'กำลังฟัง...' : 'พูดด้วยเสียง'}
                 </button>
               )}
               {pkgFeatures.slip_reader && (
                 <>
                   <button
+                    type="button"
                     onClick={() => fileInputRef.current?.click()}
                     disabled={slipLoading}
-                    className={`p-2 rounded-xl transition-all ${slipLoading ? 'text-gold-primary animate-pulse' : 'text-gray-400 hover:text-white'}`}
-                    title="อัพโหลดรูปสลิป"
+                    className={`py-2.5 px-3 rounded-xl border text-xs font-black flex items-center justify-center gap-2 transition-all active:scale-95 ${
+                      slipLoading
+                        ? 'bg-amber-500/20 text-amber-400 border-amber-400/40 animate-pulse'
+                        : 'bg-white/5 text-white border-white/10 hover:border-gold-primary/40'
+                    }`}
                   >
-                    <Icons.ImageIcon size={20} />
+                    <Icons.ImageIcon size={16} />
+                    {slipLoading ? 'กำลังอ่านสลิป...' : 'อัปโหลดสลิป'}
                   </button>
-                  <input 
-                    type="file" 
-                    ref={fileInputRef} 
-                    onChange={handleSlipUpload} 
-                    accept="image/*" 
+                  <input
+                    type="file"
+                    ref={fileInputRef}
+                    onChange={handleSlipUpload}
+                    accept="image/*"
                     multiple
-                    className="hidden" 
+                    className="hidden"
                   />
                 </>
               )}
             </div>
+
+            <button
+              type="button"
+              onClick={handleAI}
+              disabled={aiLoading || slipLoading || !aiText.trim()}
+              className="w-full py-3 gold-bg text-black rounded-xl font-black text-sm active:scale-[0.98] transition-all shadow-lg shadow-gold-900/20 disabled:opacity-45"
+            >
+              {aiLoading ? 'กำลังวิเคราะห์...' : slipLoading ? 'กำลังอ่านสลิป...' : 'วิเคราะห์และกรอกให้อัตโนมัติ'}
+            </button>
           </div>
-          <button
-            onClick={handleAI}
-            disabled={aiLoading || slipLoading}
-            className="w-full py-3 gold-bg text-black rounded-xl font-black text-xs active:scale-95 transition-all shadow-lg shadow-gold-900/20 disabled:opacity-50"
-          >
-            {aiLoading ? '...' : slipLoading ? 'กำลังอ่านสลิป...' : 'วิเคราะห์ด้วย AI'}
-          </button>
         </div>
       )}
 
       {/* Manual Input - Show when manual mode is on, package has no AI, OR when editing */}
       {(editTx || !hasAnyAi || !useAiMode) && (
-        <>
-          {/* Amount Input */}
-          <div className="flex flex-col items-center py-5 px-2.5 sm:px-4">
-            <div className="flex gap-2 mb-5 bg-white/5 p-1.5 rounded-full border border-white/10">
+        <form onSubmit={handleSubmit} className="flex-1 flex flex-col px-2.5 sm:px-4 pb-10 space-y-3">
+          {/* Hero Amount Stage Card */}
+          <div className={`glass-dark rounded-2xl p-3.5 sm:p-4 border shadow-xl space-y-3 transition-colors ${
+            isIncome ? 'border-green-500/25' : 'border-red-500/20'
+          }`}>
+            {/* Full-width Type Segmented Switch */}
+            <div className="grid grid-cols-2 gap-1.5 bg-white/5 p-1 rounded-xl border border-white/10">
               <button
+                type="button"
                 onClick={() => setType('expense')}
-                className={`px-8 py-2.5 rounded-full font-black text-xs transition-all ${type === 'expense' ? 'gold-bg text-black shadow-lg shadow-gold-900/20' : 'text-gray-500'}`}
+                className={`py-2 rounded-lg font-black text-xs transition-all cursor-pointer ${
+                  !isIncome
+                    ? 'bg-red-500 text-white shadow-md shadow-red-500/25'
+                    : 'text-gray-500 hover:text-gray-300'
+                }`}
               >
-                จ่าย
+                รายจ่าย
               </button>
               <button
+                type="button"
                 onClick={() => setType('income')}
-                className={`px-8 py-2.5 rounded-full font-black text-xs transition-all ${type === 'income' ? 'gold-bg text-black shadow-lg shadow-gold-900/20' : 'text-gray-500'}`}
+                className={`py-2 rounded-lg font-black text-xs transition-all cursor-pointer ${
+                  isIncome
+                    ? 'bg-green-500 text-white shadow-md shadow-green-500/25'
+                    : 'text-gray-500 hover:text-gray-300'
+                }`}
               >
-                รับ
+                รายรับ
               </button>
             </div>
-            <div className="relative w-full">
+
+            {/* Big Tabular Amount Input */}
+            <div className="relative flex items-center justify-center py-1">
+              <span className={`text-3xl sm:text-4xl font-black mr-1.5 select-none ${
+                amount ? (isIncome ? 'text-green-500' : 'text-red-500') : 'text-gray-500'
+              }`}>
+                {isIncome ? '+฿' : '-฿'}
+              </span>
               <input
                 type="number"
+                inputMode="decimal"
+                step="any"
                 value={amount}
                 onChange={e => setAmount(e.target.value)}
-                className="amount-input text-6xl sm:text-7xl font-black bg-transparent text-center outline-none text-white tracking-tighter w-full"
+                className={`amount-input text-5xl sm:text-6xl font-black bg-transparent text-center outline-none tracking-tight tabular-nums w-48 sm:w-56 ${
+                  amount ? (isIncome ? 'text-green-500' : 'text-red-500') : 'text-white'
+                }`}
                 placeholder="0"
               />
+              {amount && (
+                <button
+                  type="button"
+                  onClick={() => setAmount('')}
+                  title="ล้างตัวเลข"
+                  className="absolute right-1 p-1.5 rounded-full bg-white/5 text-gray-500 hover:text-white transition-colors"
+                >
+                  <Icons.X size={15} />
+                </button>
+              )}
             </div>
-            <div className="flex gap-3 mt-5">
+
+            {/* 1-Tap Quick Additive Amount Chips */}
+            <div className="flex items-center justify-center gap-1.5 flex-wrap">
+              {quickAmounts.map(v => (
+                <button
+                  key={v}
+                  type="button"
+                  onClick={() => handleQuickAddAmount(v)}
+                  className="px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-[0.6875rem] font-black text-gray-400 hover:text-white hover:border-gold-primary/40 active:scale-95 transition-all tabular-nums cursor-pointer"
+                >
+                  +{v.toLocaleString()}
+                </button>
+              ))}
+            </div>
+
+            {/* Date Picker + Quick Today/Yesterday */}
+            <div className="flex items-center gap-1.5 pt-2 border-t border-white/10">
               <ThaiDateInput
                 value={date}
                 onChange={setDate}
-                className="bg-white/5 border border-white/10 px-4 py-2.5 rounded-2xl text-sm font-bold text-gray-300 focus-within:border-gold-primary/30 transition-all min-w-[170px]"
+                className="flex-1 min-w-0 bg-white/5 border border-white/10 px-3 py-2 rounded-xl text-xs font-bold text-gray-300 focus-within:border-gold-primary/40 transition-all"
               />
+              <button
+                type="button"
+                onClick={() => setDate(todayStr)}
+                className={`px-2.5 py-2 rounded-xl text-[0.6875rem] font-black border transition-all shrink-0 cursor-pointer active:scale-95 ${
+                  date === todayStr
+                    ? 'gold-bg text-black border-gold-primary'
+                    : 'bg-white/5 text-gray-400 border-white/10 hover:text-white'
+                }`}
+              >
+                วันนี้
+              </button>
+              <button
+                type="button"
+                onClick={() => setDate(yesterdayStr)}
+                className={`px-2.5 py-2 rounded-xl text-[0.6875rem] font-black border transition-all shrink-0 cursor-pointer active:scale-95 ${
+                  date === yesterdayStr
+                    ? 'gold-bg text-black border-gold-primary'
+                    : 'bg-white/5 text-gray-400 border-white/10 hover:text-white'
+                }`}
+              >
+                เมื่อวาน
+              </button>
             </div>
           </div>
 
-          {/* Category Selection */}
-          <div className="glass-dark flex-1 rounded-t-2xl p-4 sm:p-5 pb-32 shadow-2xl overflow-y-auto border-t border-white/10">
-            <form onSubmit={handleSubmit} className="space-y-4">
-              {/* Horizontal scrollable category pills */}
-              <div>
-                <label className="text-xs font-black text-gray-500 uppercase tracking-wider mb-2 block ml-1">หมวดหมู่</label>
-                <div className="overflow-x-auto hide-scroll -mx-1 px-1">
-                  <div className="flex gap-2.5 pb-1.5" style={{ width: 'max-content' }}>
-                    {availableCategories.map(cat => (
-                      <button
-                        key={cat.id}
-                        type="button"
-                        onClick={() => setCategoryId(cat.id)}
-                        className={`flex items-center gap-2 px-3.5 py-2.5 rounded-full transition-all whitespace-nowrap ${categoryId === cat.id ? 'ring-2 ring-gold-primary shadow-lg' : 'hover:bg-white/10'}`}
-                        style={{ 
-                          backgroundColor: categoryId === cat.id ? cat.color : 'rgba(255,255,255,0.05)',
-                          boxShadow: categoryId === cat.id ? `0 4px 15px -3px ${cat.color}66` : 'none'
-                        }}
-                      >
-                        <div
-                          className="w-7 h-7 rounded-full text-white flex items-center justify-center font-black text-xs"
-                          style={{ backgroundColor: categoryId === cat.id ? 'rgba(0,0,0,0.2)' : cat.color }}
-                        >
-                          {cat.name[0]}
-                        </div>
-                        <span className={`text-sm font-bold ${categoryId === cat.id ? 'text-white' : 'text-gray-400'}`}>
-                          {cat.name}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
+          {/* Details & Categories Card */}
+          <div className="glass-dark rounded-2xl p-3.5 sm:p-4 border border-white/10 shadow-xl space-y-4">
+            {/* Ultra-Compact Category Pills */}
+            <div>
+              <div className="flex items-center justify-between mb-2 ml-0.5">
+                <label className="text-xs font-black text-gray-500 uppercase tracking-wider">หมวดหมู่</label>
+                <span className="text-[0.6875rem] font-bold text-gray-500">{availableCategories.length} หมวด</span>
               </div>
-              <div className="relative space-y-2">
-                <label className="text-xs font-black text-gray-500 uppercase tracking-wider block ml-1">รายละเอียด (ใส่ #แท็ก ได้)</label>
-                <input
-                  type="text"
-                  value={note}
-                  onChange={e => setNote(e.target.value)}
-                  className="w-full p-3.5 bg-white/5 border border-white/10 rounded-xl outline-none text-sm font-bold text-white focus:border-gold-primary/30 transition-all"
-                  placeholder="บันทึกเพิ่มเติม เช่น กาแฟ #งาน #ทริปญี่ปุ่น..."
-                />
-                {(() => {
-                  const userTags = collectAllTags(transactions).slice(0, 6).map(x => x.tag);
-                  const quickTags = userTags.length > 0 ? userTags : ['ลดหย่อนภาษี', 'ทริปเที่ยว', 'งาน'];
+              <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto">
+                {availableCategories.map(cat => {
+                  const selected = categoryId === cat.id;
+                  const catColor = cat.color || '#D4AF37';
                   return (
-                    <div className="flex items-center gap-1.5 overflow-x-auto hide-scroll pb-0.5">
-                      {quickTags.map(tag => {
-                        const token = `#${tag}`;
-                        const active = note.toLowerCase().includes(token.toLowerCase());
-                        return (
-                          <button
-                            key={tag}
-                            type="button"
-                            onClick={() => {
-                              if (active) {
-                                setNote(prev => prev.replace(new RegExp(`\\s?#${tag}`, 'i'), '').trim());
-                              } else {
-                                setNote(prev => (prev.trim() ? `${prev.trim()} ${token}` : token));
-                              }
-                            }}
-                            className={`px-2.5 py-1 rounded-lg text-[0.6875rem] font-black whitespace-nowrap border transition-all ${
-                              active ? 'gold-bg text-black border-gold-primary' : 'bg-white/5 text-gray-400 border-white/10 hover:text-white'
-                            }`}
-                          >
-                            {token}
-                          </button>
-                        );
-                      })}
-                    </div>
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => setCategoryId(cat.id)}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-black transition-all border cursor-pointer active:scale-95 ${
+                        selected
+                          ? 'gold-bg text-black border-gold-primary shadow-sm'
+                          : 'bg-white/5 text-gray-400 border-white/10 hover:text-white hover:border-white/25'
+                      }`}
+                    >
+                      <span
+                        className="w-2.5 h-2.5 rounded-full shrink-0"
+                        style={{
+                          backgroundColor: catColor,
+                          boxShadow: selected ? '0 0 0 1.5px rgba(0,0,0,0.25)' : 'none'
+                        }}
+                      />
+                      <span className="whitespace-nowrap">{cat.name}</span>
+                    </button>
                   );
-                })()}
+                })}
               </div>
-              <div className="space-y-2.5">
+            </div>
+
+            {/* Note & Quick #Tags */}
+            <div className="space-y-2">
+              <label className="text-xs font-black text-gray-500 uppercase tracking-wider block ml-0.5">
+                รายละเอียด (ใส่ #แท็ก ได้)
+              </label>
+              <input
+                type="text"
+                value={note}
+                onChange={e => setNote(e.target.value)}
+                className="w-full p-3 bg-white/5 border border-white/10 rounded-xl outline-none text-sm font-bold text-white focus:border-gold-primary/40 transition-all placeholder:text-gray-500"
+                placeholder="บันทึกเพิ่มเติม เช่น กาแฟ #งาน #ทริปญี่ปุ่น..."
+              />
+              {(() => {
+                const userTags = collectAllTags(transactions).slice(0, 6).map(x => x.tag);
+                const quickTags = userTags.length > 0 ? userTags : ['ลดหย่อนภาษี', 'ทริปเที่ยว', 'งาน'];
+                return (
+                  <div className="flex items-center gap-1.5 overflow-x-auto hide-scroll pb-0.5">
+                    {quickTags.map(tag => {
+                      const token = `#${tag}`;
+                      const active = note.toLowerCase().includes(token.toLowerCase());
+                      return (
+                        <button
+                          key={tag}
+                          type="button"
+                          onClick={() => {
+                            if (active) {
+                              setNote(prev => prev.replace(new RegExp(`\\s?#${tag}`, 'i'), '').trim());
+                            } else {
+                              setNote(prev => (prev.trim() ? `${prev.trim()} ${token}` : token));
+                            }
+                          }}
+                          className={`px-2.5 py-1 rounded-lg text-[0.6875rem] font-black whitespace-nowrap border transition-all cursor-pointer ${
+                            active ? 'gold-bg text-black border-gold-primary' : 'bg-white/5 text-gray-400 border-white/10 hover:text-white'
+                          }`}
+                        >
+                          {token}
+                        </button>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
+            </div>
+
+            {/* Action Buttons */}
+            <div className={`grid gap-2 pt-1 ${!editTx ? 'grid-cols-3' : 'grid-cols-1'}`}>
+              {!editTx && (
                 <button
-                  type="submit"
-                  className="w-full py-4 gold-bg text-black rounded-xl font-black text-base shadow-2xl shadow-gold-900/30 active:scale-[0.98] transition-all"
+                  type="button"
+                  onClick={() => processSave({ amount: parseFloat(amount), type, date, categoryId, walletId, note }, { keepAdding: true })}
+                  className="col-span-1 py-3.5 bg-white/5 border border-gold-primary/40 gold-text rounded-xl font-black text-xs hover:border-gold-primary active:scale-[0.98] transition-all cursor-pointer"
                 >
-                  บันทึกรายการ
+                  + เพิ่มต่อ
                 </button>
-                {!editTx && (
-                  <button
-                    type="button"
-                    onClick={() => processSave({ amount: parseFloat(amount), type, date, categoryId, walletId, note }, { keepAdding: true })}
-                    className="w-full py-3.5 glass-dark border border-gold-primary/40 gold-text rounded-xl font-black text-sm hover:border-gold-primary active:scale-[0.98] transition-all"
-                  >
-                    บันทึก & เพิ่มต่อ
-                  </button>
-                )}
-              </div>
-            </form>
+              )}
+              <button
+                type="submit"
+                className={`${!editTx ? 'col-span-2' : 'col-span-1'} py-3.5 gold-bg text-black rounded-xl font-black text-sm shadow-xl shadow-gold-900/25 active:scale-[0.98] transition-all cursor-pointer`}
+              >
+                {editTx ? 'บันทึกการแก้ไข' : 'บันทึกรายการ'}
+              </button>
+            </div>
           </div>
-        </>
+        </form>
       )}
       <SlipProgressOverlay progress={slipProgress} />
     </div>

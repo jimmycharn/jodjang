@@ -222,7 +222,43 @@ const ScreenHistory = ({
     return 0;
   });
 
-  const totalFiltered = filtered.reduce((s, t) => s + (t.type === 'income' ? Number(t.amount) : -Number(t.amount)), 0);
+  const periodIncome = filtered.filter(t => t.type === 'income').reduce((s, t) => s + Number(t.amount || 0), 0);
+  const periodExpense = filtered.filter(t => t.type === 'expense').reduce((s, t) => s + Number(t.amount || 0), 0);
+  const totalFiltered = periodIncome - periodExpense;
+  const totalFlow = periodIncome + periodExpense;
+  const incomePct = totalFlow > 0 ? Math.round((periodIncome / totalFlow) * 100) : 0;
+
+  const walletMap = useMemo(
+    () => Object.fromEntries(wallets.map(w => [w.id, w.name])),
+    [wallets]
+  );
+
+  const todayStr = toLocalDateString(new Date());
+  const yesterdayStr = toLocalDateString(new Date(Date.now() - 86400000));
+  const last7Str = toLocalDateString(new Date(Date.now() - 6 * 86400000));
+  const prevMonthStart = toLocalDateString(new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1));
+  const prevMonthEnd = toLocalDateString(new Date(new Date().getFullYear(), new Date().getMonth(), 0));
+
+  const datePresets = [
+    { key: 'today', label: 'วันนี้', start: todayStr, end: todayStr },
+    { key: '7d', label: '7 วัน', start: last7Str, end: todayStr },
+    { key: 'thisMonth', label: 'เดือนนี้', start: defaultStartDate, end: defaultEndDate },
+    { key: 'prevMonth', label: 'เดือนก่อน', start: prevMonthStart, end: prevMonthEnd }
+  ];
+
+  const activePresetKey = datePresets.find(p => p.start === startDate && p.end === endDate)?.key || 'custom';
+
+  const getDateLabel = (dateStr) => {
+    const badge = dateStr === todayStr ? 'วันนี้' : dateStr === yesterdayStr ? 'เมื่อวาน' : null;
+    const formatted = new Date(`${dateStr}T00:00:00`).toLocaleDateString('th-TH', {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+      year: '2-digit'
+    });
+    return { badge, formatted };
+  };
+
   const grouped = filtered.reduce((acc, t) => {
     if (!acc[t.date]) acc[t.date] = [];
     acc[t.date].push(t);
@@ -246,7 +282,7 @@ const ScreenHistory = ({
         role="tablist"
         aria-label="เลือกกระเป๋าเงิน"
         onKeyDown={handleWalletKeyDown}
-        className="flex items-center mb-5 overflow-x-auto gap-2 hide-scroll pb-1.5"
+        className="flex items-center mb-4 overflow-x-auto gap-2 hide-scroll pb-1.5"
       >
         <button
           ref={setWalletRef(0)}
@@ -255,7 +291,7 @@ const ScreenHistory = ({
           className={`px-4 py-2 rounded-2xl text-left whitespace-nowrap transition-all border outline-none ${activeWalletId === 'all' ? 'gold-bg text-black border-gold-primary shadow-lg shadow-gold-900/20' : 'bg-white/5 text-gray-400 border-white/5'}`}
         >
           <div className="font-black text-xs">ทั้งหมด</div>
-          <div className={`text-[0.6875rem] font-bold mt-0.5 ${activeWalletId === 'all' ? 'text-black/75' : 'text-gray-500'}`}>
+          <div className={`text-[0.6875rem] font-bold mt-0.5 tabular-nums ${activeWalletId === 'all' ? 'text-black/75' : 'text-gray-500'}`}>
             {formatCurrency(walletBalances.total)}
           </div>
         </button>
@@ -268,43 +304,140 @@ const ScreenHistory = ({
             className={`px-4 py-2 rounded-2xl text-left whitespace-nowrap transition-all border outline-none ${activeWalletId === w.id ? 'gold-bg text-black border-gold-primary shadow-lg shadow-gold-900/20' : 'bg-white/5 text-gray-400 border-white/5'}`}
           >
             <div className="font-black text-xs">{w.name}</div>
-            <div className={`text-[0.6875rem] font-bold mt-0.5 ${activeWalletId === w.id ? 'text-black/75' : 'text-gray-500'}`}>
+            <div className={`text-[0.6875rem] font-bold mt-0.5 tabular-nums ${activeWalletId === w.id ? 'text-black/75' : 'text-gray-500'}`}>
               {formatCurrency(walletBalances.byId[w.id] ?? 0)}
             </div>
           </button>
         ))}
       </div>
 
-      {/* Header & Collapsible Filters */}
-      <div className="mb-4 space-y-3">
-        <div className="flex justify-between items-end px-0.5">
+      {/* Top Header Row */}
+      <div className="mb-3 space-y-3">
+        <div className="flex justify-between items-center px-0.5">
+          <div>
+            <h2 className="text-2xl font-black text-white tracking-tight leading-none">ประวัติ</h2>
+            <p className="text-[0.6875rem] font-bold text-gray-500 mt-1">
+              {startDate === endDate
+                ? formatThaiDate(startDate)
+                : `${formatThaiDate(startDate)} – ${formatThaiDate(endDate)}`}
+            </p>
+          </div>
           <div className="flex items-center gap-2">
-            <h2 className="text-2xl font-black text-white tracking-tight">ประวัติ</h2>
             <button
+              type="button"
               onClick={() => setShowSearch(!showSearch)}
               title="ค้นหา"
-              className={`p-2 rounded-xl transition-all ${showSearch ? 'gold-bg text-black' : 'bg-white/5 text-gray-500 hover:text-white'}`}
+              className={`p-2.5 rounded-xl border transition-all cursor-pointer active:scale-95 ${showSearch || searchQuery ? 'gold-bg text-black border-gold-primary shadow-md' : 'bg-white/5 text-gray-400 border-white/10 hover:text-white'}`}
             >
-              <Icons.Search size={18} />
+              <Icons.Search size={17} />
             </button>
             <button
+              type="button"
               onClick={() => setShowFilters(!showFilters)}
-              title="ตัวกรอง"
-              className={`relative p-2 rounded-xl transition-all ${showFilters || activeFilterCount > 0 ? 'gold-bg text-black' : 'bg-white/5 text-gray-500 hover:text-white'}`}
+              title="ตัวกรองเพิ่มเติม"
+              className={`relative p-2.5 rounded-xl border transition-all cursor-pointer active:scale-95 ${showFilters || activeFilterCount > 0 ? 'gold-bg text-black border-gold-primary shadow-md' : 'bg-white/5 text-gray-400 border-white/10 hover:text-white'}`}
             >
-              <Icons.SlidersHorizontal size={18} />
+              <Icons.SlidersHorizontal size={17} />
               {activeFilterCount > 0 && (
-                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-red-500 text-white text-[0.625rem] font-black flex items-center justify-center">
+                <span className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-red-500 text-white text-[0.625rem] font-black flex items-center justify-center shadow">
                   {activeFilterCount}
                 </span>
               )}
             </button>
           </div>
-          <div className="text-right">
-            <div className="text-xs font-black text-gray-500 uppercase tracking-wider mb-0.5">ยอดรวมช่วงนี้</div>
-            <div className={`text-lg font-black ${totalFiltered >= 0 ? 'gold-text' : 'text-red-500'}`}>
-              {formatCurrency(totalFiltered)}
+        </div>
+
+        {/* Period Hero Summary Card */}
+        <div className="glass-dark rounded-2xl p-3.5 sm:p-4 border border-white/10 shadow-xl space-y-3 relative overflow-hidden">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[0.6875rem] font-black text-gray-500 uppercase tracking-wider">
+              สรุปช่วงที่เลือก
+            </span>
+            <span className="px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-[0.6875rem] font-bold text-gray-400 tabular-nums">
+              {filtered.length.toLocaleString()} รายการ
+            </span>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2 text-center">
+            <div className="p-2 rounded-xl bg-green-500/5 border border-green-500/15">
+              <div className="text-[0.6875rem] font-bold text-gray-500">รายรับ</div>
+              <div className="text-sm sm:text-base font-black text-green-500 tabular-nums mt-0.5 truncate">
+                +{formatCurrency(periodIncome)}
+              </div>
             </div>
+            <div className="p-2 rounded-xl bg-red-500/5 border border-red-500/15">
+              <div className="text-[0.6875rem] font-bold text-gray-500">รายจ่าย</div>
+              <div className="text-sm sm:text-base font-black text-red-500 tabular-nums mt-0.5 truncate">
+                -{formatCurrency(periodExpense)}
+              </div>
+            </div>
+            <div className="p-2 rounded-xl bg-gold-primary/10 border border-gold-primary/20">
+              <div className="text-[0.6875rem] font-bold text-gray-500">สุทธิ</div>
+              <div className={`text-sm sm:text-base font-black tabular-nums mt-0.5 truncate ${totalFiltered >= 0 ? 'gold-text' : 'text-red-500'}`}>
+                {totalFiltered > 0 ? '+' : ''}{formatCurrency(totalFiltered)}
+              </div>
+            </div>
+          </div>
+
+          {/* Income vs Expense Ratio Bar */}
+          {totalFlow > 0 && (
+            <div className="space-y-1">
+              <div className="h-1.5 w-full rounded-full bg-red-500/35 overflow-hidden flex">
+                <div
+                  className="h-full bg-green-500 transition-all duration-500"
+                  style={{ width: `${incomePct}%` }}
+                />
+              </div>
+              <div className="flex justify-between text-[0.625rem] font-bold text-gray-500 tabular-nums">
+                <span>รับ {incomePct}%</span>
+                <span>จ่าย {100 - incomePct}%</span>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* 1-Tap Quick Date Presets & Type Segmented Control */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 overflow-x-auto hide-scroll">
+            {datePresets.map(p => (
+              <button
+                key={p.key}
+                type="button"
+                onClick={() => updateFilter({ startDate: p.start, endDate: p.end })}
+                className={`px-2.5 py-1.5 rounded-xl text-[0.6875rem] font-black whitespace-nowrap border transition-all cursor-pointer active:scale-95 ${
+                  activePresetKey === p.key
+                    ? 'gold-bg text-black border-gold-primary shadow-sm'
+                    : 'bg-white/5 text-gray-400 border-white/10 hover:text-white'
+                }`}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center bg-white/5 border border-white/10 rounded-xl p-0.5 shrink-0">
+            {[
+              { id: 'all', label: 'ทั้งหมด' },
+              { id: 'expense', label: 'จ่าย' },
+              { id: 'income', label: 'รับ' }
+            ].map(m => (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => handleTypeChange(m.id)}
+                className={`px-2 py-1 rounded-lg text-[0.6875rem] font-black transition-all cursor-pointer ${
+                  filterType === m.id
+                    ? m.id === 'expense'
+                      ? 'bg-red-500/20 text-red-500'
+                      : m.id === 'income'
+                      ? 'bg-green-500/20 text-green-500'
+                      : 'gold-bg text-black'
+                    : 'text-gray-500 hover:text-gray-300'
+                }`}
+              >
+                {m.label}
+              </button>
+            ))}
           </div>
         </div>
 
@@ -332,14 +465,13 @@ const ScreenHistory = ({
           </div>
         )}
 
-        {/* Active filter summary when collapsed */}
-        {!showFilters && activeFilterCount > 0 && (
+        {/* Active filter summary when collapsed (only for category/tag/custom dates) */}
+        {!showFilters && (filterCatId !== 'all' || filterTag !== 'all') && (
           <div className="flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-bold">
             <span className="text-gray-400 truncate">
-              กรองอยู่: {filterType !== 'all' ? (filterType === 'expense' ? 'รายจ่าย' : 'รายรับ') : 'ทั้งหมด'}
-              {filterCatId !== 'all' ? ` • ${categories.find(c => c.id === filterCatId)?.name || ''}` : ''}
+              กรองอยู่:
+              {filterCatId !== 'all' ? ` ${categories.find(c => c.id === filterCatId)?.name || ''}` : ''}
               {filterTag !== 'all' ? ` • #${filterTag}` : ''}
-              {(startDate !== defaultStartDate || endDate !== defaultEndDate) ? ` • ${formatThaiDate(startDate)} ถึง ${formatThaiDate(endDate)}` : ''}
             </span>
             <button onClick={resetFilters} className="gold-text font-black shrink-0">
               ล้าง
@@ -350,7 +482,7 @@ const ScreenHistory = ({
         {showFilters && (
           <div className="glass-dark rounded-2xl p-3.5 sm:p-4 border border-white/10 space-y-3 animate-fade-in">
             <div className="flex justify-between items-center">
-              <span className="text-xs font-black text-gray-400 uppercase tracking-wider">ตัวกรองรายการ</span>
+              <span className="text-xs font-black text-gray-400 uppercase tracking-wider">ตัวกรองเพิ่มเติม</span>
               {activeFilterCount > 0 && (
                 <button onClick={resetFilters} className="text-xs font-black gold-text">
                   รีเซ็ตทั้งหมด
@@ -369,18 +501,6 @@ const ScreenHistory = ({
                 onChange={setEndDate}
                 className="bg-white/5 border border-white/10 p-3 rounded-xl text-xs font-bold text-gray-300 focus-within:border-gold-primary/30 transition-all"
               />
-            </div>
-
-            <div className="flex gap-2 overflow-x-auto hide-scroll">
-              {['all', 'expense', 'income'].map(m => (
-                <button
-                  key={m}
-                  onClick={() => handleTypeChange(m)}
-                  className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all border ${filterType === m ? 'gold-bg text-black border-gold-primary' : 'bg-white/5 text-gray-500 border-white/5'}`}
-                >
-                  {m === 'all' ? 'ทั้งหมด' : (m === 'expense' ? 'จ่าย' : 'รับ')}
-                </button>
-              ))}
             </div>
 
             <div className="flex gap-2 overflow-x-auto hide-scroll">
@@ -425,26 +545,45 @@ const ScreenHistory = ({
       </div>
 
       {/* Transaction List */}
-      <div className="space-y-5">
+      <div className="space-y-4">
         {Object.keys(grouped).map(date => {
           const dailySummary = getDailySummary(grouped[date]);
+          const dayNet = dailySummary.income - dailySummary.expense;
+          const { badge, formatted } = getDateLabel(date);
           return (
             <div key={date}>
-              <div className="flex justify-between items-center mb-2.5 px-1">
-                <div className="text-xs font-black text-gray-600 uppercase tracking-[0.15em]">
-                  {new Date(date).toLocaleDateString('th-TH', { dateStyle: 'long' })}
-                </div>
-                <div className="text-xs font-bold">
-                  <span className={(dailySummary.income - dailySummary.expense) >= 0 ? 'text-green-400 dark:text-green-400 text-green-600' : 'text-red-400 dark:text-red-400 text-red-600'}>
-                    {(dailySummary.income - dailySummary.expense) >= 0 ? '+' : ''}
-                    {(dailySummary.income - dailySummary.expense).toLocaleString()}
+              {/* Smart Date Group Header */}
+              <div className="flex justify-between items-center mb-2 px-1">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  {badge && (
+                    <span className="px-2 py-0.5 rounded-md gold-bg text-black text-[0.625rem] font-black shrink-0">
+                      {badge}
+                    </span>
+                  )}
+                  <span className="text-xs font-black text-gray-500 truncate">
+                    {formatted}
                   </span>
                 </div>
+                <span className={`px-2 py-0.5 rounded-full text-[0.6875rem] font-black tabular-nums shrink-0 ${
+                  dayNet >= 0
+                    ? 'bg-green-500/10 text-green-500'
+                    : 'bg-red-500/10 text-red-500'
+                }`}>
+                  {dayNet >= 0 ? '+' : '-'}{formatCurrency(Math.abs(dayNet))}
+                </span>
               </div>
-              <div className="glass-dark rounded-xl border border-white/10 overflow-hidden shadow-xl">
+
+              {/* Day Card */}
+              <div className="glass-dark rounded-2xl border border-white/10 overflow-hidden shadow-xl">
                 {grouped[date].map(t => {
-                  const cat = categories.find(c => c.id === t.categoryId) || { name: 'อื่นๆ', color: '#333' };
+                  const cat = categories.find(c => c.id === t.categoryId) || { name: 'อื่นๆ', color: '#D4AF37' };
                   const isSelected = selectedIds.has(t.id);
+                  const isIncome = t.type === 'income';
+                  const isLineTx = t.source === 'line' || String(t.id || '').startsWith('line_');
+                  const walletName = activeWalletId === 'all' && t.walletId ? walletMap[t.walletId] : null;
+                  const tags = extractTags(t.note);
+                  const catColor = cat.color || '#D4AF37';
+
                   return (
                     <div
                       key={t.id}
@@ -464,32 +603,61 @@ const ScreenHistory = ({
                       onMouseDown={() => handleLongPressStart(t.id)}
                       onMouseUp={handleLongPressEnd}
                       onMouseLeave={handleLongPressEnd}
-                      className={`p-3.5 sm:p-4 flex justify-between items-center gap-2.5 border-b border-white/5 last:border-0 transition-all duration-300 cursor-pointer group select-none ${
+                      className={`relative p-3.5 sm:p-4 flex justify-between items-center gap-3 border-b border-white/5 last:border-0 transition-all duration-200 cursor-pointer group select-none ${
                         isSelected
                           ? 'bg-gold-primary/10'
                           : highlightedTxId === t.id
                           ? 'bg-gold-primary/15 ring-1 ring-inset ring-gold-primary/50'
-                          : 'active:bg-white/5'
+                          : 'hover:bg-white/[0.03] active:bg-white/5'
                       }`}
                     >
+                      {/* Subtle left type accent indicator */}
+                      <div
+                        className={`w-1 self-stretch rounded-full shrink-0 ${
+                          isIncome ? 'bg-green-500/70' : 'bg-red-500/60'
+                        }`}
+                      />
+
                       <div className="flex items-center gap-3 min-w-0 flex-1">
                         {selectMode && (
                           <div className={`w-6 h-6 rounded-lg border-2 flex items-center justify-center flex-shrink-0 transition-all ${isSelected ? 'gold-bg border-gold-primary' : 'border-gray-400 bg-gray-100 dark:border-white/30 dark:bg-white/10'}`}>
                             {isSelected && <Icons.Check size={14} className="text-black" />}
                           </div>
                         )}
+
+                        {/* Vivid Squircle Category Badge (crisp in Light & Dark Mode) */}
                         <div
-                          className="w-11 h-11 shrink-0 rounded-2xl text-white flex items-center justify-center font-black text-base shadow-lg group-hover:scale-105 transition-transform"
-                          style={{ backgroundColor: cat.color, boxShadow: `0 6px 15px -4px ${cat.color}66` }}
+                          className="w-10 h-10 shrink-0 rounded-2xl text-white flex items-center justify-center font-black text-sm transition-transform group-hover:scale-105"
+                          style={{
+                            backgroundColor: catColor,
+                            boxShadow: `0 4px 12px -3px ${catColor}77`,
+                            textShadow: '0 1px 2px rgba(0,0,0,0.35)'
+                          }}
                         >
                           {cat.name[0]}
                         </div>
+
                         <div className="min-w-0 flex-1">
-                          <div className="font-black text-white text-sm mb-0.5 truncate">{cat.name}</div>
-                          <div className="text-xs text-gray-500 font-bold break-words [overflow-wrap:anywhere]">{t.note || 'ไม่มีบันทึก'}</div>
-                          {extractTags(t.note).length > 0 && (
-                            <div className="flex flex-wrap gap-1 mt-1">
-                              {extractTags(t.note).map(tag => (
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className="font-black text-white text-sm truncate">{cat.name}</span>
+                            {isLineTx && (
+                              <span className="px-1.5 py-0.5 rounded bg-[#06C755]/15 text-[#06C755] text-[0.5625rem] font-black shrink-0">
+                                LINE
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-xs text-gray-500 font-bold break-words [overflow-wrap:anywhere] mt-0.5">
+                            {t.note || 'ไม่มีบันทึก'}
+                          </div>
+                          {(walletName || tags.length > 0) && (
+                            <div className="flex flex-wrap items-center gap-1 mt-1.5">
+                              {walletName && (
+                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-white/5 border border-white/10 text-[0.625rem] font-bold text-gray-400">
+                                  <Icons.Wallet size={10} className="shrink-0" />
+                                  {walletName}
+                                </span>
+                              )}
+                              {tags.map(tag => (
                                 <span
                                   key={tag}
                                   className="px-1.5 py-0.5 rounded-md bg-gold-primary/15 gold-text text-[0.625rem] font-black"
@@ -501,8 +669,11 @@ const ScreenHistory = ({
                           )}
                         </div>
                       </div>
-                      <div className={`text-base font-black tracking-tight shrink-0 whitespace-nowrap text-right ${t.type === 'income' ? 'text-green-400 dark:text-green-400 text-green-600' : 'text-red-400 dark:text-red-400 text-red-600'}`}>
-                        {t.type === 'income' ? '+' : '-'}{Number(t.amount).toLocaleString()}
+
+                      <div className={`text-base font-black tracking-tight tabular-nums shrink-0 whitespace-nowrap text-right ${
+                        isIncome ? 'text-green-500' : 'text-red-500'
+                      }`}>
+                        {isIncome ? '+' : '-'}{Number(t.amount).toLocaleString()}
                       </div>
                     </div>
                   );
@@ -513,11 +684,21 @@ const ScreenHistory = ({
         })}
 
         {Object.keys(grouped).length === 0 && (
-          <div className="text-center py-20 opacity-50">
-            <div className="w-20 h-20 bg-white/5 rounded-full flex items-center justify-center mx-auto mb-4 text-gray-600">
-              <Icons.List size={40} />
+          <div className="glass-dark rounded-2xl border border-white/10 text-center py-14 px-4 space-y-2">
+            <div className="w-16 h-16 bg-white/5 rounded-2xl flex items-center justify-center mx-auto text-gray-500">
+              <Icons.List size={30} />
             </div>
-            <p className="text-gray-500 font-bold">ไม่พบรายการในช่วงเวลานี้</p>
+            <p className="text-sm font-black text-white">ไม่พบรายการในช่วงเวลานี้</p>
+            <p className="text-xs text-gray-500 font-bold">ลองเปลี่ยนช่วงเวลาหรือล้างตัวกรองดูนะครับ</p>
+            {activeFilterCount > 0 && (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="mt-2 px-4 py-2 rounded-xl gold-bg text-black text-xs font-black active:scale-95 transition-all"
+              >
+                รีเซ็ตตัวกรอง
+              </button>
+            )}
           </div>
         )}
       </div>
