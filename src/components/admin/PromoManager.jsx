@@ -16,6 +16,8 @@ const PromoManager = ({ showNotification }) => {
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
   const [refBonusDays, setRefBonusDays] = useState('7');
+  const [refWindowMode, setRefWindowMode] = useState('days'); // 'days' | 'unlimited'
+  const [refWindowDays, setRefWindowDays] = useState('7');
   const [savingRefDays, setSavingRefDays] = useState(false);
   const [copiedId, setCopiedId] = useState('');
 
@@ -34,29 +36,55 @@ const PromoManager = ({ showNotification }) => {
     setLoading(true);
     const [promoRes, refSetRes] = await Promise.all([
       supabase.from('promo_codes').select('*').order('created_at', { ascending: false }),
-      supabase.from('app_settings').select('value').eq('key', 'referral_bonus_days').maybeSingle()
+      supabase.from('app_settings').select('key, value').in('key', ['referral_bonus_days', 'referral_redeem_window_days'])
     ]);
     if (!promoRes.error && Array.isArray(promoRes.data)) setPromos(promoRes.data);
-    if (!refSetRes.error && refSetRes.data?.value) {
-      const parsed = parseInt(refSetRes.data.value, 10);
-      if (!isNaN(parsed) && parsed >= 1) setRefBonusDays(String(parsed));
+    if (!refSetRes.error && Array.isArray(refSetRes.data)) {
+      const map = Object.fromEntries(refSetRes.data.map(r => [r.key, r.value]));
+      if (map.referral_bonus_days !== undefined) {
+        const parsed = parseInt(map.referral_bonus_days, 10);
+        if (!isNaN(parsed) && parsed >= 1) setRefBonusDays(String(parsed));
+      }
+      if (map.referral_redeem_window_days !== undefined) {
+        const parsedWin = parseInt(map.referral_redeem_window_days, 10);
+        if (!isNaN(parsedWin)) {
+          if (parsedWin <= 0) {
+            setRefWindowMode('unlimited');
+          } else {
+            setRefWindowMode('days');
+            setRefWindowDays(String(Math.min(365, parsedWin)));
+          }
+        }
+      }
     }
     setLoading(false);
   };
 
   const handleSaveRefDays = async () => {
     const val = Math.max(1, Math.min(365, parseInt(refBonusDays, 10) || 7));
+    const winVal = refWindowMode === 'unlimited'
+      ? 0
+      : Math.max(1, Math.min(365, parseInt(refWindowDays, 10) || 7));
     setSavingRefDays(true);
     const { error } = await supabase
       .from('app_settings')
-      .upsert({ key: 'referral_bonus_days', value: String(val) }, { onConflict: 'key' });
+      .upsert([
+        { key: 'referral_bonus_days', value: String(val) },
+        { key: 'referral_redeem_window_days', value: String(winVal) }
+      ], { onConflict: 'key' });
     setSavingRefDays(false);
     if (error) {
       showNotification?.('บันทึกไม่สำเร็จ: ' + error.message, 'error');
       return;
     }
     setRefBonusDays(String(val));
-    showNotification?.(`ตั้งค่าโบนัสชวนเพื่อนเป็น +${val} วันแล้ว`, 'success');
+    if (winVal > 0) setRefWindowDays(String(winVal));
+    showNotification?.(
+      winVal === 0
+        ? `บันทึกแล้ว: โบนัส +${val} วัน • รับรหัสหลังสมัครได้ตลอด`
+        : `บันทึกแล้ว: โบนัส +${val} วัน • รับรหัสภายใน ${winVal} วันหลังสมัคร`,
+      'success'
+    );
   };
 
   useEffect(() => {
@@ -118,29 +146,78 @@ const PromoManager = ({ showNotification }) => {
 
   return (
     <div className="space-y-4 mt-4">
-      {/* Referral Bonus Days Setting */}
-      <div className="glass-dark p-3.5 sm:p-4 rounded-2xl border border-white/10 space-y-2.5">
+      {/* Referral Bonus & Redeem Window Setting */}
+      <div className="glass-dark p-3.5 sm:p-4 rounded-2xl border border-white/10 space-y-3">
         <div>
           <h3 className="text-sm font-black text-white">โบนัสชวนเพื่อน (Referral)</h3>
-          <p className="text-xs text-gray-500 font-bold">จำนวนวันใช้งาน AI ฟรีที่ทั้งผู้ชวนและเพื่อนจะได้รับ</p>
+          <p className="text-xs text-gray-500 font-bold">กำหนดวันใช้งาน AI ฟรี และระยะเวลารับสิทธิ์หลังสมัครสมาชิกใหม่</p>
         </div>
-        <div className="flex items-center gap-2">
-          <input
-            type="number"
-            min="1"
-            max="365"
-            value={refBonusDays}
-            onChange={(e) => setRefBonusDays(e.target.value)}
-            className="w-24 p-2.5 bg-white/5 border border-white/10 rounded-xl text-center text-sm font-black text-white outline-none focus:border-gold-primary/50"
-          />
-          <span className="text-xs font-bold text-gray-400">วัน / คน</span>
+        <div className="space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <label className="text-xs font-bold text-gray-400">วันโบนัสที่ได้รับ</label>
+            <div className="flex items-center gap-2">
+              <input
+                type="number"
+                min="1"
+                max="365"
+                value={refBonusDays}
+                onChange={(e) => setRefBonusDays(e.target.value)}
+                className="w-20 p-2 bg-white/5 border border-white/10 rounded-xl text-center text-sm font-black text-white outline-none focus:border-gold-primary/50"
+              />
+              <span className="text-xs font-bold text-gray-400">วัน / คน</span>
+            </div>
+          </div>
+
+          <div className="pt-2 border-t border-white/10 space-y-2">
+            <label className="text-xs font-bold text-gray-400 block">ระยะเวลารับรหัสหลังสมัครใหม่</label>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setRefWindowMode('days')}
+                className={`py-2 px-3 rounded-xl text-xs font-black border transition-all ${
+                  refWindowMode === 'days'
+                    ? 'gold-bg text-black border-transparent'
+                    : 'bg-white/5 text-gray-400 border-white/10'
+                }`}
+              >
+                จำกัดจำนวนวัน
+              </button>
+              <button
+                type="button"
+                onClick={() => setRefWindowMode('unlimited')}
+                className={`py-2 px-3 rounded-xl text-xs font-black border transition-all ${
+                  refWindowMode === 'unlimited'
+                    ? 'gold-bg text-black border-transparent'
+                    : 'bg-white/5 text-gray-400 border-white/10'
+                }`}
+              >
+                รับได้ตลอด
+              </button>
+            </div>
+
+            {refWindowMode === 'days' && (
+              <div className="flex items-center gap-2 pt-1">
+                <span className="text-xs font-bold text-gray-400">ต้องกรอกรหัสภายใน</span>
+                <input
+                  type="number"
+                  min="1"
+                  max="365"
+                  value={refWindowDays}
+                  onChange={(e) => setRefWindowDays(e.target.value)}
+                  className="w-20 p-2 bg-white/5 border border-white/10 rounded-xl text-center text-sm font-black text-white outline-none focus:border-gold-primary/50"
+                />
+                <span className="text-xs font-bold text-gray-400">วันหลังสมัคร</span>
+              </div>
+            )}
+          </div>
+
           <button
             type="button"
             disabled={savingRefDays}
             onClick={handleSaveRefDays}
-            className="ml-auto px-4 py-2.5 rounded-xl gold-bg text-black text-xs font-black active:scale-95 transition-all disabled:opacity-50"
+            className="w-full py-2.5 rounded-xl gold-bg text-black text-xs font-black active:scale-95 transition-all disabled:opacity-50"
           >
-            {savingRefDays ? 'กำลังบันทึก...' : 'บันทึก'}
+            {savingRefDays ? 'กำลังบันทึก...' : 'บันทึกการตั้งค่าชวนเพื่อน'}
           </button>
         </div>
       </div>

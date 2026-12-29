@@ -11,6 +11,7 @@ const ReferralModal = ({ onClose, showNotification }) => {
   const { fetchSubscription } = usePackage();
   const [myCode, setMyCode] = useState('');
   const [bonusDays, setBonusDays] = useState(7);
+  const [redeemWindowDays, setRedeemWindowDays] = useState(7);
   const [referrals, setReferrals] = useState([]);
   const [myRedeemed, setMyRedeemed] = useState(null);
   const [alreadyRedeemed, setAlreadyRedeemed] = useState(false);
@@ -31,7 +32,7 @@ const ReferralModal = ({ onClose, showNotification }) => {
       const [userRes, refRes, setRes] = await Promise.all([
         supabase.from('users').select('referral_code, referred_by').eq('id', user.id).maybeSingle(),
         supabase.from('referrals').select('*').order('created_at', { ascending: false }),
-        supabase.from('app_settings').select('value').eq('key', 'referral_bonus_days').maybeSingle()
+        supabase.from('app_settings').select('key, value').in('key', ['referral_bonus_days', 'referral_redeem_window_days'])
       ]);
 
       const resolvedCode = userRes.data?.referral_code || fallbackCode;
@@ -40,9 +41,16 @@ const ReferralModal = ({ onClose, showNotification }) => {
         supabase.from('users').update({ referral_code: fallbackCode }).eq('id', user.id).then(() => {});
       }
       if (userRes.data?.referred_by) setAlreadyRedeemed(true);
-      if (!setRes.error && setRes.data?.value) {
-        const parsed = parseInt(setRes.data.value, 10);
-        if (!isNaN(parsed) && parsed >= 1) setBonusDays(parsed);
+      if (!setRes.error && Array.isArray(setRes.data)) {
+        const map = Object.fromEntries(setRes.data.map(r => [r.key, r.value]));
+        if (map.referral_bonus_days !== undefined) {
+          const parsed = parseInt(map.referral_bonus_days, 10);
+          if (!isNaN(parsed) && parsed >= 1) setBonusDays(parsed);
+        }
+        if (map.referral_redeem_window_days !== undefined) {
+          const parsedWin = parseInt(map.referral_redeem_window_days, 10);
+          if (!isNaN(parsedWin) && parsedWin >= 0) setRedeemWindowDays(parsedWin);
+        }
       }
 
       if (!refRes.error && Array.isArray(refRes.data)) {
@@ -200,7 +208,10 @@ const ReferralModal = ({ onClose, showNotification }) => {
           <form onSubmit={handleRedeem} className="glass-dark p-4 rounded-2xl border border-white/10 space-y-2.5">
             <div className="text-xs font-black text-white">มีรหัสแนะนำจากเพื่อน?</div>
             <p className="text-[0.6875rem] text-gray-500 font-bold">
-              กรอกรหัสของเพื่อนเพื่อรับวันใช้งาน AI ฟรีเพิ่ม +{bonusDays} วันทันที (ใช้ได้ 1 ครั้งต่อบัญชี)
+              กรอกรหัสของเพื่อนเพื่อรับวันใช้งาน AI ฟรีเพิ่ม +{bonusDays} วันทันที{' '}
+              {redeemWindowDays > 0
+                ? `(ใช้ได้ 1 ครั้ง ภายใน ${redeemWindowDays} วันหลังสมัคร)`
+                : '(ใช้ได้ 1 ครั้งต่อบัญชี)'}
             </p>
             <div className="flex gap-2">
               <input

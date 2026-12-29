@@ -107,8 +107,13 @@ DECLARE
   v_me uuid := auth.uid();
   v_clean text := upper(trim(coalesce(p_code, '')));
   v_referrer_id uuid;
+  v_referrer_created_at timestamptz;
+  v_me_created_at timestamptz;
+  v_is_mutual boolean;
   v_bonus_days integer := 7;
   v_setting_val text;
+  v_window_days integer := 7;
+  v_window_val text;
   v_already_referred boolean;
   v_sub record;
   v_default_pkg_id text;
@@ -125,6 +130,15 @@ BEGIN
   LIMIT 1;
   IF v_setting_val IS NOT NULL AND v_setting_val ~ '^[0-9]+$' THEN
     v_bonus_days := GREATEST(1, LEAST(365, v_setting_val::integer));
+  END IF;
+
+  -- Read dynamic post-signup redeem window days configured by Admin (default 7, 0 = unlimited)
+  SELECT value INTO v_window_val
+  FROM public.app_settings
+  WHERE key = 'referral_redeem_window_days'
+  LIMIT 1;
+  IF v_window_val IS NOT NULL AND v_window_val ~ '^[0-9]+$' THEN
+    v_window_days := LEAST(365, v_window_val::integer);
   END IF;
 
   IF v_clean = '' THEN
@@ -150,6 +164,30 @@ BEGIN
 
   IF v_referrer_id = v_me THEN
     RETURN jsonb_build_object('success', false, 'error', 'ไม่สามารถใช้รหัสของตัวเองได้');
+  END IF;
+
+  -- Anti-abuse 1: Block mutual/circular referrals (A invites B, then B invites A)
+  SELECT EXISTS(
+    SELECT 1 FROM public.referrals
+    WHERE referrer_id = v_me AND referred_id = v_referrer_id
+  ) INTO v_is_mutual;
+  IF v_is_mutual THEN
+    RETURN jsonb_build_object('success', false, 'error', 'ไม่สามารถใช้รหัสของเพื่อนที่คุณเป็นคนชวนได้');
+  END IF;
+
+  -- Anti-abuse 2: Referrer must have registered BEFORE the referred user
+  SELECT created_at INTO v_referrer_created_at FROM auth.users WHERE id = v_referrer_id;
+  SELECT created_at INTO v_me_created_at FROM auth.users WHERE id = v_me;
+  IF v_referrer_created_at IS NOT NULL AND v_me_created_at IS NOT NULL AND v_referrer_created_at > v_me_created_at THEN
+    RETURN jsonb_build_object('success', false, 'error', 'ไม่สามารถใช้รหัสของสมาชิกที่สมัครหลังคุณได้');
+  END IF;
+
+  -- Anti-abuse 3: Enforce post-signup redeem window (0 = unlimited)
+  IF v_window_days > 0 AND v_me_created_at IS NOT NULL AND now() > (v_me_created_at + make_interval(days => v_window_days)) THEN
+    RETURN jsonb_build_object(
+      'success', false,
+      'error', 'สามารถใช้รหัสแนะนำเพื่อนได้ภายใน ' || v_window_days || ' วันหลังสมัครเท่านั้น'
+    );
   END IF;
 
   -- Record referral
