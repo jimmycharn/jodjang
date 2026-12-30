@@ -175,7 +175,15 @@ export const PackageProvider = ({ children }) => {
     window.addEventListener('focus', handleSubRefresh);
     document.addEventListener('visibilitychange', handleSubRefresh);
 
+    // Lightweight fallback sync every 15s while tab is visible (in case Realtime publication is off or mobile socket sleeps)
+    const pollId = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        fetchSubscription({ silent: true });
+      }
+    }, 15000);
+
     return () => {
+      clearInterval(pollId);
       supabase.removeChannel(subChannel);
       window.removeEventListener('focus', handleSubRefresh);
       document.removeEventListener('visibilitychange', handleSubRefresh);
