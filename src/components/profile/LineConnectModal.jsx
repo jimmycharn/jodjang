@@ -333,6 +333,10 @@ const LineConnectModal = ({ onClose, showNotification, onOpenPackages }) => {
             </div>
             <div className="flex items-start gap-2">
               <span className="text-gold-primary font-black shrink-0">•</span>
+              <span>พิมพ์ <span className="text-white">"กระเป๋า"</span> ดูและกดสลับกระเป๋าเงินหลักที่ใช้บันทึก</span>
+            </div>
+            <div className="flex items-start gap-2">
+              <span className="text-gold-primary font-black shrink-0">•</span>
               <span>พิมพ์ <span className="text-white">"สรุป"</span> ดูยอดรับ-จ่ายวันนี้และเดือนนี้</span>
             </div>
             <div className="flex items-start gap-2">

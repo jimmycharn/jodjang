@@ -301,34 +301,168 @@ const buildHelpFlex = (bannerText = '') => ({
           spacing: 'xs',
           contents: [
             { type: 'text', text: '3. คำสั่งด่วน', weight: 'bold', size: 'xs', color: '#111827' },
-            { type: 'text', text: 'พิมพ์ "สรุป" ดูยอด • พิมพ์ "ลบ" ยกเลิกรายการล่าสุด', size: 'xs', color: '#4B5563', wrap: true }
+            { type: 'text', text: '• พิมพ์ "กระเป๋า" — ดูและสลับกระเป๋าเงินหลัก\n• พิมพ์ "สรุป" — ดูยอดรับ-จ่ายวันนี้และเดือนนี้\n• พิมพ์ "ลบ" — ยกเลิกรายการล่าสุดที่จดผ่าน LINE', size: 'xs', color: '#4B5563', wrap: true }
           ]
         }
       ]
     },
     footer: {
       type: 'box',
-      layout: 'horizontal',
+      layout: 'vertical',
       spacing: 'sm',
       paddingAll: '12px',
       contents: [
         {
-          type: 'button',
-          style: 'secondary',
-          height: 'sm',
-          action: { type: 'message', label: 'ดูสรุปยอด', text: 'สรุป' }
+          type: 'box',
+          layout: 'horizontal',
+          spacing: 'sm',
+          contents: [
+            {
+              type: 'button',
+              style: 'secondary',
+              height: 'sm',
+              action: { type: 'message', label: 'กระเป๋าเงิน', text: 'กระเป๋า' }
+            },
+            {
+              type: 'button',
+              style: 'secondary',
+              height: 'sm',
+              action: { type: 'message', label: 'ดูสรุปยอด', text: 'สรุป' }
+            }
+          ]
         },
         {
           type: 'button',
           style: 'primary',
           color: '#D4AF37',
           height: 'sm',
-          action: { type: 'uri', label: 'เปิดแอป', uri: APP_URL }
+          action: { type: 'uri', label: 'เปิดแอป Jodjang', uri: APP_URL }
         }
       ]
     }
   }
 });
+
+const buildWalletsFlex = ({ wallets, activeWalletId, balancesById }) => {
+  const walletRows = wallets.slice(0, 12).map((w) => {
+    const isCurrent = w.id === activeWalletId;
+    const bal = Number(balancesById[w.id] || 0);
+    const balText = `${bal < 0 ? '-' : ''}${formatBaht(Math.abs(bal))}`;
+    const balColor = bal < 0 ? '#EF4444' : '#10B981';
+
+    return {
+      type: 'box',
+      layout: 'horizontal',
+      alignItems: 'center',
+      spacing: 'sm',
+      paddingAll: '10px',
+      backgroundColor: isCurrent ? '#FEF9E7' : '#F9FAFB',
+      cornerRadius: '10px',
+      contents: [
+        {
+          type: 'box',
+          layout: 'vertical',
+          flex: 4,
+          contents: [
+            {
+              type: 'text',
+              text: String(w.name || 'กระเป๋า'),
+              weight: 'bold',
+              size: 'sm',
+              color: '#111827',
+              wrap: true
+            },
+            {
+              type: 'text',
+              text: `คงเหลือ ${balText}`,
+              size: 'xs',
+              weight: 'bold',
+              color: balColor,
+              margin: 'xs'
+            }
+          ]
+        },
+        isCurrent
+          ? {
+              type: 'box',
+              layout: 'vertical',
+              backgroundColor: '#10B981',
+              cornerRadius: '8px',
+              paddingTop: '6px',
+              paddingBottom: '6px',
+              paddingStart: '10px',
+              paddingEnd: '10px',
+              flex: 0,
+              contents: [
+                {
+                  type: 'text',
+                  text: 'กระเป๋าหลัก',
+                  color: '#FFFFFF',
+                  size: 'xxs',
+                  weight: 'bold',
+                  align: 'center'
+                }
+              ]
+            }
+          : {
+              type: 'button',
+              style: 'primary',
+              color: '#D4AF37',
+              height: 'sm',
+              flex: 0,
+              action: {
+                type: 'postback',
+                label: 'เลือกใช้',
+                data: `set_wallet:${w.id}`,
+                displayText: `สลับกระเป๋าเป็น ${w.name}`
+              }
+            }
+      ]
+    };
+  });
+
+  return {
+    type: 'flex',
+    altText: 'รายการกระเป๋าเงินของคุณ (เลือกกระเป๋าหลักสำหรับ LINE Bot)',
+    contents: {
+      type: 'bubble',
+      size: 'kilo',
+      header: {
+        type: 'box',
+        layout: 'vertical',
+        backgroundColor: '#141414',
+        paddingAll: '14px',
+        contents: [
+          { type: 'text', text: 'JODJANG WALLETS', color: '#D4AF37', weight: 'bold', size: 'xs' },
+          { type: 'text', text: 'เลือกกระเป๋าหลักสำหรับ LINE', color: '#FFFFFF', weight: 'bold', size: 'md', margin: 'xs' },
+          { type: 'text', text: 'รายการและสลิปใหม่จะบันทึกลงกระเป๋าที่เลือก', color: '#9CA3AF', size: 'xxs', margin: 'xs', wrap: true }
+        ]
+      },
+      body: {
+        type: 'box',
+        layout: 'vertical',
+        spacing: 'sm',
+        paddingAll: '12px',
+        contents: walletRows.length > 0
+          ? walletRows
+          : [{ type: 'text', text: 'ยังไม่มีกระเป๋าเงินในระบบ', size: 'xs', color: '#6B7280', align: 'center' }]
+      },
+      footer: {
+        type: 'box',
+        layout: 'vertical',
+        paddingAll: '10px',
+        contents: [
+          {
+            type: 'button',
+            style: 'secondary',
+            height: 'sm',
+            action: { type: 'uri', label: 'จัดการกระเป๋าในแอป', uri: APP_URL }
+          }
+        ]
+      }
+    }
+  };
+};
 
 const showLoadingAnimation = async (lineUserId, accessToken) => {
   if (!lineUserId || !accessToken) return;
@@ -359,7 +493,7 @@ const checkLineBotAccess = async (supabaseAdmin, profile) => {
   if (profile.is_blocked) {
     return { ok: false, error: 'บัญชีของคุณถูกระงับการใช้งาน กรุณาติดต่อผู้ดูแลระบบ' };
   }
-  if (profile.role === 'admin') return { ok: true };
+  if (profile.role === 'admin') return { ok: true, maxWallets: 999 };
 
   const [subRes, pkgsRes] = await Promise.all([
     supabaseAdmin
@@ -410,7 +544,8 @@ const checkLineBotAccess = async (supabaseAdmin, profile) => {
     }
   }
 
-  return { ok: true };
+  const maxWallets = raw.wallet_edit ? (Number(raw.max_wallets) || 999) : 1;
+  return { ok: true, maxWallets };
 };
 
 const normalizePersonName = (raw) =>
@@ -675,6 +810,59 @@ export default async function handler(req, res) {
         continue;
       }
 
+      // 1.5 Postback event (e.g. selecting default wallet from Flex card)
+      if (event.type === 'postback') {
+        const pbData = String(event.postback?.data || '');
+        if (pbData.startsWith('set_wallet:')) {
+          const targetWalletId = pbData.slice('set_wallet:'.length).trim();
+          const { data: profile } = await supabaseAdmin
+            .from('users')
+            .select('id, name, role, created_at, is_blocked, line_default_wallet_id')
+            .eq('line_user_id', lineUserId)
+            .maybeSingle();
+
+          if (!profile) {
+            await replyLine(replyToken, 'ยังไม่ได้เชื่อมต่อบัญชี Jodjang ครับ', accessToken);
+            continue;
+          }
+
+          const access = await checkLineBotAccess(supabaseAdmin, profile);
+          if (!access.ok) {
+            await replyLine(replyToken, access.error, accessToken);
+            continue;
+          }
+
+          const { data: userWallets } = await supabaseAdmin
+            .from('wallets')
+            .select('id, name')
+            .eq('user_id', profile.id);
+          const unlockedWallets = (userWallets || []).slice(0, access.maxWallets || 1);
+          const chosen = unlockedWallets.find(w => w.id === targetWalletId);
+
+          if (!chosen) {
+            await replyLine(replyToken, 'ไม่พบกระเป๋าเงินนี้ หรือแพ็คเกจปัจจุบันยังไม่รองรับกระเป๋าเงินนี้ครับ', accessToken);
+            continue;
+          }
+
+          const { error: updErr } = await supabaseAdmin
+            .from('users')
+            .update({ line_default_wallet_id: chosen.id })
+            .eq('id', profile.id);
+
+          if (updErr) {
+            await replyLine(replyToken, 'เปลี่ยนกระเป๋าไม่สำเร็จ: ' + updErr.message, accessToken);
+            continue;
+          }
+
+          await replyLine(
+            replyToken,
+            `เปลี่ยนกระเป๋าหลักเป็น "${chosen.name}" เรียบร้อยแล้ว!\nรายการและสลิปใหม่ที่ส่งในแชทนี้จะบันทึกลงกระเป๋า "${chosen.name}" อัตโนมัติครับ`,
+            accessToken
+          );
+        }
+        continue;
+      }
+
       if (event.type !== 'message') continue;
 
       const msgType = event.message?.type;
@@ -752,6 +940,33 @@ export default async function handler(req, res) {
       const access = await checkLineBotAccess(supabaseAdmin, profile);
       if (!access.ok) {
         await replyLine(replyToken, access.error, accessToken);
+        continue;
+      }
+
+      // 5.5 Wallets command — list unlocked wallets & allow switching default wallet
+      if (msgType === 'text' && /^(กระเป๋า|กระเป๋าเงิน|สลับกระเป๋า|wallets?)$/i.test(rawText)) {
+        const [walRes, txRes] = await Promise.all([
+          supabaseAdmin.from('wallets').select('id, name').eq('user_id', profile.id),
+          supabaseAdmin.from('transactions').select('wallet_id, type, amount').eq('user_id', profile.id)
+        ]);
+        const allWallets = walRes.data || [];
+        const unlockedWallets = allWallets.slice(0, access.maxWallets || 1);
+        const balancesById = {};
+        for (const t of (txRes.data || [])) {
+          if (!t.wallet_id) continue;
+          const amt = Number(t.amount || 0);
+          balancesById[t.wallet_id] = (balancesById[t.wallet_id] || 0) + (t.type === 'income' ? amt : -amt);
+        }
+        const activeW = resolveDefaultWallet(unlockedWallets, profile.line_default_wallet_id);
+        await replyLine(
+          replyToken,
+          buildWalletsFlex({
+            wallets: unlockedWallets,
+            activeWalletId: activeW?.id || '',
+            balancesById
+          }),
+          accessToken
+        );
         continue;
       }
 
