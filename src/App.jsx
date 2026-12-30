@@ -30,11 +30,44 @@ function App() {
   const { categories, wallets, transactions, setTransactions, saveTransaction, loading: dataLoading, settings } = useData();
   const { features: pkgFeatures, isPremium } = usePackage();
   
+  const VALID_TABS = ['dashboard', 'history', 'add', 'savings', 'settings', 'me', 'admin'];
+  const inferTabFromOpen = (openVal) => {
+    if (openVal === 'wallets') return 'settings';
+    if (openVal === 'packages' || openVal === 'line') return 'me';
+    return '';
+  };
+
+  const readInitialDeepLink = () => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const urlOpen = (params.get('open') || '').trim();
+      const urlTab = (params.get('tab') || '').trim() || inferTabFromOpen(urlOpen);
+      if (urlTab || urlOpen) {
+        localStorage.setItem('jodjang_pending_nav', JSON.stringify({
+          tab: urlTab,
+          open: urlOpen,
+          ts: Date.now()
+        }));
+        return { tab: urlTab, open: urlOpen };
+      }
+      const raw = localStorage.getItem('jodjang_pending_nav');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && (!parsed.ts || Date.now() - parsed.ts < 15 * 60 * 1000)) {
+          return {
+            tab: parsed.tab || inferTabFromOpen(parsed.open),
+            open: parsed.open || ''
+          };
+        }
+        localStorage.removeItem('jodjang_pending_nav');
+      }
+    } catch { /* ignore */ }
+    return { tab: '', open: '' };
+  };
+
   const [activeTab, setActiveTab] = useState(() => {
-    // Read initial tab from URL parameter for LIFF
-    const params = new URLSearchParams(window.location.search);
-    const tab = params.get('tab');
-    return tab && ['dashboard', 'history', 'add', 'savings', 'settings', 'me', 'admin'].includes(tab) ? tab : 'dashboard';
+    const { tab } = readInitialDeepLink();
+    return tab && VALID_TABS.includes(tab) ? tab : 'dashboard';
   });
   const [showAdmin, setShowAdmin] = useState(false);
   const [activeWalletId, setActiveWalletId] = useState('all');
@@ -61,16 +94,26 @@ function App() {
     }
   }, [activeTab]);
 
-  // Always start on Dashboard (สรุป) whenever logging in / switching accounts
+  // Apply pending deep link (?tab=...&open=...) or start on Dashboard whenever logging in / switching accounts
   const prevUserIdRef = useRef(user?.id || null);
   useEffect(() => {
     const currentId = user?.id || null;
     if (currentId !== prevUserIdRef.current) {
       prevUserIdRef.current = currentId;
       if (currentId) {
-        const params = new URLSearchParams(window.location.search);
-        const urlTab = params.get('tab');
-        setActiveTab(urlTab && ['dashboard', 'history', 'add', 'savings', 'settings', 'me', 'admin'].includes(urlTab) ? urlTab : 'dashboard');
+        const { tab: targetTab, open: targetOpen } = readInitialDeepLink();
+        setActiveTab(targetTab && VALID_TABS.includes(targetTab) ? targetTab : 'dashboard');
+        if (targetOpen) {
+          setPendingSettingsModal(targetOpen);
+        } else if (targetTab) {
+          // Tab-only deep link (e.g. ?tab=history) — consume immediately
+          try {
+            localStorage.removeItem('jodjang_pending_nav');
+            const url = new URL(window.location.href);
+            url.searchParams.delete('tab');
+            window.history.replaceState({}, '', url.pathname + url.search);
+          } catch { /* ignore */ }
+        }
         setShowAdmin(false);
         setActiveWalletId('all');
         setEditTx(null);
@@ -87,9 +130,18 @@ function App() {
   const [globalSlipProgress, setGlobalSlipProgress] = useState(null);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [historySelectMode, setHistorySelectMode] = useState(false);
-  const [pendingSettingsModal, setPendingSettingsModal] = useState(() => {
-    try { return new URLSearchParams(window.location.search).get('open') || ''; } catch { return ''; }
-  });
+  const [pendingSettingsModal, setPendingSettingsModal] = useState(() => readInitialDeepLink().open);
+
+  const consumeDeepLink = () => {
+    setPendingSettingsModal('');
+    try {
+      localStorage.removeItem('jodjang_pending_nav');
+      const url = new URL(window.location.href);
+      url.searchParams.delete('open');
+      url.searchParams.delete('tab');
+      window.history.replaceState({}, '', url.pathname + url.search);
+    } catch { /* ignore */ }
+  };
 
   // Capture ?ref=CODE from URL so it persists through login/signup into Onboarding
   useEffect(() => {
@@ -631,15 +683,7 @@ function App() {
             showNotification={showNotification}
             requestConfirm={requestConfirm}
             initialModal={pendingSettingsModal}
-            onConsumeInitialModal={() => {
-              setPendingSettingsModal('');
-              try {
-                const url = new URL(window.location.href);
-                url.searchParams.delete('open');
-                url.searchParams.delete('tab');
-                window.history.replaceState({}, '', url.pathname + url.search);
-              } catch { /* ignore */ }
-            }}
+            onConsumeInitialModal={consumeDeepLink}
           />
         )}
         {activeTab === 'me' && (
@@ -648,15 +692,7 @@ function App() {
             onOpenOnboarding={() => setShowOnboarding(true)}
             showNotification={showNotification}
             initialModal={pendingSettingsModal}
-            onConsumeInitialModal={() => {
-              setPendingSettingsModal('');
-              try {
-                const url = new URL(window.location.href);
-                url.searchParams.delete('open');
-                url.searchParams.delete('tab');
-                window.history.replaceState({}, '', url.pathname + url.search);
-              } catch { /* ignore */ }
-            }}
+            onConsumeInitialModal={consumeDeepLink}
           />
         )}
         {activeTab === 'admin' && isAdmin && (

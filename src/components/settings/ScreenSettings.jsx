@@ -10,14 +10,14 @@ import { useBackHandler } from '../../hooks/useBackHandler';
 
 const ScreenSettings = ({ showNotification, requestConfirm, initialModal, onConsumeInitialModal }) => {
   const { theme, toggleTheme, fontScale, setFontScale } = useTheme();
-  const { features: pkgFeatures } = usePackage();
+  const { features: pkgFeatures, loading: pkgLoading } = usePackage();
   const [showCategoryManager, setShowCategoryManager] = useState(false);
   const [showWalletManager, setShowWalletManager] = useState(false);
   const [showTransferModal, setShowTransferModal] = useState(false);
   const [showExportModal, setShowExportModal] = useState(false);
 
   useEffect(() => {
-    if (initialModal === 'wallets') {
+    if (initialModal === 'wallets' && !pkgLoading) {
       if (pkgFeatures.wallet_edit) {
         setShowWalletManager(true);
       } else {
@@ -25,7 +25,7 @@ const ScreenSettings = ({ showNotification, requestConfirm, initialModal, onCons
       }
       onConsumeInitialModal?.();
     }
-  }, [initialModal, pkgFeatures.wallet_edit, onConsumeInitialModal, showNotification]);
+  }, [initialModal, pkgLoading, pkgFeatures.wallet_edit, onConsumeInitialModal, showNotification]);
 
   useBackHandler(showCategoryManager, () => setShowCategoryManager(false));
   useBackHandler(showWalletManager, () => setShowWalletManager(false));

@@ -192,7 +192,7 @@ const buildTxFlex = ({ type, amount, note, categoryName, walletName, date, isSli
             style: 'primary',
             color: '#D4AF37',
             height: 'sm',
-            action: { type: 'uri', label: 'เปิดแอป', uri: APP_URL }
+            action: { type: 'uri', label: 'ดูในหน้าประวัติ', uri: `${APP_URL}/?tab=history` }
           }
         ]
       }
@@ -247,7 +247,7 @@ const buildSummaryFlex = ({ todayDate, todayIn, todayOut, monthIn, monthOut }) =
             style: 'primary',
             color: '#D4AF37',
             height: 'sm',
-            action: { type: 'uri', label: 'ดูกราฟและรายละเอียดในแอป', uri: APP_URL }
+            action: { type: 'uri', label: 'ดูกราฟและรายละเอียดในแอป', uri: `${APP_URL}/?tab=dashboard` }
           }
         ]
       }
