@@ -438,7 +438,7 @@ const buildHelpFlex = (bannerText = '') => ({
 
 const buildUpgradeFlex = ({ title, reason }) => ({
   type: 'flex',
-  altText: reason || 'อัปเกรดแพ็คเกจเพื่อใช้งาน LINE OA Bot',
+  altText: reason || 'อัปเกรดแพ็คเกจเพื่ออ่านสลิปและใบเสร็จผ่าน LINE อัตโนมัติ',
   contents: {
     type: 'bubble',
     size: 'giga',
@@ -446,16 +446,16 @@ const buildUpgradeFlex = ({ title, reason }) => ({
       type: 'box',
       layout: 'vertical',
       backgroundColor: '#141414',
-      paddingAll: '16px',
+      paddingAll: '18px',
       contents: [
-        { type: 'text', text: 'JODJANG PRO', color: '#D4AF37', weight: 'bold', size: 'xs' },
+        { type: 'text', text: 'JODJANG PRO', color: '#D4AF37', weight: 'bold', size: 'sm' },
         {
           type: 'text',
-          text: title || 'อัปเกรดแพ็คเกจเพื่อใช้ LINE Bot',
+          text: title || 'อ่านสลิป/ใบเสร็จเฉพาะแพ็คเกจโปร',
           color: '#FFFFFF',
           weight: 'bold',
-          size: 'md',
-          margin: 'xs',
+          size: 'lg',
+          margin: 'sm',
           wrap: true
         }
       ]
@@ -464,27 +464,27 @@ const buildUpgradeFlex = ({ title, reason }) => ({
       type: 'box',
       layout: 'vertical',
       spacing: 'md',
-      paddingAll: '16px',
+      paddingAll: '18px',
       contents: [
         {
           type: 'text',
-          text: reason || 'แพ็คเกจปัจจุบันของคุณยังไม่รองรับ LINE OA Bot กรุณาอัปเกรดแพ็คเกจเพื่อปลดล็อกฟีเจอร์นี้ครับ',
-          size: 'xs',
-          color: '#374151',
+          text: reason || 'แพ็คเกจฟรีสามารถพิมพ์จดรายรับ-รายจ่ายในแชทได้ตามปกติครับ แต่การส่งรูปสลิปหรือใบเสร็จให้ AI อ่านอัตโนมัติ ต้องเปลี่ยนเป็นแพ็คเกจที่รองรับก่อน',
+          size: 'md',
+          color: '#1F2937',
           wrap: true
         },
         {
           type: 'box',
           layout: 'vertical',
-          spacing: 'xs',
+          spacing: 'sm',
           backgroundColor: '#FEF9E7',
-          cornerRadius: '10px',
-          paddingAll: '12px',
+          cornerRadius: '12px',
+          paddingAll: '14px',
           contents: [
-            { type: 'text', text: 'สิ่งที่ได้รับเมื่ออัปเกรด:', weight: 'bold', size: 'xs', color: '#92400E' },
-            { type: 'text', text: '• พิมพ์จดรายรับ-รายจ่ายในแชท LINE ได้ทันที', size: 'xs', color: '#4B5563', wrap: true },
-            { type: 'text', text: '• โยนรูปสลิป/ใบเสร็จ ให้ AI อ่านและบันทึกอัตโนมัติ', size: 'xs', color: '#4B5563', wrap: true },
-            { type: 'text', text: '• สลับกระเป๋าเงินหลัก & ดูสรุปยอดในแชทได้เลย', size: 'xs', color: '#4B5563', wrap: true }
+            { type: 'text', text: 'สิทธิพิเศษเมื่อเปลี่ยนแพ็คเกจ:', weight: 'bold', size: 'sm', color: '#92400E' },
+            { type: 'text', text: '• โยนรูปสลิป / ใบเสร็จ ให้ AI อ่านและบันทึกทันที', size: 'sm', color: '#374151', wrap: true },
+            { type: 'text', text: '• แยกหมวดหมู่และตรวจสอบสลิปซ้ำให้อัตโนมัติ', size: 'sm', color: '#374151', wrap: true },
+            { type: 'text', text: '• เพิ่มและสลับใช้งานหลายกระเป๋าเงินได้ไม่จำกัด', size: 'sm', color: '#374151', wrap: true }
           ]
         }
       ]
@@ -492,13 +492,13 @@ const buildUpgradeFlex = ({ title, reason }) => ({
     footer: {
       type: 'box',
       layout: 'vertical',
-      paddingAll: '12px',
+      paddingAll: '14px',
       contents: [
         {
           type: 'button',
           style: 'primary',
           color: '#D4AF37',
-          height: 'sm',
+          height: 'md',
           action: {
             type: 'uri',
             label: 'ดูแพ็คเกจเพื่ออัปเกรด',
@@ -679,7 +679,7 @@ const checkLineBotAccess = async (supabaseAdmin, profile) => {
   if (profile.is_blocked) {
     return { ok: false, error: 'บัญชีของคุณถูกระงับการใช้งาน กรุณาติดต่อผู้ดูแลระบบ' };
   }
-  if (profile.role === 'admin') return { ok: true, maxWallets: 999 };
+  if (profile.role === 'admin') return { ok: true, canReadSlip: true, maxWallets: 999 };
 
   const [subRes, pkgsRes] = await Promise.all([
     supabaseAdmin
@@ -706,36 +706,44 @@ const checkLineBotAccess = async (supabaseAdmin, profile) => {
   const defaultPkg = allPkgs.find(p => p.is_default) || allPkgs.find(p => p.slug === 'free') || null;
   const currentPkg = activeSub?.packages || defaultPkg;
   const raw = currentPkg?.features || {};
-  const enabled = raw.line_bot !== undefined ? Boolean(raw.line_bot) : Boolean(raw.slip_reader || raw.voice);
-  if (!enabled) {
+  const maxWallets = raw.wallet_edit ? (Number(raw.max_wallets) || 999) : 1;
+
+  // Text recording in LINE is allowed for ALL packages (including Free);
+  // Reading slip / receipt images requires line_bot or slip_reader entitlement.
+  const slipEnabled = raw.line_bot !== undefined
+    ? Boolean(raw.line_bot)
+    : Boolean(raw.slip_reader !== undefined ? raw.slip_reader : raw.voice);
+
+  if (!slipEnabled) {
     return {
-      ok: false,
-      needsUpgrade: true,
-      title: 'แพ็คเกจปัจจุบันไม่รองรับ LINE Bot',
-      error: `แพ็คเกจ "${currentPkg?.name || 'ฟรี'}" ยังไม่รองรับ LINE OA Bot อัปเกรดแพ็คเกจในแอปเพื่อจดและส่งสลิปผ่านแชท LINE ได้ทันทีครับ`
+      ok: true,
+      canReadSlip: false,
+      maxWallets,
+      slipUpgradeTitle: 'อ่านสลิป/ใบเสร็จเฉพาะแพ็คเกจโปร',
+      slipUpgradeReason: `แพ็คเกจ "${currentPkg?.name || 'ฟรี'}" สามารถพิมพ์จดรายรับ-รายจ่ายในแชท LINE ได้ฟรีครับ แต่การส่งรูปสลิปหรือใบเสร็จให้ AI อ่านอัตโนมัติ ต้องเปลี่ยนแพ็คเกจก่อน`
     };
   }
 
   // Check per-feature expiry if mode is 'days'
   const featureDays = raw.feature_days || {};
   const featureModes = raw.feature_expiry_mode || {};
-  const limitDays = Number(featureDays.line_bot) || 0;
-  const mode = featureModes.line_bot || (limitDays > 0 ? 'days' : 'package');
+  const limitDays = Number(featureDays.line_bot || featureDays.slip_reader) || 0;
+  const mode = featureModes.line_bot || featureModes.slip_reader || (limitDays > 0 ? 'days' : 'package');
   if (mode === 'days' && limitDays > 0) {
     const startRef = activeSub?.started_at || profile.created_at;
     const startMs = startRef ? new Date(startRef).getTime() : NaN;
     if (!isNaN(startMs) && nowMs > startMs + limitDays * 24 * 60 * 60 * 1000) {
       return {
-        ok: false,
-        needsUpgrade: true,
-        title: 'สิทธิ์ทดลองใช้ LINE Bot หมดอายุแล้ว',
-        error: 'สิทธิ์ทดลองใช้งาน LINE OA Bot ของคุณครบกำหนดแล้ว อัปเกรดแพ็คเกจในแอปเพื่อใช้งานต่อได้เลยครับ'
+        ok: true,
+        canReadSlip: false,
+        maxWallets,
+        slipUpgradeTitle: 'สิทธิ์อ่านสลิปผ่าน LINE หมดอายุแล้ว',
+        slipUpgradeReason: 'คุณยังสามารถพิมพ์จดรายรับ-รายจ่ายในแชท LINE ได้ฟรีตามปกติ แต่หากต้องการส่งรูปสลิป/ใบเสร็จให้ AI อ่านต่อ กรุณาเปลี่ยนแพ็คเกจครับ'
       };
     }
   }
 
-  const maxWallets = raw.wallet_edit ? (Number(raw.max_wallets) || 999) : 1;
-  return { ok: true, maxWallets };
+  return { ok: true, canReadSlip: true, maxWallets };
 };
 
 const normalizePersonName = (raw) =>
@@ -776,47 +784,51 @@ const parseTextWithAI = async (text, categories, todayDate) => {
 ข้อความ: ${text}`;
 
   if (geminiKey) {
-    const resp = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=${geminiKey}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: { response_mime_type: 'application/json' }
-        })
+    try {
+      const resp = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=${geminiKey}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: { response_mime_type: 'application/json' }
+          })
+        }
+      );
+      if (resp.ok) {
+        const data = await resp.json();
+        const raw = data.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (raw) return { parsed: JSON.parse(raw), model: 'gemini-2.5-flash-lite', provider: 'gemini' };
       }
-    );
-    if (resp.ok) {
-      const data = await resp.json();
-      const raw = data.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (raw) return { parsed: JSON.parse(raw), model: 'gemini-2.5-flash-lite', provider: 'gemini' };
-    }
+    } catch { /* fallback to OpenRouter */ }
   }
 
   if (openRouterKey) {
-    const resp = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${openRouterKey}`,
-        'Content-Type': 'application/json',
-        'HTTP-Referer': 'https://jodjang.vercel.app',
-        'X-Title': 'Jodjang'
-      },
-      body: JSON.stringify({
-        model: 'google/gemini-2.5-flash-lite',
-        messages: [{ role: 'user', content: prompt }],
-        response_format: { type: 'json_object' }
-      })
-    });
-    if (resp.ok) {
-      const data = await resp.json();
-      const raw = data.choices?.[0]?.message?.content;
-      if (raw) {
-        const clean = raw.replace(/```json\s*|\s*```/g, '').trim();
-        return { parsed: JSON.parse(clean), model: 'google/gemini-2.5-flash-lite', provider: 'openrouter' };
+    try {
+      const resp = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${openRouterKey}`,
+          'Content-Type': 'application/json',
+          'HTTP-Referer': 'https://jodjang.vercel.app',
+          'X-Title': 'Jodjang'
+        },
+        body: JSON.stringify({
+          model: 'google/gemini-2.5-flash-lite',
+          messages: [{ role: 'user', content: prompt }],
+          response_format: { type: 'json_object' }
+        })
+      });
+      if (resp.ok) {
+        const data = await resp.json();
+        const raw = data.choices?.[0]?.message?.content;
+        if (raw) {
+          const clean = raw.replace(/```json\s*|\s*```/g, '').trim();
+          return { parsed: JSON.parse(clean), model: 'google/gemini-2.5-flash-lite', provider: 'openrouter' };
+        }
       }
-    }
+    } catch { /* fallback to regex */ }
   }
 
   // Fallback lightweight regex if no AI available
@@ -853,57 +865,61 @@ const parseSlipImageWithAI = async (base64, mimeType, categories) => {
 }`;
 
   if (geminiKey) {
-    const resp = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=${geminiKey}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{
-            parts: [
-              { inlineData: { mimeType, data: base64 } },
-              { text: prompt }
-            ]
-          }],
-          generationConfig: { response_mime_type: 'application/json' }
-        })
+    try {
+      const resp = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=${geminiKey}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{
+              parts: [
+                { inlineData: { mimeType, data: base64 } },
+                { text: prompt }
+              ]
+            }],
+            generationConfig: { response_mime_type: 'application/json' }
+          })
+        }
+      );
+      if (resp.ok) {
+        const data = await resp.json();
+        const raw = data.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (raw) return { parsed: JSON.parse(raw), model: 'gemini-2.5-flash-lite', provider: 'gemini' };
       }
-    );
-    if (resp.ok) {
-      const data = await resp.json();
-      const raw = data.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (raw) return { parsed: JSON.parse(raw), model: 'gemini-2.5-flash-lite', provider: 'gemini' };
-    }
+    } catch { /* fallback to OpenRouter */ }
   }
 
   if (openRouterKey) {
-    const resp = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${openRouterKey}`,
-        'Content-Type': 'application/json',
-        'HTTP-Referer': 'https://jodjang.vercel.app',
-        'X-Title': 'Jodjang'
-      },
-      body: JSON.stringify({
-        model: 'google/gemini-2.5-flash-lite',
-        messages: [{
-          role: 'user',
-          content: [
-            { type: 'text', text: prompt },
-            { type: 'image_url', image_url: { url: `data:${mimeType};base64,${base64}` } }
-          ]
-        }]
-      })
-    });
-    if (resp.ok) {
-      const data = await resp.json();
-      const raw = data.choices?.[0]?.message?.content;
-      if (raw) {
-        const clean = raw.replace(/```json\s*|\s*```/g, '').trim();
-        return { parsed: JSON.parse(clean), model: 'google/gemini-2.5-flash-lite', provider: 'openrouter' };
+    try {
+      const resp = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${openRouterKey}`,
+          'Content-Type': 'application/json',
+          'HTTP-Referer': 'https://jodjang.vercel.app',
+          'X-Title': 'Jodjang'
+        },
+        body: JSON.stringify({
+          model: 'google/gemini-2.5-flash-lite',
+          messages: [{
+            role: 'user',
+            content: [
+              { type: 'text', text: prompt },
+              { type: 'image_url', image_url: { url: `data:${mimeType};base64,${base64}` } }
+            ]
+          }]
+        })
+      });
+      if (resp.ok) {
+        const data = await resp.json();
+        const raw = data.choices?.[0]?.message?.content;
+        if (raw) {
+          const clean = raw.replace(/```json\s*|\s*```/g, '').trim();
+          return { parsed: JSON.parse(clean), model: 'google/gemini-2.5-flash-lite', provider: 'openrouter' };
+        }
       }
-    }
+    } catch { /* fall through */ }
   }
 
   throw new Error('ไม่สามารถอ่านรูปสลิปได้ในขณะนี้');
@@ -1293,8 +1309,19 @@ export default async function handler(req, res) {
         continue;
       }
 
-      // 9. Image slip / receipt recording
+      // 9. Image slip / receipt recording (requires package slip/line_bot entitlement)
       if (msgType === 'image') {
+        if (!access.canReadSlip) {
+          await replyLine(
+            replyToken,
+            buildUpgradeFlex({
+              title: access.slipUpgradeTitle,
+              reason: access.slipUpgradeReason
+            }),
+            accessToken
+          );
+          continue;
+        }
         await showLoadingAnimation(lineUserId, accessToken);
         const startMs = Date.now();
         const { base64, mimeType } = await fetchLineImageBase64(event.message.id, accessToken);

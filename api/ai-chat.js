@@ -107,59 +107,67 @@ ${safeContext}`;
 
     const tryGeminiDirect = async () => {
       if (!geminiApiKey) return;
-      const modelName = 'gemini-2.5-flash-lite';
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${geminiApiKey}`;
-      const resp = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents,
-          systemInstruction: { parts: [{ text: systemPrompt }] },
-          generationConfig: { temperature: 0.3, maxOutputTokens: 700 }
-        })
-      });
-      const data = await resp.json().catch(() => ({}));
-      if (resp.ok) {
-        answer = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || null;
-        usedProvider = 'gemini_chat';
-        inputTokens = data.usageMetadata?.promptTokenCount || null;
-      } else {
-        const msg = data.error?.message || `HTTP ${resp.status}`;
-        lastError = msg;
-        lastWasQuota = resp.status === 429 || msg.includes('quota') || msg.includes('RESOURCE_EXHAUSTED');
+      try {
+        const modelName = 'gemini-2.5-flash-lite';
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${geminiApiKey}`;
+        const resp = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents,
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            generationConfig: { temperature: 0.3, maxOutputTokens: 700 }
+          })
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (resp.ok) {
+          answer = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || null;
+          usedProvider = 'gemini_chat';
+          inputTokens = data.usageMetadata?.promptTokenCount || null;
+        } else {
+          const msg = data.error?.message || `HTTP ${resp.status}`;
+          lastError = msg;
+          lastWasQuota = resp.status === 429 || msg.includes('quota') || msg.includes('RESOURCE_EXHAUSTED');
+        }
+      } catch (err) {
+        lastError = `Gemini Network Error: ${err.message}`;
       }
     };
 
     const tryOpenRouter = async () => {
       if (!openRouterKey) return;
-      const orMessages = [
-        { role: 'system', content: systemPrompt },
-        ...safeHistory.map(m => ({ role: m.role === 'model' ? 'assistant' : 'user', content: m.parts[0].text })),
-        { role: 'user', content: safeQuestion }
-      ];
-      const orResp = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${openRouterKey}`,
-          'HTTP-Referer': 'https://jodjang.vercel.app',
-          'X-Title': 'Jodjang'
-        },
-        body: JSON.stringify({
-          model: orModelChat,
-          messages: orMessages,
-          temperature: 0.3,
-          max_tokens: 700
-        })
-      });
-      const orData = await orResp.json().catch(() => ({}));
-      if (orResp.ok) {
-        answer = orData.choices?.[0]?.message?.content?.trim() || null;
-        usedProvider = `openrouter:${orModelChat}`;
-        inputTokens = orData.usage?.prompt_tokens || null;
-        lastWasQuota = false;
-      } else {
-        lastError = orData.error?.message || `OpenRouter HTTP ${orResp.status}`;
+      try {
+        const orMessages = [
+          { role: 'system', content: systemPrompt },
+          ...safeHistory.map(m => ({ role: m.role === 'model' ? 'assistant' : 'user', content: m.parts[0].text })),
+          { role: 'user', content: safeQuestion }
+        ];
+        const orResp = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${openRouterKey}`,
+            'HTTP-Referer': 'https://jodjang.vercel.app',
+            'X-Title': 'Jodjang'
+          },
+          body: JSON.stringify({
+            model: orModelChat,
+            messages: orMessages,
+            temperature: 0.3,
+            max_tokens: 700
+          })
+        });
+        const orData = await orResp.json().catch(() => ({}));
+        if (orResp.ok) {
+          answer = orData.choices?.[0]?.message?.content?.trim() || null;
+          usedProvider = `openrouter:${orModelChat}`;
+          inputTokens = orData.usage?.prompt_tokens || null;
+          lastWasQuota = false;
+        } else {
+          lastError = orData.error?.message || `OpenRouter HTTP ${orResp.status}`;
+        }
+      } catch (err) {
+        lastError = `OpenRouter Network Error: ${err.message}`;
       }
     };
 

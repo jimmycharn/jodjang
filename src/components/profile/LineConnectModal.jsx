@@ -168,15 +168,15 @@ const LineConnectModal = ({ onClose, showNotification, onOpenPackages }) => {
       </div>
 
       <div className="flex-1 overflow-y-auto px-2.5 sm:px-4 py-4 space-y-4">
-        {/* Package Lock Banner */}
+        {/* Package Info Banner for Free Users */}
         {!hasAccess && (
           <div className="p-3.5 sm:p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 space-y-2.5">
             <div className="flex items-center gap-2 text-amber-400 font-black text-sm">
-              <Icons.Lock size={16} />
-              ฟีเจอร์นี้สำหรับแพ็คเกจที่รองรับ LINE OA Bot
+              <Icons.Sparkles size={16} />
+              แพ็คเกจฟรี: พิมพ์จดใน LINE ได้ฟรี
             </div>
             <p className="text-xs text-gray-400 font-bold leading-relaxed">
-              คุณสามารถเชื่อมต่อบัญชีไว้ก่อนได้ แต่การจดข้อความและอ่านสลิปผ่าน LINE ต้องใช้แพ็คเกจที่เปิดสิทธิ์ LINE OA Bot ครับ
+              คุณสามารถเชื่อมต่อ LINE เพื่อพิมพ์จดรายรับ-รายจ่ายได้ฟรีทันที (ส่วนการส่งรูปสลิป/ใบเสร็จให้ AI อ่านอัตโนมัติ ต้องอัปเกรดแพ็คเกจครับ)
             </p>
             {onOpenPackages && (
               <button
@@ -184,7 +184,7 @@ const LineConnectModal = ({ onClose, showNotification, onOpenPackages }) => {
                 onClick={() => { onClose(); onOpenPackages(); }}
                 className="w-full py-2.5 rounded-xl gold-bg text-black text-xs font-black active:scale-95 transition-all"
               >
-                ดูแพ็คเกจที่รองรับ
+                ดูแพ็คเกจเพื่ออัปเกรด
               </button>
             )}
           </div>

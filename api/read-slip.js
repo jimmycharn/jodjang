@@ -162,68 +162,76 @@ export default async function handler(req, res) {
 
     const tryGeminiVision = async () => {
       if (!geminiApiKey) return;
-      const visionResp = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=${geminiApiKey}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{
-              parts: [
-                { text: SLIP_PROMPT },
-                { inline_data: { mime_type: mimeType, data: base64Data } }
-              ]
-            }],
-            generationConfig: {
-              temperature: 0.1,
-              responseMimeType: 'application/json'
-            }
-          })
+      try {
+        const visionResp = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=${geminiApiKey}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{
+                parts: [
+                  { text: SLIP_PROMPT },
+                  { inline_data: { mime_type: mimeType, data: base64Data } }
+                ]
+              }],
+              generationConfig: {
+                temperature: 0.1,
+                responseMimeType: 'application/json'
+              }
+            })
+          }
+        );
+        if (!visionResp.ok) {
+          const errorData = await visionResp.json().catch(() => ({}));
+          lastVisionErr = `Gemini Error: ${visionResp.status} - ${errorData.error?.message || 'failed'}`;
+          return;
         }
-      );
-      if (!visionResp.ok) {
-        const errorData = await visionResp.json().catch(() => ({}));
-        lastVisionErr = `Gemini Error: ${visionResp.status} - ${errorData.error?.message || 'failed'}`;
-        return;
+        const visionData = await visionResp.json().catch(() => ({}));
+        text = visionData.candidates?.[0]?.content?.parts?.[0]?.text || null;
+        if (text) visionEngine = 'slip_gemini';
+      } catch (err) {
+        lastVisionErr = `Gemini Network Error: ${err.message}`;
       }
-      const visionData = await visionResp.json().catch(() => ({}));
-      text = visionData.candidates?.[0]?.content?.parts?.[0]?.text || null;
-      if (text) visionEngine = 'slip_gemini';
     };
 
     const tryOpenRouterVision = async () => {
       if (!openRouterKey) return;
-      const dataUrl = `data:${mimeType};base64,${base64Data}`;
-      const orResp = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${openRouterKey}`,
-          'HTTP-Referer': 'https://jodjang.vercel.app',
-          'X-Title': 'Jodjang'
-        },
-        body: JSON.stringify({
-          model: orModelVision,
-          messages: [
-            {
-              role: 'user',
-              content: [
-                { type: 'text', text: SLIP_PROMPT },
-                { type: 'image_url', image_url: { url: dataUrl } }
-              ]
-            }
-          ],
-          temperature: 0.1,
-          response_format: { type: 'json_object' }
-        })
-      });
-      const orData = await orResp.json().catch(() => ({}));
-      if (!orResp.ok) {
-        lastVisionErr = `OpenRouter Vision Error: ${orData.error?.message || orResp.status}`;
-        return;
+      try {
+        const dataUrl = `data:${mimeType};base64,${base64Data}`;
+        const orResp = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${openRouterKey}`,
+            'HTTP-Referer': 'https://jodjang.vercel.app',
+            'X-Title': 'Jodjang'
+          },
+          body: JSON.stringify({
+            model: orModelVision,
+            messages: [
+              {
+                role: 'user',
+                content: [
+                  { type: 'text', text: SLIP_PROMPT },
+                  { type: 'image_url', image_url: { url: dataUrl } }
+                ]
+              }
+            ],
+            temperature: 0.1,
+            response_format: { type: 'json_object' }
+          })
+        });
+        const orData = await orResp.json().catch(() => ({}));
+        if (!orResp.ok) {
+          lastVisionErr = `OpenRouter Vision Error: ${orData.error?.message || orResp.status}`;
+          return;
+        }
+        text = orData.choices?.[0]?.message?.content || null;
+        if (text) visionEngine = `slip_openrouter:${orModelVision}`;
+      } catch (err) {
+        lastVisionErr = `OpenRouter Vision Network Error: ${err.message}`;
       }
-      text = orData.choices?.[0]?.message?.content || null;
-      if (text) visionEngine = `slip_openrouter:${orModelVision}`;
     };
 
     if (orRoutingMode === 'openrouter_first' && openRouterKey) {
