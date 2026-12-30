@@ -14,7 +14,7 @@ import { useBackHandler } from '../../hooks/useBackHandler';
 
 const ScreenMe = ({ onOpenAdmin, onOpenOnboarding, showNotification, initialModal, onConsumeInitialModal }) => {
   const { user, logout, isAdmin } = useAuth();
-  const { currentPackage, subscription, isPremium } = usePackage();
+  const { currentPackage, subscription, isPremium, loading: pkgLoading } = usePackage();
   const [showPackages, setShowPackages] = useState(false);
   const [showProfileSettings, setShowProfileSettings] = useState(false);
   const [showReferral, setShowReferral] = useState(false);
@@ -44,14 +44,14 @@ const ScreenMe = ({ onOpenAdmin, onOpenOnboarding, showNotification, initialModa
   useBackHandler(showLineConnect, () => setShowLineConnect(false));
 
   useEffect(() => {
-    if (initialModal === 'packages') {
+    if (initialModal === 'packages' && !pkgLoading) {
       setShowPackages(true);
       onConsumeInitialModal?.();
-    } else if (initialModal === 'line') {
+    } else if (initialModal === 'line' && !pkgLoading) {
       setShowLineConnect(true);
       onConsumeInitialModal?.();
     }
-  }, [initialModal, onConsumeInitialModal]);
+  }, [initialModal, pkgLoading, onConsumeInitialModal]);
 
   const expiresAt = subscription?.expires_at ? new Date(subscription.expires_at) : null;
   const daysLeft = expiresAt ? Math.max(0, Math.ceil((expiresAt - new Date()) / (1000 * 60 * 60 * 24))) : null;

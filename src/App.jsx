@@ -99,10 +99,16 @@ function App() {
   useEffect(() => {
     const currentId = user?.id || null;
     if (currentId !== prevUserIdRef.current) {
+      const wasLoggedOut = prevUserIdRef.current === null;
       prevUserIdRef.current = currentId;
       if (currentId) {
         const { tab: targetTab, open: targetOpen } = readInitialDeepLink();
-        setActiveTab(targetTab && VALID_TABS.includes(targetTab) ? targetTab : 'dashboard');
+        if (targetTab && VALID_TABS.includes(targetTab)) {
+          setActiveTab(targetTab);
+        } else if (!wasLoggedOut) {
+          // Switching accounts: reset to dashboard
+          setActiveTab('dashboard');
+        }
         if (targetOpen) {
           setPendingSettingsModal(targetOpen);
         } else if (targetTab) {
