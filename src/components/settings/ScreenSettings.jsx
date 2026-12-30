@@ -22,13 +22,16 @@ const ScreenSettings = ({ showNotification, requestConfirm, initialModal, onCons
         setShowWalletManager(true);
       } else {
         showNotification?.('อัปเกรดแพ็คเกจเพื่อเพิ่มและจัดการกระเป๋าเงินหลายใบครับ', 'warning');
+        onConsumeInitialModal?.();
       }
-      onConsumeInitialModal?.();
     }
   }, [initialModal, pkgLoading, pkgFeatures.wallet_edit, onConsumeInitialModal, showNotification]);
 
   useBackHandler(showCategoryManager, () => setShowCategoryManager(false));
-  useBackHandler(showWalletManager, () => setShowWalletManager(false));
+  useBackHandler(showWalletManager, () => {
+    setShowWalletManager(false);
+    if (initialModal === 'wallets') onConsumeInitialModal?.();
+  });
   useBackHandler(showTransferModal, () => setShowTransferModal(false));
   useBackHandler(showExportModal, () => setShowExportModal(false));
 
@@ -182,7 +185,15 @@ const ScreenSettings = ({ showNotification, requestConfirm, initialModal, onCons
       </div>
 
       {showCategoryManager && <CategoryManager onClose={() => setShowCategoryManager(false)} requestConfirm={requestConfirm} showNotification={showNotification} />}
-      {showWalletManager && <WalletManager onClose={() => setShowWalletManager(false)} requestConfirm={requestConfirm} />}
+      {showWalletManager && (
+        <WalletManager
+          onClose={() => {
+            setShowWalletManager(false);
+            if (initialModal === 'wallets') onConsumeInitialModal?.();
+          }}
+          requestConfirm={requestConfirm}
+        />
+      )}
       {showTransferModal && <TransferModal onClose={() => setShowTransferModal(false)} showNotification={showNotification} />}
       {showExportModal && <ExportModal isOpen={showExportModal} onClose={() => setShowExportModal(false)} />}
     </div>

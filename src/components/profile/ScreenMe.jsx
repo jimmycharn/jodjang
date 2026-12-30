@@ -15,12 +15,12 @@ import { useBackHandler } from '../../hooks/useBackHandler';
 const ScreenMe = ({ onOpenAdmin, onOpenOnboarding, showNotification, initialModal, onConsumeInitialModal }) => {
   const { user, logout, isAdmin } = useAuth();
   const { currentPackage, subscription, isPremium, loading: pkgLoading, fetchSubscription } = usePackage();
-  const [showPackages, setShowPackages] = useState(false);
+  const [showPackages, setShowPackages] = useState(() => initialModal === 'packages');
   const [showProfileSettings, setShowProfileSettings] = useState(false);
   const [showReferral, setShowReferral] = useState(false);
   const [showPaymentHistory, setShowPaymentHistory] = useState(false);
   const [showSupport, setShowSupport] = useState(false);
-  const [showLineConnect, setShowLineConnect] = useState(false);
+  const [showLineConnect, setShowLineConnect] = useState(() => initialModal === 'line');
   const [refBonusDays, setRefBonusDays] = useState(7);
 
   useEffect(() => {
@@ -37,22 +37,26 @@ const ScreenMe = ({ onOpenAdmin, onOpenOnboarding, showNotification, initialModa
       .catch(() => {});
   }, [fetchSubscription]);
 
-  useBackHandler(showPackages, () => setShowPackages(false));
+  useBackHandler(showPackages, () => {
+    setShowPackages(false);
+    if (initialModal === 'packages') onConsumeInitialModal?.();
+  });
   useBackHandler(showProfileSettings, () => setShowProfileSettings(false));
   useBackHandler(showReferral, () => setShowReferral(false));
   useBackHandler(showPaymentHistory, () => setShowPaymentHistory(false));
   useBackHandler(showSupport, () => setShowSupport(false));
-  useBackHandler(showLineConnect, () => setShowLineConnect(false));
+  useBackHandler(showLineConnect, () => {
+    setShowLineConnect(false);
+    if (initialModal === 'line') onConsumeInitialModal?.();
+  });
 
   useEffect(() => {
-    if (initialModal === 'packages' && !pkgLoading) {
+    if (initialModal === 'packages') {
       setShowPackages(true);
-      onConsumeInitialModal?.();
-    } else if (initialModal === 'line' && !pkgLoading) {
+    } else if (initialModal === 'line') {
       setShowLineConnect(true);
-      onConsumeInitialModal?.();
     }
-  }, [initialModal, pkgLoading, onConsumeInitialModal]);
+  }, [initialModal]);
 
   const expiresAt = subscription?.expires_at ? new Date(subscription.expires_at) : null;
   const daysLeft = expiresAt ? Math.max(0, Math.ceil((expiresAt - new Date()) / (1000 * 60 * 60 * 24))) : null;
@@ -266,6 +270,7 @@ const ScreenMe = ({ onOpenAdmin, onOpenOnboarding, showNotification, initialModa
         <ScreenPackages
           onClose={() => {
             setShowPackages(false);
+            if (initialModal === 'packages') onConsumeInitialModal?.();
             fetchSubscription?.({ silent: true });
           }}
           showNotification={showNotification}
@@ -285,7 +290,10 @@ const ScreenMe = ({ onOpenAdmin, onOpenOnboarding, showNotification, initialModa
       )}
       {showLineConnect && (
         <LineConnectModal
-          onClose={() => setShowLineConnect(false)}
+          onClose={() => {
+            setShowLineConnect(false);
+            if (initialModal === 'line') onConsumeInitialModal?.();
+          }}
           showNotification={showNotification}
           onOpenPackages={() => setShowPackages(true)}
         />
