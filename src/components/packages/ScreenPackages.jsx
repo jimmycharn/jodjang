@@ -735,7 +735,11 @@ const ScreenPackages = ({ onClose, showNotification }) => {
                       <span className="px-2 py-0.5 rounded-lg bg-green-500/20 text-green-400 text-[0.6875rem] font-black">คุ้มสุด</span>
                     )}
                   </div>
-                  <p className="text-xs text-gray-500 font-bold">{pkg.description}</p>
+                  <p className="text-xs text-gray-500 font-bold">
+                    {hasDualBilling && activeCycle === 'yearly' && features.yearly_description
+                      ? features.yearly_description
+                      : pkg.description}
+                  </p>
                 </div>
               </div>
 

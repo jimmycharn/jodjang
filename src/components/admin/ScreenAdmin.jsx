@@ -136,6 +136,7 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
       billing_cycle: 'days',
       enable_yearly_option: false,
       yearly_price: '',
+      yearly_description: '',
       fallback_package_id: '',
       feature_expiry_mode: {},
       feature_days: {}
@@ -1142,6 +1143,7 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
                   billing_cycle: 'days',
                   enable_yearly_option: false,
                   yearly_price: '',
+                  yearly_description: '',
                   fallback_package_id: '',
                   feature_expiry_mode: {},
                   feature_days: {}
@@ -1272,6 +1274,7 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
                           billing_cycle: rawFeatures.billing_cycle || 'days',
                           enable_yearly_option: Boolean(rawFeatures.enable_yearly_option),
                           yearly_price: rawFeatures.yearly_price ? String(rawFeatures.yearly_price) : '',
+                          yearly_description: rawFeatures.yearly_description || '',
                           fallback_package_id: rawFeatures.fallback_package_id || '',
                           feature_expiry_mode: rawFeatures.feature_expiry_mode || {},
                           feature_days: rawFeatures.feature_days || {}
@@ -1385,6 +1388,15 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
                             <p className="text-[0.6875rem] text-gray-400 font-bold">
                               * สมาชิกที่เลือกรายเดือน จะหมดอายุในวันที่เดียวกันของเดือนถัดไปอัตโนมัติ
                             </p>
+                            <label className="text-[0.6875rem] font-black text-gray-400 uppercase tracking-widest block pt-1">
+                              คำอธิบาย (รายเดือน)
+                            </label>
+                            <input
+                              value={pkgForm.description}
+                              onChange={e => setPkgForm({ ...pkgForm, description: e.target.value })}
+                              className="w-full p-3.5 bg-white/5 border border-white/10 rounded-xl outline-none font-bold text-sm text-white focus:border-gold-primary/30 transition-all"
+                              placeholder="เช่น ใช้งานเต็มรูปแบบ 1 เดือน"
+                            />
                           </div>
                         ) : (
                           <div className="space-y-1.5">
@@ -1408,6 +1420,21 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
                             <p className="text-[0.6875rem] text-gray-400 font-bold">
                               * สมาชิกที่เลือกรายปี จะหมดอายุในวันที่เดียวกันของปีถัดไปอัตโนมัติ
                             </p>
+                            <label className="text-[0.6875rem] font-black text-gray-400 uppercase tracking-widest block pt-1">
+                              คำอธิบาย (รายปี)
+                            </label>
+                            <input
+                              value={pkgForm.features?.yearly_description ?? ''}
+                              onChange={e => setPkgForm({
+                                ...pkgForm,
+                                features: {
+                                  ...pkgForm.features,
+                                  yearly_description: e.target.value
+                                }
+                              })}
+                              className="w-full p-3.5 bg-white/5 border border-white/10 rounded-xl outline-none font-bold text-sm text-white focus:border-gold-primary/30 transition-all"
+                              placeholder="เช่น ใช้งานเต็มรูปแบบ 1 ปี ประหยัดคุ้มสุด"
+                            />
                           </div>
                         )}
 
@@ -1498,10 +1525,12 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
                       </div>
                     </>
                   )}
-                  <div>
-                    <label className="text-[0.6875rem] font-black text-gray-500 uppercase tracking-widest mb-1 block">คำอธิบาย</label>
-                    <input value={pkgForm.description} onChange={e => setPkgForm({ ...pkgForm, description: e.target.value })} className="w-full p-4 bg-white/5 border border-white/10 rounded-2xl outline-none font-black text-white focus:border-gold-primary/30 transition-all" placeholder="คำอธิบายแพ็คเกจ" />
-                  </div>
+                  {!pkgForm.features?.enable_yearly_option && (
+                    <div>
+                      <label className="text-[0.6875rem] font-black text-gray-500 uppercase tracking-widest mb-1 block">คำอธิบาย</label>
+                      <input value={pkgForm.description} onChange={e => setPkgForm({ ...pkgForm, description: e.target.value })} className="w-full p-4 bg-white/5 border border-white/10 rounded-2xl outline-none font-black text-white focus:border-gold-primary/30 transition-all" placeholder="คำอธิบายแพ็คเกจ" />
+                    </div>
+                  )}
                   <div className="space-y-3">
                     <label className="text-[0.6875rem] font-black text-gray-500 uppercase tracking-widest block">การแสดงผล & ค่าเริ่มต้น</label>
                     <div className="flex items-center justify-between">
