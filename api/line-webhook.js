@@ -436,6 +436,80 @@ const buildHelpFlex = (bannerText = '') => ({
   }
 });
 
+const buildUpgradeFlex = ({ title, reason }) => ({
+  type: 'flex',
+  altText: reason || 'อัปเกรดแพ็คเกจเพื่อใช้งาน LINE OA Bot',
+  contents: {
+    type: 'bubble',
+    size: 'giga',
+    header: {
+      type: 'box',
+      layout: 'vertical',
+      backgroundColor: '#141414',
+      paddingAll: '16px',
+      contents: [
+        { type: 'text', text: 'JODJANG PRO', color: '#D4AF37', weight: 'bold', size: 'xs' },
+        {
+          type: 'text',
+          text: title || 'อัปเกรดแพ็คเกจเพื่อใช้ LINE Bot',
+          color: '#FFFFFF',
+          weight: 'bold',
+          size: 'md',
+          margin: 'xs',
+          wrap: true
+        }
+      ]
+    },
+    body: {
+      type: 'box',
+      layout: 'vertical',
+      spacing: 'md',
+      paddingAll: '16px',
+      contents: [
+        {
+          type: 'text',
+          text: reason || 'แพ็คเกจปัจจุบันของคุณยังไม่รองรับ LINE OA Bot กรุณาอัปเกรดแพ็คเกจเพื่อปลดล็อกฟีเจอร์นี้ครับ',
+          size: 'xs',
+          color: '#374151',
+          wrap: true
+        },
+        {
+          type: 'box',
+          layout: 'vertical',
+          spacing: 'xs',
+          backgroundColor: '#FEF9E7',
+          cornerRadius: '10px',
+          paddingAll: '12px',
+          contents: [
+            { type: 'text', text: 'สิ่งที่ได้รับเมื่ออัปเกรด:', weight: 'bold', size: 'xs', color: '#92400E' },
+            { type: 'text', text: '• พิมพ์จดรายรับ-รายจ่ายในแชท LINE ได้ทันที', size: 'xs', color: '#4B5563', wrap: true },
+            { type: 'text', text: '• โยนรูปสลิป/ใบเสร็จ ให้ AI อ่านและบันทึกอัตโนมัติ', size: 'xs', color: '#4B5563', wrap: true },
+            { type: 'text', text: '• สลับกระเป๋าเงินหลัก & ดูสรุปยอดในแชทได้เลย', size: 'xs', color: '#4B5563', wrap: true }
+          ]
+        }
+      ]
+    },
+    footer: {
+      type: 'box',
+      layout: 'vertical',
+      paddingAll: '12px',
+      contents: [
+        {
+          type: 'button',
+          style: 'primary',
+          color: '#D4AF37',
+          height: 'sm',
+          action: {
+            type: 'uri',
+            label: 'ดูแพ็คเกจเพื่ออัปเกรด',
+            uri: `${APP_URL}/?tab=me&open=packages`
+          }
+        }
+      ]
+    }
+  }
+});
+
 const buildWalletsFlex = ({ wallets, activeWalletId, balancesById, canEditWallets = true }) => {
   const walletRows = wallets.slice(0, 12).map((w) => {
     const isCurrent = w.id === activeWalletId;
@@ -636,7 +710,9 @@ const checkLineBotAccess = async (supabaseAdmin, profile) => {
   if (!enabled) {
     return {
       ok: false,
-      error: 'แพ็คเกจปัจจุบันของคุณยังไม่รองรับ LINE OA Bot\nอัปเกรดแพ็คเกจได้ที่แอป Jodjang เพื่อใช้งานจดผ่านแชท LINE ครับ'
+      needsUpgrade: true,
+      title: 'แพ็คเกจปัจจุบันไม่รองรับ LINE Bot',
+      error: `แพ็คเกจ "${currentPkg?.name || 'ฟรี'}" ยังไม่รองรับ LINE OA Bot อัปเกรดแพ็คเกจในแอปเพื่อจดและส่งสลิปผ่านแชท LINE ได้ทันทีครับ`
     };
   }
 
@@ -651,7 +727,9 @@ const checkLineBotAccess = async (supabaseAdmin, profile) => {
     if (!isNaN(startMs) && nowMs > startMs + limitDays * 24 * 60 * 60 * 1000) {
       return {
         ok: false,
-        error: 'สิทธิ์ทดลองใช้ LINE OA Bot หมดอายุแล้ว กรุณาอัปเกรดแพ็คเกจในแอป Jodjang ครับ'
+        needsUpgrade: true,
+        title: 'สิทธิ์ทดลองใช้ LINE Bot หมดอายุแล้ว',
+        error: 'สิทธิ์ทดลองใช้งาน LINE OA Bot ของคุณครบกำหนดแล้ว อัปเกรดแพ็คเกจในแอปเพื่อใช้งานต่อได้เลยครับ'
       };
     }
   }
@@ -936,7 +1014,11 @@ export default async function handler(req, res) {
 
           const access = await checkLineBotAccess(supabaseAdmin, profile);
           if (!access.ok) {
-            await replyLine(replyToken, access.error, accessToken);
+            await replyLine(
+              replyToken,
+              access.needsUpgrade ? buildUpgradeFlex({ title: access.title, reason: access.error }) : access.error,
+              accessToken
+            );
             continue;
           }
 
@@ -1043,7 +1125,11 @@ export default async function handler(req, res) {
       // 5. Check package entitlement for line_bot
       const access = await checkLineBotAccess(supabaseAdmin, profile);
       if (!access.ok) {
-        await replyLine(replyToken, access.error, accessToken);
+        await replyLine(
+          replyToken,
+          access.needsUpgrade ? buildUpgradeFlex({ title: access.title, reason: access.error }) : access.error,
+          accessToken
+        );
         continue;
       }
 
