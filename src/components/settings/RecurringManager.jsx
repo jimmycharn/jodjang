@@ -2,7 +2,8 @@ import { useState, useRef } from 'react';
 import { useData } from '../../context/DataContext';
 import { usePackage } from '../../context/PackageContext';
 import { Icons } from '../ui/Icons';
-import { formatCurrency, generateId, filterCategoriesForWallet, getPrimaryWalletId, isWalletLocked } from '../../lib/utils';
+import ThaiDateInput from '../ui/ThaiDateInput';
+import { formatCurrency, formatThaiDate, toLocalDateString, generateId, filterCategoriesForWallet, getPrimaryWalletId, isWalletLocked } from '../../lib/utils';
 import { useBackHandler } from '../../hooks/useBackHandler';
 
 const RecurringManager = ({ onClose, showNotification, requestConfirm }) => {
@@ -23,6 +24,9 @@ const RecurringManager = ({ onClose, showNotification, requestConfirm }) => {
   const [name, setName] = useState('');
   const [amount, setAmount] = useState('');
   const [dayOfMonth, setDayOfMonth] = useState('1');
+  const [startDate, setStartDate] = useState('');
+  const [hasEndDate, setHasEndDate] = useState(false);
+  const [endDate, setEndDate] = useState('');
   const [note, setNote] = useState('');
   const [categoryId, setCategoryId] = useState('');
   const [walletId, setWalletId] = useState('');
@@ -94,6 +98,9 @@ const RecurringManager = ({ onClose, showNotification, requestConfirm }) => {
       setName(item.name || '');
       setAmount(String(item.amount || ''));
       setDayOfMonth(String(item.dayOfMonth || 1));
+      setStartDate(item.startDate || '');
+      setHasEndDate(Boolean(item.endDate));
+      setEndDate(item.endDate || '');
       setNote(item.note || '');
       setCategoryId(item.categoryId || '');
       const itemWalId = item.walletId || primaryWalletId;
@@ -105,6 +112,9 @@ const RecurringManager = ({ onClose, showNotification, requestConfirm }) => {
       setName('');
       setAmount('');
       setDayOfMonth('1');
+      setStartDate(toLocalDateString(new Date()));
+      setHasEndDate(false);
+      setEndDate('');
       setNote('');
       const firstCat = filterCategoriesForWallet(categories, defaultWalletId, defaultType)[0];
       setCategoryId(firstCat?.id || '');
@@ -146,6 +156,15 @@ const RecurringManager = ({ onClose, showNotification, requestConfirm }) => {
       return;
     }
 
+    if (hasEndDate && !endDate) {
+      showNotification?.('กรุณาระบุวันที่สิ้นสุด หรือเลือก "ทำไปเรื่อยๆ"', 'error');
+      return;
+    }
+    if (hasEndDate && startDate && endDate && endDate < startDate) {
+      showNotification?.('วันที่สิ้นสุดต้องไม่น้อยกว่าวันที่เริ่มต้น', 'error');
+      return;
+    }
+
     setSaving(true);
     const item = {
       id: editing ? editing.id : 'rec_' + generateId(),
@@ -153,6 +172,8 @@ const RecurringManager = ({ onClose, showNotification, requestConfirm }) => {
       type,
       amount: amountNum,
       dayOfMonth: dayNum,
+      startDate: startDate || '',
+      endDate: hasEndDate ? (endDate || '') : '',
       note: note.trim(),
       categoryId: categoryId || null,
       walletId: targetWalletId,
@@ -287,17 +308,34 @@ const RecurringManager = ({ onClose, showNotification, requestConfirm }) => {
                         openEditor(item);
                       }}
                     >
-                      <div className="flex items-center gap-2 mb-1">
+                      <div className="flex items-center gap-2 mb-1 flex-wrap">
                         <span className={`px-2 py-0.5 rounded-lg text-[0.6875rem] font-black ${item.type === 'income' ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'}`}>
                           {item.type === 'income' ? 'รายรับ' : 'รายจ่าย'}
                         </span>
                         <span className="text-[0.6875rem] font-bold text-gold-primary">
                           {Number(item.dayOfMonth) >= 31 ? 'ทุกสิ้นเดือน' : `ทุกวันที่ ${item.dayOfMonth}`}
                         </span>
+                        {(() => {
+                          const todayIso = toLocalDateString(new Date());
+                          if (item.endDate && todayIso > item.endDate) {
+                            return <span className="px-1.5 py-0.5 rounded bg-gray-500/20 text-gray-400 text-[0.625rem] font-black">ครบกำหนดแล้ว</span>;
+                          }
+                          if (item.startDate && todayIso < item.startDate) {
+                            return <span className="px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-400 text-[0.625rem] font-black">รอเริ่ม</span>;
+                          }
+                          return null;
+                        })()}
                       </div>
                       <div className="font-black text-white text-sm truncate">{item.name}</div>
                       {item.note && item.note.trim() && item.note.trim() !== item.name?.trim() && (
                         <div className="text-xs text-gray-400 font-bold truncate mt-0.5">{item.note}</div>
+                      )}
+                      {(item.startDate || item.endDate) && (
+                        <div className="text-[0.6875rem] text-gray-400 font-bold mt-1">
+                          {item.startDate ? `เริ่ม ${formatThaiDate(item.startDate)}` : 'เริ่มทันที'}
+                          {' • '}
+                          {item.endDate ? `สิ้นสุด ${formatThaiDate(item.endDate)}` : 'ทำไปเรื่อยๆ'}
+                        </div>
                       )}
                       <div className="text-xs text-gray-500 font-bold mt-1 flex items-center gap-1.5 flex-wrap">
                         <span>{cat?.name || 'ไม่ระบุหมวด'} • {wal?.name || 'ไม่ระบุกระเป๋า'}</span>
@@ -446,6 +484,45 @@ const RecurringManager = ({ onClose, showNotification, requestConfirm }) => {
                     <option key={c.id} value={c.id} className="bg-[#1a1a1a]">{c.name}</option>
                   ))}
                 </select>
+              </div>
+
+              {/* Start & End Date Controls */}
+              <div className="p-3 rounded-xl bg-white/[0.03] border border-white/10 space-y-2.5">
+                <div>
+                  <label className="text-xs font-black text-gray-500 uppercase tracking-wider ml-1">วันที่เริ่มต้น</label>
+                  <ThaiDateInput
+                    value={startDate}
+                    onChange={setStartDate}
+                    className="w-full mt-1 p-3 bg-white/5 border border-white/10 rounded-xl text-white font-bold text-xs"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-xs font-black text-gray-500 uppercase tracking-wider ml-1 block">วันที่สิ้นสุด</label>
+                  <div className="grid grid-cols-2 gap-1.5 bg-white/5 p-1 rounded-xl border border-white/10">
+                    <button
+                      type="button"
+                      onClick={() => { setHasEndDate(false); setEndDate(''); }}
+                      className={`py-2 rounded-lg text-xs font-black transition-all ${!hasEndDate ? 'gold-bg text-black shadow-sm' : 'text-gray-400 hover:text-white'}`}
+                    >
+                      ทำไปเรื่อยๆ
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setHasEndDate(true)}
+                      className={`py-2 rounded-lg text-xs font-black transition-all ${hasEndDate ? 'gold-bg text-black shadow-sm' : 'text-gray-400 hover:text-white'}`}
+                    >
+                      กำหนดวันสิ้นสุด
+                    </button>
+                  </div>
+                  {hasEndDate && (
+                    <ThaiDateInput
+                      value={endDate}
+                      onChange={setEndDate}
+                      className="w-full p-3 bg-white/5 border border-white/10 rounded-xl text-white font-bold text-xs"
+                    />
+                  )}
+                </div>
               </div>
 
               {/* Note / Details (recorded into the generated transaction's note) */}

@@ -62,6 +62,9 @@ export function computeFinancialInsights({
       if (activeWalletId !== 'all' && r.walletId !== activeWalletId) continue;
       if (r.lastGeneratedMonth === currentMonthKey) continue;
       const effDay = Math.min(Number(r.dayOfMonth) || 1, daysInMonth);
+      const scheduledDate = `${currentMonthKey}-${String(effDay).padStart(2, '0')}`;
+      if (r.startDate && scheduledDate < r.startDate) continue;
+      if (r.endDate && scheduledDate > r.endDate) continue;
       const daysUntil = effDay - today.getDate();
       if (daysUntil > 0) {
         if (r.type === 'income') upcomingRecurringIncome += Number(r.amount || 0);

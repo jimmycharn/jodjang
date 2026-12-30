@@ -136,13 +136,17 @@ export const DataProvider = ({ children }) => {
       // Auto-generate any due recurring transactions for the current month
       if (recRes.data && !recRes.error) {
         let localRecNotes = {};
+        let localRecDates = {};
         try { localRecNotes = JSON.parse(localStorage.getItem('recurring_notes') || '{}'); } catch { localRecNotes = {}; }
+        try { localRecDates = JSON.parse(localStorage.getItem('recurring_dates') || '{}'); } catch { localRecDates = {}; }
         const mappedRec = recRes.data.map(r => ({
           ...r,
           categoryId: r.category_id,
           walletId: r.wallet_id,
           dayOfMonth: r.day_of_month,
           note: r.note ?? localRecNotes[r.id] ?? '',
+          startDate: r.start_date ?? localRecDates[r.id]?.startDate ?? '',
+          endDate: r.end_date ?? localRecDates[r.id]?.endDate ?? '',
           isActive: r.is_active !== false,
           lastGeneratedMonth: r.last_generated_month
         }));
@@ -161,7 +165,11 @@ export const DataProvider = ({ children }) => {
           // Pause auto-generation for secondary wallets that are locked under the user's current package
           if (!pkgLoading && isWalletLocked(item.walletId, rawWallets, pkgFeatures)) return false;
           const effectiveDay = Math.min(item.dayOfMonth, daysInCurrentMonth);
-          return todayDay >= effectiveDay;
+          if (todayDay < effectiveDay) return false;
+          const txDate = `${currentMonthStr}-${String(effectiveDay).padStart(2, '0')}`;
+          if (item.startDate && txDate < item.startDate) return false;
+          if (item.endDate && txDate > item.endDate) return false;
+          return true;
         });
 
         if (dueItems.length > 0) {
@@ -568,6 +576,8 @@ export const DataProvider = ({ children }) => {
     if (!user) return { success: false };
     try {
       const cleanNote = (item.note || '').trim();
+      const cleanStart = item.startDate || null;
+      const cleanEnd = item.endDate || null;
       const row = {
         id: item.id,
         user_id: user.id,
@@ -578,15 +588,20 @@ export const DataProvider = ({ children }) => {
         wallet_id: item.walletId || null,
         day_of_month: Number(item.dayOfMonth),
         note: cleanNote,
+        start_date: cleanStart,
+        end_date: cleanEnd,
         is_active: item.isActive !== false,
         last_generated_month: item.lastGeneratedMonth || null
       };
 
-      // Cache note locally as fallback if DB column hasn't been migrated yet
+      // Cache note & dates locally as fallback if DB columns haven't been migrated yet
       try {
         const cached = JSON.parse(localStorage.getItem('recurring_notes') || '{}');
         cached[item.id] = cleanNote;
         localStorage.setItem('recurring_notes', JSON.stringify(cached));
+        const cachedDates = JSON.parse(localStorage.getItem('recurring_dates') || '{}');
+        cachedDates[item.id] = { startDate: cleanStart || '', endDate: cleanEnd || '' };
+        localStorage.setItem('recurring_dates', JSON.stringify(cachedDates));
       } catch {
         // ignore storage errors
       }
@@ -595,11 +610,11 @@ export const DataProvider = ({ children }) => {
         ? await supabase.from('recurring_transactions').update(row).eq('id', item.id).eq('user_id', user.id)
         : await supabase.from('recurring_transactions').insert(row);
 
-      if (error && /column.*note/i.test(error.message || '')) {
-        const { note: _ignored, ...rowWithoutNote } = row;
+      if (error && /column.*(note|start_date|end_date)/i.test(error.message || '')) {
+        const { note: _n, start_date: _s, end_date: _e, ...rowMinimal } = row;
         const retry = isEdit
-          ? await supabase.from('recurring_transactions').update(rowWithoutNote).eq('id', item.id).eq('user_id', user.id)
-          : await supabase.from('recurring_transactions').insert(rowWithoutNote);
+          ? await supabase.from('recurring_transactions').update(rowMinimal).eq('id', item.id).eq('user_id', user.id)
+          : await supabase.from('recurring_transactions').insert(rowMinimal);
         error = retry.error;
       }
 
