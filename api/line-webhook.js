@@ -353,7 +353,7 @@ const buildHelpFlex = (bannerText = '') => ({
   altText: bannerText || 'วิธีใช้งาน Jodjang LINE Bot',
   contents: {
     type: 'bubble',
-    size: 'kilo',
+    size: 'giga',
     header: {
       type: 'box',
       layout: 'vertical',
