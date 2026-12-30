@@ -87,6 +87,9 @@ function App() {
   const [globalSlipProgress, setGlobalSlipProgress] = useState(null);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [historySelectMode, setHistorySelectMode] = useState(false);
+  const [pendingSettingsModal, setPendingSettingsModal] = useState(() => {
+    try { return new URLSearchParams(window.location.search).get('open') || ''; } catch { return ''; }
+  });
 
   // Capture ?ref=CODE from URL so it persists through login/signup into Onboarding
   useEffect(() => {
@@ -624,13 +627,36 @@ function App() {
           <ScreenSavings requestConfirm={requestConfirm} showNotification={showNotification} />
         )}
         {activeTab === 'settings' && (
-          <ScreenSettings showNotification={showNotification} requestConfirm={requestConfirm} />
+          <ScreenSettings
+            showNotification={showNotification}
+            requestConfirm={requestConfirm}
+            initialModal={pendingSettingsModal}
+            onConsumeInitialModal={() => {
+              setPendingSettingsModal('');
+              try {
+                const url = new URL(window.location.href);
+                url.searchParams.delete('open');
+                url.searchParams.delete('tab');
+                window.history.replaceState({}, '', url.pathname + url.search);
+              } catch { /* ignore */ }
+            }}
+          />
         )}
         {activeTab === 'me' && (
           <ScreenMe
             onOpenAdmin={() => setShowAdmin(true)}
             onOpenOnboarding={() => setShowOnboarding(true)}
             showNotification={showNotification}
+            initialModal={pendingSettingsModal}
+            onConsumeInitialModal={() => {
+              setPendingSettingsModal('');
+              try {
+                const url = new URL(window.location.href);
+                url.searchParams.delete('open');
+                url.searchParams.delete('tab');
+                window.history.replaceState({}, '', url.pathname + url.search);
+              } catch { /* ignore */ }
+            }}
           />
         )}
         {activeTab === 'admin' && isAdmin && (

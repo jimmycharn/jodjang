@@ -12,7 +12,7 @@ import SupportFeedbackModal from './SupportFeedbackModal';
 import LineConnectModal from './LineConnectModal';
 import { useBackHandler } from '../../hooks/useBackHandler';
 
-const ScreenMe = ({ onOpenAdmin, onOpenOnboarding, showNotification }) => {
+const ScreenMe = ({ onOpenAdmin, onOpenOnboarding, showNotification, initialModal, onConsumeInitialModal }) => {
   const { user, logout, isAdmin } = useAuth();
   const { currentPackage, subscription, isPremium } = usePackage();
   const [showPackages, setShowPackages] = useState(false);
@@ -42,6 +42,16 @@ const ScreenMe = ({ onOpenAdmin, onOpenOnboarding, showNotification }) => {
   useBackHandler(showPaymentHistory, () => setShowPaymentHistory(false));
   useBackHandler(showSupport, () => setShowSupport(false));
   useBackHandler(showLineConnect, () => setShowLineConnect(false));
+
+  useEffect(() => {
+    if (initialModal === 'packages') {
+      setShowPackages(true);
+      onConsumeInitialModal?.();
+    } else if (initialModal === 'line') {
+      setShowLineConnect(true);
+      onConsumeInitialModal?.();
+    }
+  }, [initialModal, onConsumeInitialModal]);
 
   const expiresAt = subscription?.expires_at ? new Date(subscription.expires_at) : null;
   const daysLeft = expiresAt ? Math.max(0, Math.ceil((expiresAt - new Date()) / (1000 * 60 * 60 * 24))) : null;

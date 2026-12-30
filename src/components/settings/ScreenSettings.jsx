@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useTheme } from '../../context/ThemeContext';
 import { usePackage } from '../../context/PackageContext';
 import { Icons } from '../ui/Icons';
@@ -8,13 +8,24 @@ import TransferModal from './TransferModal';
 import ExportModal from './ExportModal';
 import { useBackHandler } from '../../hooks/useBackHandler';
 
-const ScreenSettings = ({ showNotification, requestConfirm }) => {
+const ScreenSettings = ({ showNotification, requestConfirm, initialModal, onConsumeInitialModal }) => {
   const { theme, toggleTheme, fontScale, setFontScale } = useTheme();
   const { features: pkgFeatures } = usePackage();
   const [showCategoryManager, setShowCategoryManager] = useState(false);
   const [showWalletManager, setShowWalletManager] = useState(false);
   const [showTransferModal, setShowTransferModal] = useState(false);
   const [showExportModal, setShowExportModal] = useState(false);
+
+  useEffect(() => {
+    if (initialModal === 'wallets') {
+      if (pkgFeatures.wallet_edit) {
+        setShowWalletManager(true);
+      } else {
+        showNotification?.('อัปเกรดแพ็คเกจเพื่อเพิ่มและจัดการกระเป๋าเงินหลายใบครับ', 'warning');
+      }
+      onConsumeInitialModal?.();
+    }
+  }, [initialModal, pkgFeatures.wallet_edit, onConsumeInitialModal, showNotification]);
 
   useBackHandler(showCategoryManager, () => setShowCategoryManager(false));
   useBackHandler(showWalletManager, () => setShowWalletManager(false));

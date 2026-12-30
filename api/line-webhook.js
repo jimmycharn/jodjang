@@ -143,7 +143,7 @@ const buildTxFlex = ({ type, amount, note, categoryName, walletName, date, isSli
     altText: `${title} ${sign}${formatBaht(amount)} (${note})`,
     contents: {
       type: 'bubble',
-      size: 'kilo',
+      size: 'giga',
       header: {
         type: 'box',
         layout: 'vertical',
@@ -210,7 +210,7 @@ const buildSummaryFlex = ({ todayDate, todayIn, todayOut, monthIn, monthOut }) =
     altText: `สรุปยอด ${formatThaiDateShort(todayDate)} สุทธิเดือนนี้ ${netText}`,
     contents: {
       type: 'bubble',
-      size: 'kilo',
+      size: 'giga',
       header: {
         type: 'box',
         layout: 'vertical',
@@ -254,6 +254,99 @@ const buildSummaryFlex = ({ todayDate, todayIn, todayOut, monthIn, monthOut }) =
     }
   };
 };
+
+const buildWelcomeFlex = (isFollow = true) => ({
+  type: 'flex',
+  altText: isFollow
+    ? 'ยินดีต้อนรับสู่ Jodjang (จดจัง) — สมัครหรือเชื่อมต่อบัญชีเพื่อเริ่มจดผ่าน LINE'
+    : 'ยังไม่ได้เชื่อมต่อบัญชี Jodjang — กดเพื่อสมัครหรือรับรหัสเชื่อม LINE',
+  contents: {
+    type: 'bubble',
+    size: 'giga',
+    header: {
+      type: 'box',
+      layout: 'vertical',
+      backgroundColor: '#141414',
+      paddingAll: '16px',
+      contents: [
+        { type: 'text', text: 'JODJANG • จดจัง', color: '#D4AF37', weight: 'bold', size: 'xs' },
+        {
+          type: 'text',
+          text: isFollow ? 'ยินดีต้อนรับสู่ จดจัง LINE Bot!' : 'เชื่อมต่อบัญชีเพื่อเริ่มใช้งาน',
+          color: '#FFFFFF',
+          weight: 'bold',
+          size: 'lg',
+          margin: 'xs',
+          wrap: true
+        },
+        {
+          type: 'text',
+          text: 'พิมพ์จดรายรับ-รายจ่าย • โยนสลิป AI • ดูสรุปยอดได้ทันทีในแชทนี้',
+          color: '#9CA3AF',
+          size: 'xs',
+          margin: 'xs',
+          wrap: true
+        }
+      ]
+    },
+    body: {
+      type: 'box',
+      layout: 'vertical',
+      spacing: 'md',
+      paddingAll: '16px',
+      contents: [
+        {
+          type: 'box',
+          layout: 'vertical',
+          spacing: 'xs',
+          contents: [
+            { type: 'text', text: '1. ยังไม่มีบัญชีจดจัง?', weight: 'bold', size: 'xs', color: '#111827' },
+            { type: 'text', text: 'กดปุ่ม "เปิดแอป / สมัครฟรี" ด้านล่างเพื่อสร้างบัญชีใช้งานฟรี', size: 'xs', color: '#4B5563', wrap: true }
+          ]
+        },
+        {
+          type: 'box',
+          layout: 'vertical',
+          spacing: 'xs',
+          contents: [
+            { type: 'text', text: '2. มีบัญชีอยู่แล้ว?', weight: 'bold', size: 'xs', color: '#111827' },
+            { type: 'text', text: 'กดปุ่ม "เชื่อมต่อบัญชี LINE" แล้วกดสร้างรหัส 6 หลัก (เช่น LINE-123456)', size: 'xs', color: '#4B5563', wrap: true }
+          ]
+        },
+        {
+          type: 'box',
+          layout: 'vertical',
+          spacing: 'xs',
+          contents: [
+            { type: 'text', text: '3. ส่งรหัสมาที่แชทนี้', weight: 'bold', size: 'xs', color: '#111827' },
+            { type: 'text', text: 'วางรหัส LINE-XXXXXX ส่งให้บอท ระบบจะเชื่อมบัญชีให้อัตโนมัติทันที', size: 'xs', color: '#4B5563', wrap: true }
+          ]
+        }
+      ]
+    },
+    footer: {
+      type: 'box',
+      layout: 'vertical',
+      spacing: 'sm',
+      paddingAll: '12px',
+      contents: [
+        {
+          type: 'button',
+          style: 'primary',
+          color: '#D4AF37',
+          height: 'sm',
+          action: { type: 'uri', label: 'เปิดแอป / สมัครฟรี', uri: APP_URL }
+        },
+        {
+          type: 'button',
+          style: 'secondary',
+          height: 'sm',
+          action: { type: 'uri', label: 'เชื่อมต่อบัญชี LINE', uri: `${APP_URL}/?tab=me&open=line` }
+        }
+      ]
+    }
+  }
+});
 
 const buildHelpFlex = (bannerText = '') => ({
   type: 'flex',
@@ -343,7 +436,7 @@ const buildHelpFlex = (bannerText = '') => ({
   }
 });
 
-const buildWalletsFlex = ({ wallets, activeWalletId, balancesById }) => {
+const buildWalletsFlex = ({ wallets, activeWalletId, balancesById, canEditWallets = true }) => {
   const walletRows = wallets.slice(0, 12).map((w) => {
     const isCurrent = w.id === activeWalletId;
     const bal = Number(balancesById[w.id] || 0);
@@ -412,7 +505,7 @@ const buildWalletsFlex = ({ wallets, activeWalletId, balancesById }) => {
               flex: 0,
               action: {
                 type: 'postback',
-                label: 'เลือกใช้',
+                label: 'เลือก',
                 data: `set_wallet:${w.id}`,
                 displayText: `สลับกระเป๋าเป็น ${w.name}`
               }
@@ -426,7 +519,7 @@ const buildWalletsFlex = ({ wallets, activeWalletId, balancesById }) => {
     altText: 'รายการกระเป๋าเงินของคุณ (เลือกกระเป๋าหลักสำหรับ LINE Bot)',
     contents: {
       type: 'bubble',
-      size: 'kilo',
+      size: 'giga',
       header: {
         type: 'box',
         layout: 'vertical',
@@ -450,15 +543,34 @@ const buildWalletsFlex = ({ wallets, activeWalletId, balancesById }) => {
       footer: {
         type: 'box',
         layout: 'vertical',
-        paddingAll: '10px',
-        contents: [
-          {
-            type: 'button',
-            style: 'secondary',
-            height: 'sm',
-            action: { type: 'uri', label: 'จัดการกระเป๋าในแอป', uri: APP_URL }
-          }
-        ]
+        spacing: 'sm',
+        paddingAll: '12px',
+        contents: canEditWallets
+          ? [
+              {
+                type: 'button',
+                style: 'secondary',
+                height: 'sm',
+                action: { type: 'uri', label: 'จัดการกระเป๋าในแอป', uri: `${APP_URL}/?tab=settings&open=wallets` }
+              }
+            ]
+          : [
+              {
+                type: 'text',
+                text: 'แพ็คเกจปัจจุบันใช้ได้ 1 กระเป๋า อัปเกรดแพ็คเกจเพื่อเพิ่มและสลับใช้งานหลายกระเป๋าได้ครับ',
+                size: 'xxs',
+                color: '#6B7280',
+                wrap: true,
+                align: 'center'
+              },
+              {
+                type: 'button',
+                style: 'primary',
+                color: '#D4AF37',
+                height: 'sm',
+                action: { type: 'uri', label: 'ดูแพ็คเกจเพื่ออัปเกรด', uri: `${APP_URL}/?tab=me&open=packages` }
+              }
+            ]
       }
     }
   };
@@ -802,11 +914,7 @@ export default async function handler(req, res) {
     try {
       // 1. Follow event (user adds @jodjang as friend)
       if (event.type === 'follow') {
-        await replyLine(
-          replyToken,
-          `ยินดีต้อนรับสู่ จดจัง (Jodjang) LINE Bot!\n\nเชื่อมต่อบัญชีเพื่อเริ่มจดผ่านไลน์:\n1. เปิดแอป Jodjang → แท็บ "ฉัน" → "เชื่อมต่อ LINE OA"\n2. กดสร้างรหัส 6 หลัก (เช่น LINE-123456)\n3. ส่งรหัสนั้นมาที่แชทนี้ได้เลยครับ`,
-          accessToken
-        );
+        await replyLine(replyToken, buildWelcomeFlex(true), accessToken);
         continue;
       }
 
@@ -922,11 +1030,7 @@ export default async function handler(req, res) {
         .maybeSingle();
 
       if (!profile) {
-        await replyLine(
-          replyToken,
-          `ยังไม่ได้เชื่อมต่อบัญชี Jodjang ครับ\n\nวิธีเชื่อมต่อ:\n1. เปิดแอป Jodjang → แท็บ "ฉัน" → "เชื่อมต่อ LINE OA"\n2. กด "สร้างรหัสเชื่อมต่อ"\n3. ส่งรหัส LINE-XXXXXX มาที่แชทนี้ได้เลยครับ`,
-          accessToken
-        );
+        await replyLine(replyToken, buildWelcomeFlex(false), accessToken);
         continue;
       }
 
@@ -963,7 +1067,8 @@ export default async function handler(req, res) {
           buildWalletsFlex({
             wallets: unlockedWallets,
             activeWalletId: activeW?.id || '',
-            balancesById
+            balancesById,
+            canEditWallets: (access.maxWallets || 1) > 1
           }),
           accessToken
         );
