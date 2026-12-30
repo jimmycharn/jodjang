@@ -285,15 +285,16 @@ const ScreenPackages = ({ onClose, showNotification }) => {
   };
 
   const featureList = [
+    { key: 'app_record', label: 'จดผ่านแอป', icon: <Icons.Edit size={16} /> },
     { key: 'voice', label: 'สั่งงานด้วยเสียง', icon: <Icons.Mic size={16} /> },
     { key: 'slip_reader', label: 'อ่านสลิป/ใบเสร็จ AI', icon: <Icons.ImageIcon size={16} /> },
     { key: 'ai_chat', label: 'แชทถาม AI วิเคราะห์การเงิน', icon: <Icons.Sparkles size={16} /> },
     { key: 'debt_manager', label: 'กู้-ยืม / บริหารหนี้', icon: <Icons.Users size={16} /> },
     { key: 'line_bot', label: 'LINE OA Bot จดผ่านแชทไลน์', icon: <Icons.Sparkles size={16} /> },
     { key: 'max_wallets', label: 'กระเป๋าเงินไม่จำกัด', icon: <Icons.Wallet size={16} /> },
-    { key: 'wallet_edit', label: 'เพิ่ม/ลบ/แก้ไขกระเป๋า', icon: <Icons.Settings size={16} /> },
-    { key: 'csv_export', label: 'ส่งออกข้อมูล CSV', icon: <Icons.Download size={16} /> },
     { key: 'transfer', label: 'โอนเงินระหว่างกระเป๋า', icon: <Icons.TrendingUp size={16} /> },
+    { key: 'wallet_edit', label: 'เพิ่ม/ลบ/แก้ไขกระเป๋า', icon: <Icons.Settings size={16} /> },
+    { key: 'csv_export', label: 'ส่งออกข้อมูล CSV / PDF', icon: <Icons.Download size={16} /> },
   ];
 
   // 1. Success Screen
@@ -770,8 +771,15 @@ const ScreenPackages = ({ onClose, showNotification }) => {
               {/* Features */}
               <div className="space-y-2 border-t border-white/5 pt-4">
                 {featureList.map(feat => {
+                  const hasLineSlip = features.line_bot !== undefined
+                    ? Boolean(features.line_bot)
+                    : Boolean(features.slip_reader !== undefined ? features.slip_reader : features.voice);
                   const enabled =
-                    feat.key === 'max_wallets'
+                    feat.key === 'app_record'
+                      ? true
+                      : feat.key === 'line_bot'
+                      ? true
+                      : feat.key === 'max_wallets'
                       ? (features.max_wallets > 1)
                       : feat.key === 'slip_reader'
                       ? (features.slip_reader !== undefined ? Boolean(features.slip_reader) : Boolean(features.voice))
@@ -779,17 +787,20 @@ const ScreenPackages = ({ onClose, showNotification }) => {
                       ? (features.ai_chat !== undefined ? Boolean(features.ai_chat) : Boolean(features.voice))
                       : feat.key === 'debt_manager'
                       ? (features.debt_manager !== undefined ? Boolean(features.debt_manager) : Boolean(features.wallet_edit))
-                      : feat.key === 'line_bot'
-                      ? (features.line_bot !== undefined ? Boolean(features.line_bot) : Boolean(features.slip_reader !== undefined ? features.slip_reader : features.voice))
                       : Boolean(features[feat.key]);
-                  const limitDays = Number(features.feature_days?.[feat.key]) || 0;
+                  const displayLabel = feat.key === 'line_bot'
+                    ? (hasLineSlip ? 'LINE OA Bot จดผ่านแชท/สลิป/ใบเสร็จ' : 'LINE OA Bot จดผ่านแชทไลน์')
+                    : feat.label;
+                  const limitDays = feat.key === 'line_bot' && !hasLineSlip
+                    ? 0
+                    : (Number(features.feature_days?.[feat.key]) || 0);
                   return (
                     <div key={feat.key} className={`flex items-center gap-3 text-xs font-bold ${enabled ? 'text-white' : 'text-gray-500 opacity-60 line-through'}`}>
                       <span className={enabled ? 'text-green-500' : 'text-gray-500'}>
                         {enabled ? <Icons.Check size={14} /> : <Icons.X size={14} />}
                       </span>
                       <span>
-                        {feat.label}
+                        {displayLabel}
                         {enabled && limitDays > 0 && (
                           <span className="ml-1.5 text-[0.6875rem] font-black text-amber-400">({limitDays} วัน)</span>
                         )}

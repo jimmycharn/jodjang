@@ -1590,10 +1590,10 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
                         { key: 'slip_reader', label: 'อ่านสลิป AI' },
                         { key: 'ai_chat', label: 'แชทถาม AI วิเคราะห์การเงิน' },
                         { key: 'debt_manager', label: 'กู้-ยืม / บริหารหนี้' },
-                        { key: 'line_bot', label: 'LINE OA Bot จดผ่านแชทไลน์' },
+                        { key: 'line_bot', label: 'LINE OA Bot อ่านสลิป/ใบเสร็จ' },
                         { key: 'wallet_edit', label: 'จัดการกระเป๋าเงิน' },
-                        { key: 'csv_export', label: 'ส่งออก CSV' },
                         { key: 'transfer', label: 'โอนเงินระหว่างกระเป๋า' },
+                        { key: 'csv_export', label: 'ส่งออก CSV / PDF' },
                       ].map(f => {
                         const isOn = Boolean(pkgForm.features[f.key]);
                         const featureDays = pkgForm.features.feature_days || {};
