@@ -452,7 +452,7 @@ const ScreenPackages = ({ onClose, showNotification }) => {
         <div className="flex-1 overflow-y-auto px-2.5 sm:px-4 py-3.5 space-y-3.5">
           {isRenewing && hasFutureExpiry && (
             <div className="p-3.5 rounded-xl bg-green-500/10 border border-green-500/25 text-xs font-bold text-green-500 leading-relaxed">
-              ต่ออายุล่วงหน้า: ระบบจะบวกเพิ่ม +{selectedPkg.duration_days} วัน ต่อจากวันหมดอายุเดิม ({currentExpiryDate.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' })}) ให้โดยไม่เสียวันที่เหลือครับ
+              ต่ออายุล่วงหน้า: ระบบจะบวกเพิ่ม {isSelectedYearlyDual ? '1 ปี' : selectedPkg.features?.enable_yearly_option ? '1 เดือน' : `+${selectedPkg.duration_days} วัน`} ต่อจากวันหมดอายุเดิม ({currentExpiryDate.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' })}) ให้โดยไม่เสียวันที่เหลือครับ
             </div>
           )}
           {/* Package Summary */}
@@ -463,7 +463,11 @@ const ScreenPackages = ({ onClose, showNotification }) => {
               </div>
               <div className="min-w-0">
                 <h3 className="text-base font-black text-white break-words">{selectedPkg.name}</h3>
-                <p className="text-xs text-gray-500 font-bold break-words">{selectedPkg.description}</p>
+                <p className="text-xs text-gray-500 font-bold break-words">
+                  {isSelectedYearlyDual && selectedPkg.features?.yearly_description
+                    ? selectedPkg.features.yearly_description
+                    : selectedPkg.description}
+                </p>
               </div>
             </div>
             <div className="border-t border-white/5 pt-3 flex justify-between items-center">
@@ -471,7 +475,7 @@ const ScreenPackages = ({ onClose, showNotification }) => {
               <div className="text-right">
                 {discountAmount > 0 && (
                   <div className="text-xs text-gray-500 line-through font-bold">
-                    {formatCurrency(selectedPkg.price)}
+                    {formatCurrency(basePrice)}
                   </div>
                 )}
                 <span className="text-2xl font-black text-white">
