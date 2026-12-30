@@ -23,7 +23,7 @@ export default async function handler(req, res) {
     return res.status(401).json({ success: false, error: 'กรุณาเข้าสู่ระบบก่อนทำรายการ' });
   }
 
-  const { base64Image, fileName, packageId, bankAccountId, promoCode } = req.body || {};
+  const { base64Image, fileName, packageId, billingCycle, bankAccountId, promoCode } = req.body || {};
   if (!base64Image || !packageId) {
     return res.status(400).json({ success: false, error: 'กรุณาแนบรูปสลิปและเลือกแพ็คเกจ' });
   }
@@ -53,7 +53,20 @@ export default async function handler(req, res) {
     return res.status(403).json({ success: false, error: 'แพ็คเกจนี้ถูกปิดการแสดงผลโดยผู้ดูแลระบบแล้ว' });
   }
 
-  const basePrice = Number(pkg.price) || 0;
+  const hasDualBilling = Boolean(pkg.features?.enable_yearly_option && Number(pkg.features?.yearly_price) > 0);
+  const useYearlyOption = hasDualBilling && billingCycle === 'yearly';
+  const effectivePkg = hasDualBilling
+    ? {
+        ...pkg,
+        duration_days: useYearlyOption ? 365 : 30,
+        features: {
+          ...(pkg.features || {}),
+          billing_cycle: useYearlyOption ? 'yearly' : 'monthly'
+        }
+      }
+    : pkg;
+
+  const basePrice = useYearlyOption ? Number(pkg.features.yearly_price) : (Number(pkg.price) || 0);
   let discountAmount = 0;
   let validatedPromo = null;
 
@@ -236,8 +249,8 @@ export default async function handler(req, res) {
     }
 
     const now = new Date();
-    const cycle = pkg?.features?.billing_cycle || 'days';
-    const durationDays = Number(pkg.duration_days) || 0;
+    const cycle = effectivePkg?.features?.billing_cycle || 'days';
+    const durationDays = Number(effectivePkg.duration_days) || 0;
     const hasExpiry = cycle === 'monthly' || cycle === 'yearly' || durationDays > 0;
 
     // Check if renewing the same active paid package early -> extend from existing expires_at
@@ -263,7 +276,7 @@ export default async function handler(req, res) {
       }
     }
 
-    const expiresAtIso = hasExpiry ? computePackageExpiryIso(new Date(baseExpiryTime), pkg) : null;
+    const expiresAtIso = hasExpiry ? computePackageExpiryIso(new Date(baseExpiryTime), effectivePkg) : null;
 
     // 3. Record approved payment request
     const { error: reqErr } = await supabaseAdmin.from('payment_requests').insert({

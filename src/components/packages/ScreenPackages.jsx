@@ -12,6 +12,8 @@ import { useBackHandler } from '../../hooks/useBackHandler';
 const ScreenPackages = ({ onClose, showNotification }) => {
   const { userVisiblePackages, currentPackage, subscription, subscribe, fetchSubscription, fetchPackages } = usePackage();
   const [selectedPkg, setSelectedPkg] = useState(null);
+  const [selectedCycle, setSelectedCycle] = useState('monthly'); // 'monthly' | 'yearly'
+  const [cardCycles, setCardCycles] = useState({}); // { [pkgId]: 'monthly' | 'yearly' }
   const [confirmFreePkg, setConfirmFreePkg] = useState(null);
   const [step, setStep] = useState('list'); // 'list' | 'payment' | 'slip' | 'success' | 'pending'
   const [processing, setProcessing] = useState(false);
@@ -90,7 +92,14 @@ const ScreenPackages = ({ onClose, showNotification }) => {
     isPromptPayId(selectedBank.account_no)
   );
 
-  const basePrice = Number(selectedPkg?.price) || 0;
+  const isSelectedYearlyDual = Boolean(
+    selectedPkg?.features?.enable_yearly_option &&
+    Number(selectedPkg?.features?.yearly_price) > 0 &&
+    selectedCycle === 'yearly'
+  );
+  const basePrice = isSelectedYearlyDual
+    ? Number(selectedPkg.features.yearly_price)
+    : (Number(selectedPkg?.price) || 0);
   const discountAmount = appliedPromo
     ? appliedPromo.discount_type === 'percent'
       ? Math.round((basePrice * Math.min(100, Math.max(0, Number(appliedPromo.discount_value || 0)))) / 100)
@@ -144,17 +153,20 @@ const ScreenPackages = ({ onClose, showNotification }) => {
       .catch(() => setQrUrl(null));
   }, [canGenerateQr, selectedBank, selectedPkg, finalPrice]);
 
-  const handleSelectPackage = (pkg) => {
+  const handleSelectPackage = (pkg, cycleOverride = null) => {
+    const hasDual = Boolean(pkg.features?.enable_yearly_option && Number(pkg.features?.yearly_price) > 0 && Number(pkg.price) > 0);
+    const chosenCycle = hasDual ? (cycleOverride || cardCycles[pkg.id] || 'monthly') : (pkg.features?.billing_cycle || 'days');
     const isCurrentPaidRenewable =
       currentPackage?.id === pkg.id &&
       Number(pkg.price) > 0 &&
-      Number(pkg.duration_days) > 0;
+      (Number(pkg.duration_days) > 0 || hasDual);
     if (currentPackage?.id === pkg.id && !isCurrentPaidRenewable) return;
     if (Number(pkg.price) <= 0) {
       setConfirmFreePkg(pkg);
       return;
     }
     setSelectedPkg(pkg);
+    setSelectedCycle(chosenCycle);
     setSlipFile(null);
     setSlipPreview(null);
     setPromoInput('');
@@ -217,6 +229,7 @@ const ScreenPackages = ({ onClose, showNotification }) => {
           base64Image: optimizedSlip,
           fileName: slipFile?.name || 'slip.jpg',
           packageId: selectedPkg.id,
+          billingCycle: selectedCycle,
           bankAccountId: selectedBank?.id || null,
           promoCode: appliedPromo?.code || null
         })
@@ -475,10 +488,10 @@ const ScreenPackages = ({ onClose, showNotification }) => {
             <div className="flex justify-between items-center mt-1.5">
               <span className="text-sm text-gray-400 font-bold">ระยะเวลา</span>
               <span className="text-sm font-black text-gold-primary">
-                {selectedPkg.features?.billing_cycle === 'monthly'
-                  ? 'รายเดือน (หมดวันที่เดิมเดือนหน้า)'
-                  : selectedPkg.features?.billing_cycle === 'yearly'
-                    ? 'รายปี (หมดวันที่เดิมปีหน้า)'
+                {isSelectedYearlyDual || selectedPkg.features?.billing_cycle === 'yearly'
+                  ? 'รายปี (หมดวันที่เดิมปีหน้า)'
+                  : (selectedPkg.features?.enable_yearly_option || selectedPkg.features?.billing_cycle === 'monthly')
+                    ? 'รายเดือน (หมดวันที่เดิมเดือนหน้า)'
                     : selectedPkg.duration_days > 0
                       ? `${selectedPkg.duration_days} วัน`
                       : 'ไม่หมดอายุ'}
@@ -660,7 +673,7 @@ const ScreenPackages = ({ onClose, showNotification }) => {
               </span>
             ) : Number(selectedPkg.price) <= 0
               ? 'ยืนยันเปลี่ยนแพ็คเกจ'
-              : `ยืนยันชำระ ${formatCurrency(selectedPkg.price)} (แนบสลิป)`}
+              : `ยืนยันชำระ ${formatCurrency(finalPrice)} (แนบสลิป)`}
           </button>
         </div>
       </div>
@@ -685,12 +698,27 @@ const ScreenPackages = ({ onClose, showNotification }) => {
           const colors = getPackageColor(pkg.slug);
           const isCurrent = currentPackage?.id === pkg.id;
           const features = pkg.features || {};
+          const hasDualBilling = Boolean(
+            features.enable_yearly_option &&
+            Number(features.yearly_price) > 0 &&
+            Number(pkg.price) > 0
+          );
+          const activeCycle = hasDualBilling ? (cardCycles[pkg.id] || 'monthly') : null;
+          const displayPrice = hasDualBilling && activeCycle === 'yearly'
+            ? Number(features.yearly_price)
+            : Number(pkg.price);
+          const monthly12 = Number(pkg.price) * 12;
+          const yearlySavePct = hasDualBilling && monthly12 > Number(features.yearly_price)
+            ? Math.round(((monthly12 - Number(features.yearly_price)) / monthly12) * 100)
+            : 0;
 
           return (
             <div
               key={pkg.id}
-              onClick={() => handleSelectPackage(pkg)}
-              className={`glass-dark p-3.5 sm:p-4 rounded-2xl border transition-all cursor-pointer active:scale-[0.98] ${isCurrent ? `${colors.border} ring-1 ring-gold-primary/20` : 'border-white/10 hover:border-white/20'}`}
+              onClick={() => {
+                if (!hasDualBilling) handleSelectPackage(pkg, activeCycle);
+              }}
+              className={`glass-dark p-3.5 sm:p-4 rounded-2xl border transition-all ${!hasDualBilling ? 'cursor-pointer active:scale-[0.98]' : ''} ${isCurrent ? `${colors.border} ring-1 ring-gold-primary/20` : 'border-white/10 hover:border-white/20'}`}
             >
               {/* Header */}
               <div className="flex items-center gap-3 mb-3">
@@ -703,7 +731,7 @@ const ScreenPackages = ({ onClose, showNotification }) => {
                     {isCurrent && (
                       <span className="px-2 py-0.5 rounded-lg gold-bg text-black text-[0.6875rem] font-black">ใช้อยู่</span>
                     )}
-                    {pkg.slug === 'yearly' && !isCurrent && (
+                    {(pkg.slug === 'yearly' || (hasDualBilling && activeCycle === 'yearly')) && !isCurrent && (
                       <span className="px-2 py-0.5 rounded-lg bg-green-500/20 text-green-400 text-[0.6875rem] font-black">คุ้มสุด</span>
                     )}
                   </div>
@@ -712,13 +740,21 @@ const ScreenPackages = ({ onClose, showNotification }) => {
               </div>
 
               {/* Price */}
-              <div className="mb-4">
-                <span className="text-3xl font-black text-white">
-                  {pkg.price === 0 ? 'ฟรี' : formatCurrency(pkg.price).replace('฿', '')}
+              <div className="mb-3">
+                <span className="text-3xl font-black text-white tabular-nums">
+                  {displayPrice === 0 ? 'ฟรี' : formatCurrency(displayPrice).replace('฿', '')}
                 </span>
-                {pkg.price > 0 && (
+                {displayPrice > 0 && (
                   <span className="text-sm text-gray-500 font-bold ml-1">
-                    บาท / {pkg.duration_days === 30 ? 'เดือน' : pkg.duration_days === 365 ? 'ปี' : pkg.duration_days > 0 ? `${pkg.duration_days} วัน` : 'ไม่หมดอายุ'}
+                    บาท / {hasDualBilling
+                      ? (activeCycle === 'yearly' ? 'ปี' : 'เดือน')
+                      : features.billing_cycle === 'monthly' || pkg.duration_days === 30
+                        ? 'เดือน'
+                        : features.billing_cycle === 'yearly' || pkg.duration_days === 365
+                          ? 'ปี'
+                          : pkg.duration_days > 0
+                            ? `${pkg.duration_days} วัน`
+                            : 'ไม่หมดอายุ'}
                   </span>
                 )}
               </div>
@@ -755,20 +791,71 @@ const ScreenPackages = ({ onClose, showNotification }) => {
                 })}
               </div>
 
-              {isCurrent && Number(pkg.price) > 0 && Number(pkg.duration_days) > 0 && (
+              {/* Bottom Monthly/Yearly Switcher + Full-Width Payment CTA */}
+              {hasDualBilling ? (
+                <div className="mt-4 pt-4 border-t border-white/10 space-y-2.5">
+                  <div
+                    onClick={(e) => e.stopPropagation()}
+                    className="grid grid-cols-2 gap-1.5 bg-white/5 border border-white/10 p-1 rounded-xl"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setCardCycles(prev => ({ ...prev, [pkg.id]: 'monthly' }))}
+                      className={`py-2 px-2 rounded-lg text-xs font-black transition-all cursor-pointer ${
+                        activeCycle === 'monthly'
+                          ? 'gold-bg text-black shadow-sm'
+                          : 'text-gray-400 hover:text-white'
+                      }`}
+                    >
+                      รายเดือน (฿{Number(pkg.price).toLocaleString()})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCardCycles(prev => ({ ...prev, [pkg.id]: 'yearly' }))}
+                      className={`py-2 px-2 rounded-lg text-xs font-black transition-all cursor-pointer flex items-center justify-center gap-1 ${
+                        activeCycle === 'yearly'
+                          ? 'gold-bg text-black shadow-sm'
+                          : 'text-gray-400 hover:text-white'
+                      }`}
+                    >
+                      <span>รายปี (฿{Number(features.yearly_price).toLocaleString()})</span>
+                      {yearlySavePct > 0 && (
+                        <span className={`px-1.5 py-0.5 rounded text-[0.5625rem] font-black ${
+                          activeCycle === 'yearly' ? 'bg-black/20 text-black' : 'bg-green-500/20 text-green-400'
+                        }`}>
+                          -{yearlySavePct}%
+                        </span>
+                      )}
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleSelectPackage(pkg, activeCycle);
+                    }}
+                    className="w-full py-3 gold-bg text-black rounded-xl font-black text-sm shadow-lg shadow-gold-900/20 active:scale-[0.98] transition-all cursor-pointer"
+                  >
+                    {isCurrent
+                      ? `ต่ออายุล่วงหน้า • เลือกช่องทางชำระเงิน (${formatCurrency(displayPrice)})`
+                      : `เลือกช่องทางชำระเงิน (${formatCurrency(displayPrice)})`}
+                  </button>
+                </div>
+              ) : isCurrent && Number(pkg.price) > 0 && Number(pkg.duration_days) > 0 ? (
                 <div className="mt-4 pt-4 border-t border-white/5">
                   <button
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
-                      handleSelectPackage(pkg);
+                      handleSelectPackage(pkg, activeCycle);
                     }}
                     className="w-full py-3 gold-bg text-black rounded-xl font-black text-xs shadow-lg shadow-gold-900/20 active:scale-[0.98] transition-all"
                   >
                     ต่ออายุล่วงหน้า (+{pkg.duration_days} วัน ทบจากวันหมดอายุเดิม)
                   </button>
                 </div>
-              )}
+              ) : null}
             </div>
           );
         })}

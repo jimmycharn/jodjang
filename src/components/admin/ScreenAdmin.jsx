@@ -114,6 +114,7 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
   const [selectedUser, setSelectedUser] = useState(null);
   const [activeView, setActiveView] = useState('overview');
   const [editingPkg, setEditingPkg] = useState(null);
+  const [pkgPriceTab, setPkgPriceTab] = useState('monthly'); // 'monthly' | 'yearly'
   const [pkgForm, setPkgForm] = useState({
     name: '',
     slug: '',
@@ -133,6 +134,8 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
       csv_export: true,
       transfer: true,
       billing_cycle: 'days',
+      enable_yearly_option: false,
+      yearly_price: '',
       fallback_package_id: '',
       feature_expiry_mode: {},
       feature_days: {}
@@ -1137,6 +1140,8 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
                   csv_export: true,
                   transfer: true,
                   billing_cycle: 'days',
+                  enable_yearly_option: false,
+                  yearly_price: '',
                   fallback_package_id: '',
                   feature_expiry_mode: {},
                   feature_days: {}
@@ -1265,6 +1270,8 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
                           debt_manager: rawFeatures.debt_manager !== undefined ? Boolean(rawFeatures.debt_manager) : Boolean(rawFeatures.wallet_edit),
                           line_bot: rawFeatures.line_bot !== undefined ? Boolean(rawFeatures.line_bot) : Boolean(rawFeatures.slip_reader !== undefined ? rawFeatures.slip_reader : rawFeatures.voice),
                           billing_cycle: rawFeatures.billing_cycle || 'days',
+                          enable_yearly_option: Boolean(rawFeatures.enable_yearly_option),
+                          yearly_price: rawFeatures.yearly_price ? String(rawFeatures.yearly_price) : '',
                           fallback_package_id: rawFeatures.fallback_package_id || '',
                           feature_expiry_mode: rawFeatures.feature_expiry_mode || {},
                           feature_days: rawFeatures.feature_days || {}
@@ -1316,74 +1323,181 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
                     <label className="text-[0.6875rem] font-black text-gray-500 uppercase tracking-widest mb-1 block">Slug (ภาษาอังกฤษ ห้ามซ้ำกับแพ็คเกจอื่น)</label>
                     <input value={pkgForm.slug} onChange={e => setPkgForm({ ...pkgForm, slug: e.target.value })} className="w-full p-4 bg-white/5 border border-white/10 rounded-2xl outline-none font-black text-white focus:border-gold-primary/30 transition-all" placeholder="เช่น free-ai-30d" />
                   </div>
-                  <div>
-                    <label className="text-[0.6875rem] font-black text-gray-500 uppercase tracking-widest mb-1 block">ราคา (บาท)</label>
-                    <input type="number" value={pkgForm.price} onChange={e => setPkgForm({ ...pkgForm, price: e.target.value })} className="w-full p-4 bg-white/5 border border-white/10 rounded-2xl outline-none font-black text-white focus:border-gold-primary/30 transition-all" placeholder="0" />
-                  </div>
-                  <div className="p-3.5 rounded-2xl bg-white/[0.03] border border-white/10 space-y-2.5">
-                    <label className="text-[0.6875rem] font-black text-gray-500 uppercase tracking-widest block">ระยะเวลาแพ็คเกจ</label>
+                  {/* Dual Billing Option: Monthly + Yearly tabs inside the same package */}
+                  <div className="p-3.5 rounded-2xl bg-white/[0.03] border border-white/10 space-y-3">
                     <div className="flex items-center justify-between gap-2">
-                      <div className="flex gap-1.5">
-                        {[
-                          { id: 'forever', label: 'ไม่หมดอายุ' },
-                          { id: 'monthly', label: 'รายเดือน' },
-                          { id: 'yearly', label: 'รายปี' },
-                          { id: 'days', label: 'กำหนดวัน' }
-                        ].map(opt => {
-                          const curCycle = pkgForm.features?.billing_cycle || 'days';
-                          const isForever = curCycle === 'days' && (parseInt(pkgForm.duration_days, 10) || 0) <= 0;
-                          const isSelected =
-                            opt.id === 'forever' ? isForever :
-                            opt.id === 'days' ? (curCycle === 'days' && !isForever) :
-                            curCycle === opt.id;
-                          return (
-                            <button
-                              key={opt.id}
-                              type="button"
-                              onClick={() => {
-                                if (opt.id === 'forever') {
-                                  setPkgForm({ ...pkgForm, duration_days: '0', features: { ...pkgForm.features, billing_cycle: 'days' } });
-                                } else if (opt.id === 'monthly') {
-                                  setPkgForm({ ...pkgForm, duration_days: '30', features: { ...pkgForm.features, billing_cycle: 'monthly' } });
-                                } else if (opt.id === 'yearly') {
-                                  setPkgForm({ ...pkgForm, duration_days: '365', features: { ...pkgForm.features, billing_cycle: 'yearly' } });
-                                } else {
-                                  const cur = parseInt(pkgForm.duration_days, 10) || 0;
-                                  setPkgForm({ ...pkgForm, duration_days: cur > 0 ? String(cur) : '30', features: { ...pkgForm.features, billing_cycle: 'days' } });
-                                }
-                              }}
-                              className={`px-2.5 py-1.5 rounded-xl text-xs font-black transition-all ${isSelected ? 'gold-bg text-black' : 'bg-white/5 text-gray-400'}`}
-                            >
-                              {opt.label}
-                            </button>
-                          );
-                        })}
+                      <div>
+                        <span className="text-sm text-white font-black block">เปิดให้เลือก รายเดือน / รายปี ในแพ็คเกจนี้</span>
+                        <span className="text-[0.6875rem] text-gray-500 font-bold">แพ็คเกจเดียว ฟีเจอร์เหมือนกัน สมาชิกสลับรายเดือนหรือรายปีได้</span>
                       </div>
-                      {(pkgForm.features?.billing_cycle || 'days') === 'days' && (parseInt(pkgForm.duration_days, 10) || 0) > 0 && (
-                        <div className="flex items-center gap-1.5">
-                          <input
-                            type="number"
-                            min={1}
-                            value={pkgForm.duration_days}
-                            onChange={e => setPkgForm({ ...pkgForm, duration_days: e.target.value })}
-                            className="w-20 px-2.5 py-1.5 bg-white/5 border border-white/10 rounded-xl text-center text-sm font-black text-white outline-none"
-                            placeholder="30"
-                          />
-                          <span className="text-xs font-bold text-gray-400">วัน</span>
-                        </div>
-                      )}
-                      {pkgForm.features?.billing_cycle === 'monthly' && (
-                        <p className="text-[0.6875rem] text-gray-400 font-bold w-full">
-                          * หมดอายุในวันที่เดียวกันของเดือนถัดไปอัตโนมัติ
-                        </p>
-                      )}
-                      {pkgForm.features?.billing_cycle === 'yearly' && (
-                        <p className="text-[0.6875rem] text-gray-400 font-bold w-full">
-                          * หมดอายุในวันที่เดียวกันของปีถัดไปอัตโนมัติ
-                        </p>
-                      )}
+                      <div
+                        onClick={() => {
+                          const next = !pkgForm.features?.enable_yearly_option;
+                          setPkgPriceTab('monthly');
+                          setPkgForm({
+                            ...pkgForm,
+                            duration_days: next ? '30' : pkgForm.duration_days,
+                            features: {
+                              ...pkgForm.features,
+                              enable_yearly_option: next,
+                              billing_cycle: next ? 'monthly' : (pkgForm.features?.billing_cycle || 'days')
+                            }
+                          });
+                        }}
+                        className={`w-10 h-5 rounded-full p-0.5 cursor-pointer transition-colors shrink-0 ${pkgForm.features?.enable_yearly_option ? 'bg-green-500' : 'bg-gray-700'}`}
+                      >
+                        <div className={`w-4 h-4 rounded-full bg-white shadow-sm transition-transform ${pkgForm.features?.enable_yearly_option ? 'translate-x-5' : 'translate-x-0'}`}></div>
+                      </div>
                     </div>
+
+                    {pkgForm.features?.enable_yearly_option && (
+                      <div className="space-y-3 pt-2 border-t border-white/10">
+                        <div className="grid grid-cols-2 gap-1.5 bg-white/5 p-1 rounded-xl border border-white/10">
+                          <button
+                            type="button"
+                            onClick={() => setPkgPriceTab('monthly')}
+                            className={`py-2 rounded-lg text-xs font-black transition-all ${pkgPriceTab === 'monthly' ? 'gold-bg text-black shadow-sm' : 'text-gray-400 hover:text-white'}`}
+                          >
+                            แท็บรายเดือน {Number(pkgForm.price) > 0 ? `(฿${Number(pkgForm.price).toLocaleString()})` : ''}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setPkgPriceTab('yearly')}
+                            className={`py-2 rounded-lg text-xs font-black transition-all ${pkgPriceTab === 'yearly' ? 'gold-bg text-black shadow-sm' : 'text-gray-400 hover:text-white'}`}
+                          >
+                            แท็บรายปี {Number(pkgForm.features?.yearly_price) > 0 ? `(฿${Number(pkgForm.features.yearly_price).toLocaleString()})` : ''}
+                          </button>
+                        </div>
+
+                        {pkgPriceTab === 'monthly' ? (
+                          <div className="space-y-1.5">
+                            <label className="text-[0.6875rem] font-black text-gray-400 uppercase tracking-widest block">
+                              ราคารายเดือน (บาท / เดือน)
+                            </label>
+                            <input
+                              type="number"
+                              min={0}
+                              value={pkgForm.price}
+                              onChange={e => setPkgForm({ ...pkgForm, price: e.target.value })}
+                              className="w-full p-3.5 bg-white/5 border border-white/10 rounded-xl outline-none font-black text-white focus:border-gold-primary/30 transition-all"
+                              placeholder="เช่น 60"
+                            />
+                            <p className="text-[0.6875rem] text-gray-400 font-bold">
+                              * สมาชิกที่เลือกรายเดือน จะหมดอายุในวันที่เดียวกันของเดือนถัดไปอัตโนมัติ
+                            </p>
+                          </div>
+                        ) : (
+                          <div className="space-y-1.5">
+                            <label className="text-[0.6875rem] font-black text-gray-400 uppercase tracking-widest block">
+                              ราคารายปี (บาท / ปี)
+                            </label>
+                            <input
+                              type="number"
+                              min={0}
+                              value={pkgForm.features?.yearly_price ?? ''}
+                              onChange={e => setPkgForm({
+                                ...pkgForm,
+                                features: {
+                                  ...pkgForm.features,
+                                  yearly_price: e.target.value ? Number(e.target.value) : ''
+                                }
+                              })}
+                              className="w-full p-3.5 bg-white/5 border border-white/10 rounded-xl outline-none font-black text-white focus:border-gold-primary/30 transition-all"
+                              placeholder="เช่น 365"
+                            />
+                            <p className="text-[0.6875rem] text-gray-400 font-bold">
+                              * สมาชิกที่เลือกรายปี จะหมดอายุในวันที่เดียวกันของปีถัดไปอัตโนมัติ
+                            </p>
+                          </div>
+                        )}
+
+                        {Number(pkgForm.price) > 0 && Number(pkgForm.features?.yearly_price) > 0 && (() => {
+                          const m12 = Number(pkgForm.price) * 12;
+                          const y = Number(pkgForm.features.yearly_price);
+                          const savePct = m12 > y ? Math.round(((m12 - y) / m12) * 100) : 0;
+                          return (
+                            <div className="px-3 py-2 rounded-xl bg-green-500/10 border border-green-500/20 text-[0.6875rem] font-bold text-green-400">
+                              สรุปราคา: รายเดือน ฿{Number(pkgForm.price).toLocaleString()}/ด. • รายปี ฿{y.toLocaleString()}/ปี
+                              {savePct > 0 ? ` (ประหยัด ${savePct}% จาก ฿${m12.toLocaleString()})` : ''}
+                            </div>
+                          );
+                        })()}
+                      </div>
+                    )}
                   </div>
+
+                  {!pkgForm.features?.enable_yearly_option && (
+                    <>
+                      <div>
+                        <label className="text-[0.6875rem] font-black text-gray-500 uppercase tracking-widest mb-1 block">ราคา (บาท)</label>
+                        <input type="number" value={pkgForm.price} onChange={e => setPkgForm({ ...pkgForm, price: e.target.value })} className="w-full p-4 bg-white/5 border border-white/10 rounded-2xl outline-none font-black text-white focus:border-gold-primary/30 transition-all" placeholder="0" />
+                      </div>
+                      <div className="p-3.5 rounded-2xl bg-white/[0.03] border border-white/10 space-y-2.5">
+                        <label className="text-[0.6875rem] font-black text-gray-500 uppercase tracking-widest block">ระยะเวลาแพ็คเกจ</label>
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <div className="flex gap-1.5 flex-wrap">
+                            {[
+                              { id: 'forever', label: 'ไม่หมดอายุ' },
+                              { id: 'monthly', label: 'รายเดือน' },
+                              { id: 'yearly', label: 'รายปี' },
+                              { id: 'days', label: 'กำหนดวัน' }
+                            ].map(opt => {
+                              const curCycle = pkgForm.features?.billing_cycle || 'days';
+                              const isForever = curCycle === 'days' && (parseInt(pkgForm.duration_days, 10) || 0) <= 0;
+                              const isSelected =
+                                opt.id === 'forever' ? isForever :
+                                opt.id === 'days' ? (curCycle === 'days' && !isForever) :
+                                curCycle === opt.id;
+                              return (
+                                <button
+                                  key={opt.id}
+                                  type="button"
+                                  onClick={() => {
+                                    if (opt.id === 'forever') {
+                                      setPkgForm({ ...pkgForm, duration_days: '0', features: { ...pkgForm.features, billing_cycle: 'days' } });
+                                    } else if (opt.id === 'monthly') {
+                                      setPkgForm({ ...pkgForm, duration_days: '30', features: { ...pkgForm.features, billing_cycle: 'monthly' } });
+                                    } else if (opt.id === 'yearly') {
+                                      setPkgForm({ ...pkgForm, duration_days: '365', features: { ...pkgForm.features, billing_cycle: 'yearly' } });
+                                    } else {
+                                      const cur = parseInt(pkgForm.duration_days, 10) || 0;
+                                      setPkgForm({ ...pkgForm, duration_days: cur > 0 ? String(cur) : '30', features: { ...pkgForm.features, billing_cycle: 'days' } });
+                                    }
+                                  }}
+                                  className={`px-2.5 py-1.5 rounded-xl text-xs font-black transition-all ${isSelected ? 'gold-bg text-black' : 'bg-white/5 text-gray-400'}`}
+                                >
+                                  {opt.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                          {(pkgForm.features?.billing_cycle || 'days') === 'days' && (parseInt(pkgForm.duration_days, 10) || 0) > 0 && (
+                            <div className="flex items-center gap-1.5">
+                              <input
+                                type="number"
+                                min={1}
+                                value={pkgForm.duration_days}
+                                onChange={e => setPkgForm({ ...pkgForm, duration_days: e.target.value })}
+                                className="w-20 px-2.5 py-1.5 bg-white/5 border border-white/10 rounded-xl text-center text-sm font-black text-white outline-none"
+                                placeholder="30"
+                              />
+                              <span className="text-xs font-bold text-gray-400">วัน</span>
+                            </div>
+                          )}
+                          {pkgForm.features?.billing_cycle === 'monthly' && (
+                            <p className="text-[0.6875rem] text-gray-400 font-bold w-full">
+                              * หมดอายุในวันที่เดียวกันของเดือนถัดไปอัตโนมัติ
+                            </p>
+                          )}
+                          {pkgForm.features?.billing_cycle === 'yearly' && (
+                            <p className="text-[0.6875rem] text-gray-400 font-bold w-full">
+                              * หมดอายุในวันที่เดียวกันของปีถัดไปอัตโนมัติ
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    </>
+                  )}
                   <div>
                     <label className="text-[0.6875rem] font-black text-gray-500 uppercase tracking-widest mb-1 block">คำอธิบาย</label>
                     <input value={pkgForm.description} onChange={e => setPkgForm({ ...pkgForm, description: e.target.value })} className="w-full p-4 bg-white/5 border border-white/10 rounded-2xl outline-none font-black text-white focus:border-gold-primary/30 transition-all" placeholder="คำอธิบายแพ็คเกจ" />
