@@ -54,22 +54,13 @@ export const PackageProvider = ({ children }) => {
     };
   }, [fetchPackages]);
 
-  useEffect(() => {
-    if (user) {
-      fetchSubscription();
-    } else {
-      setSubscription(null);
-      setPackageFirstStarted({});
-    }
-  }, [user]);
-
   const userVisiblePackages = useMemo(() => {
     return packages.filter(p => p.user_visible !== false);
   }, [packages]);
 
-  const fetchSubscription = async () => {
-    if (!user) return;
-    setLoading(true);
+  const fetchSubscription = useCallback(async ({ silent = false } = {}) => {
+    if (!user?.id) return;
+    if (!silent) setLoading(true);
     try {
       const [activeRes, historyRes] = await Promise.all([
         supabase
@@ -150,9 +141,46 @@ export const PackageProvider = ({ children }) => {
     } catch (e) {
       console.error('Fetch subscription error:', e);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
-  };
+  }, [user?.id]);
+
+  // Keep current user's subscription synced in real time (Admin assign, slip approval, tab focus, etc.)
+  useEffect(() => {
+    if (!user?.id) {
+      setSubscription(null);
+      setPackageFirstStarted({});
+      setLoading(false);
+      return;
+    }
+
+    fetchSubscription();
+
+    const subChannel = supabase
+      .channel(`user-sub-${user.id}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'user_subscriptions', filter: `user_id=eq.${user.id}` },
+        () => {
+          fetchSubscription({ silent: true });
+        }
+      )
+      .subscribe();
+
+    const handleSubRefresh = () => {
+      if (document.visibilityState === 'visible') {
+        fetchSubscription({ silent: true });
+      }
+    };
+    window.addEventListener('focus', handleSubRefresh);
+    document.addEventListener('visibilitychange', handleSubRefresh);
+
+    return () => {
+      supabase.removeChannel(subChannel);
+      window.removeEventListener('focus', handleSubRefresh);
+      document.removeEventListener('visibilitychange', handleSubRefresh);
+    };
+  }, [user?.id, fetchSubscription]);
 
   const defaultPackage = useMemo(() => {
     return packages.find(p => p.is_default) || packages.find(p => p.slug === 'free') || null;
@@ -315,6 +343,9 @@ export const PackageProvider = ({ children }) => {
         });
 
       if (error) return { success: false, message: error.message };
+      if (targetUserId === user?.id) {
+        await fetchSubscription({ silent: true });
+      }
       return { success: true };
     } catch (e) {
       return { success: false, message: e.message };

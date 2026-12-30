@@ -14,7 +14,7 @@ import { useBackHandler } from '../../hooks/useBackHandler';
 
 const ScreenMe = ({ onOpenAdmin, onOpenOnboarding, showNotification, initialModal, onConsumeInitialModal }) => {
   const { user, logout, isAdmin } = useAuth();
-  const { currentPackage, subscription, isPremium, loading: pkgLoading } = usePackage();
+  const { currentPackage, subscription, isPremium, loading: pkgLoading, fetchSubscription } = usePackage();
   const [showPackages, setShowPackages] = useState(false);
   const [showProfileSettings, setShowProfileSettings] = useState(false);
   const [showReferral, setShowReferral] = useState(false);
@@ -24,6 +24,7 @@ const ScreenMe = ({ onOpenAdmin, onOpenOnboarding, showNotification, initialModa
   const [refBonusDays, setRefBonusDays] = useState(7);
 
   useEffect(() => {
+    fetchSubscription?.({ silent: true });
     supabase
       .from('app_settings')
       .select('value')
@@ -34,7 +35,7 @@ const ScreenMe = ({ onOpenAdmin, onOpenOnboarding, showNotification, initialModa
         if (!isNaN(parsed) && parsed >= 1) setRefBonusDays(parsed);
       })
       .catch(() => {});
-  }, []);
+  }, [fetchSubscription]);
 
   useBackHandler(showPackages, () => setShowPackages(false));
   useBackHandler(showProfileSettings, () => setShowProfileSettings(false));
@@ -262,7 +263,13 @@ const ScreenMe = ({ onOpenAdmin, onOpenOnboarding, showNotification, initialModa
       </div>
 
       {showPackages && (
-        <ScreenPackages onClose={() => setShowPackages(false)} showNotification={showNotification} />
+        <ScreenPackages
+          onClose={() => {
+            setShowPackages(false);
+            fetchSubscription?.({ silent: true });
+          }}
+          showNotification={showNotification}
+        />
       )}
       {showProfileSettings && (
         <ProfileSettingsModal onClose={() => setShowProfileSettings(false)} showNotification={showNotification} />
