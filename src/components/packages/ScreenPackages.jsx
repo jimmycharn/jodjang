@@ -375,9 +375,22 @@ const ScreenPackages = ({ onClose, showNotification }) => {
           <div className="glass-dark p-3.5 sm:p-4 rounded-2xl border border-white/10 flex justify-between items-center gap-3">
             <div className="min-w-0">
               <div className="text-xs text-gray-500 font-bold">แพ็คเกจที่เลือก</div>
-              <div className="text-sm font-black text-white break-words">{selectedPkg.name} ({selectedPkg.duration_days} วัน)</div>
+              <div className="text-sm font-black text-white break-words">
+                {selectedPkg.name} ({isSelectedYearlyDual || selectedPkg.features?.billing_cycle === 'yearly'
+                  ? 'รายปี'
+                  : (selectedPkg.features?.enable_yearly_option || selectedPkg.features?.billing_cycle === 'monthly')
+                    ? 'รายเดือน'
+                    : `${selectedPkg.duration_days} วัน`})
+              </div>
             </div>
-            <div className="text-xl font-black gold-text shrink-0">{formatCurrency(selectedPkg.price)}</div>
+            <div className="text-right shrink-0">
+              {discountAmount > 0 && (
+                <div className="text-[0.6875rem] text-gray-500 line-through font-bold">
+                  {formatCurrency(basePrice)}
+                </div>
+              )}
+              <div className="text-xl font-black gold-text">{formatCurrency(finalPrice)}</div>
+            </div>
           </div>
 
           {/* Upload Area */}

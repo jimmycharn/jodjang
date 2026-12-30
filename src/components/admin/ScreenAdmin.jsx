@@ -175,6 +175,7 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
   useBackHandler(confirmState.isOpen, closeConfirm);
   const [assignPkgId, setAssignPkgId] = useState('');
   const [assignDays, setAssignDays] = useState('');
+  const [assignCycle, setAssignCycle] = useState('monthly'); // 'monthly' | 'yearly'
 
   useEffect(() => {
     fetchAdminData();
@@ -1244,10 +1245,20 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
                       {!pkg.is_active && <span className="px-2 py-0.5 rounded-lg bg-red-500/20 text-red-400 text-[0.6875rem] font-black">ปิดใช้งาน</span>}
                       {pkg.user_visible === false && <span className="px-2 py-0.5 rounded-lg bg-yellow-500/20 text-yellow-400 text-[0.6875rem] font-black">ซ่อนจาก User</span>}
                     </div>
-                    <div className="text-xs text-gray-500 font-bold truncate">{pkg.description}</div>
+                    <div className="text-xs text-gray-500 font-bold truncate">
+                      {pkg.features?.enable_yearly_option && Number(pkg.features?.yearly_price) > 0
+                        ? 'รายเดือน / รายปี'
+                        : pkg.description}
+                    </div>
                   </div>
                   <div className="text-right shrink-0">
-                    <div className="text-sm font-black text-white">{pkg.price === 0 ? 'ฟรี' : formatCurrency(pkg.price)}</div>
+                    <div className="text-sm font-black text-white">
+                      {pkg.price === 0
+                        ? 'ฟรี'
+                        : pkg.features?.enable_yearly_option && Number(pkg.features?.yearly_price) > 0
+                          ? `฿${Number(pkg.price).toLocaleString()} / ฿${Number(pkg.features.yearly_price).toLocaleString()}`
+                          : formatCurrency(pkg.price)}
+                    </div>
                     <div className="text-[0.6875rem] text-gray-500 font-bold">{subCount} สมาชิก</div>
                   </div>
                 </div>
@@ -1303,6 +1314,55 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
                       className={`flex-1 py-2 rounded-xl text-xs font-black transition-all ${pkg.is_active ? 'bg-red-500/10 text-red-400 hover:bg-red-500/20' : 'bg-green-500/10 text-green-400 hover:bg-green-500/20'}`}
                     >
                       {pkg.is_active ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}
+                    </button>
+                  )}
+                  {pkg.slug !== 'free' && !pkg.is_default && (
+                    <button
+                      type="button"
+                      title="ลบแพ็คเกจถาวร"
+                      onClick={async () => {
+                        // 1. Check if referenced as fallback_package_id by another package
+                        const refPkg = allPackages.find(p => p.id !== pkg.id && p.features?.fallback_package_id === pkg.id);
+                        if (refPkg) {
+                          showNotification?.(`ลบไม่ได้: แพ็คเกจ "${refPkg.name}" ตั้งค่าแพ็คเกจนี้เป็นแพ็คเกจสำรองอยู่`, 'warning');
+                          return;
+                        }
+                        // 2. Check active & historical subscriptions and payment requests
+                        const [activeSubRes, allSubRes, payRes] = await Promise.all([
+                          supabase.from('user_subscriptions').select('id', { count: 'exact', head: true }).eq('package_id', pkg.id).eq('status', 'active'),
+                          supabase.from('user_subscriptions').select('id', { count: 'exact', head: true }).eq('package_id', pkg.id),
+                          supabase.from('payment_requests').select('id', { count: 'exact', head: true }).eq('package_id', pkg.id)
+                        ]);
+                        const activeCount = activeSubRes.count || 0;
+                        if (activeCount > 0) {
+                          showNotification?.(`ลบไม่ได้: ยังมีสมาชิกใช้งานแพ็คเกจนี้อยู่ ${activeCount} คน กรุณาย้ายสมาชิกออกก่อน`, 'warning');
+                          return;
+                        }
+                        const historyCount = (allSubRes.count || 0) + (payRes.count || 0);
+                        if (historyCount > 0) {
+                          showNotification?.('ลบถาวรไม่ได้: แพ็คเกจนี้มีประวัติการสมัคร/ชำระเงินในระบบแล้ว แนะนำใช้ "ปิดใช้งาน + ซ่อนจาก User" แทนครับ', 'warning');
+                          return;
+                        }
+                        setConfirmState({
+                          isOpen: true,
+                          title: `ลบแพ็คเกจ "${pkg.name}"?`,
+                          message: 'ยืนยันลบแพ็คเกจนี้ออกจากระบบถาวร? (ไม่พบสมาชิกหรือประวัติการชำระเงินที่ผูกอยู่)',
+                          type: 'danger',
+                          onConfirm: async () => {
+                            setConfirmState(prev => ({ ...prev, isOpen: false }));
+                            const { error } = await supabase.from('packages').delete().eq('id', pkg.id);
+                            if (error) {
+                              showNotification?.('ลบไม่สำเร็จ: ' + error.message, 'error');
+                              return;
+                            }
+                            showNotification?.(`ลบแพ็คเกจ "${pkg.name}" เรียบร้อยแล้ว`, 'success');
+                            fetchAdminData();
+                          }
+                        });
+                      }}
+                      className="px-2.5 py-2 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 hover:bg-red-500/20 transition-all shrink-0 flex items-center justify-center"
+                    >
+                      <Icons.Trash2 size={14} />
                     </button>
                   )}
                 </div>
@@ -2536,45 +2596,105 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
               <div>
                 <label className="text-[0.6875rem] font-black text-gray-500 uppercase tracking-widest mb-2 block">เลือกแพ็คเกจ</label>
                 <div className="space-y-2">
-                  {allPackages.map(pkg => (
-                    <div
-                      key={pkg.id}
-                      onClick={() => {
-                        setAssignPkgId(pkg.id);
-                        const cycle = pkg.features?.billing_cycle || 'days';
-                        if (cycle === 'days' && pkg.duration_days > 0) setAssignDays(String(pkg.duration_days));
-                        else setAssignDays('');
-                      }}
-                      className={`p-3.5 rounded-xl border cursor-pointer transition-all flex items-center gap-3 ${assignPkgId === pkg.id ? 'border-gold-primary bg-gold-primary/10' : 'border-white/10 bg-white/5 hover:border-white/20'}`}
-                    >
-                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${pkg.slug === 'free' ? 'bg-gray-500/20 text-gray-400' : pkg.slug === 'yearly' ? 'bg-gold-primary/20 text-gold-primary' : 'bg-blue-500/20 text-blue-400'}`}>
-                        {pkg.slug === 'yearly' ? <Icons.Crown size={18} /> : pkg.slug === 'monthly' ? <Icons.Zap size={18} /> : <Icons.Package size={18} />}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="text-sm font-black text-white truncate">{pkg.name}</div>
-                        <div className="text-xs text-gray-500 font-bold truncate">{pkg.description || (pkg.price === 0 ? 'ฟรี' : formatCurrency(pkg.price))}</div>
-                      </div>
-                      {assignPkgId === pkg.id && (
-                        <div className="w-5 h-5 rounded-full gold-bg flex items-center justify-center shrink-0">
-                          <Icons.Check size={12} className="text-black" />
+                  {allPackages.map(pkg => {
+                    const hasDual = Boolean(pkg.features?.enable_yearly_option && Number(pkg.features?.yearly_price) > 0 && Number(pkg.price) > 0);
+                    const isSelected = assignPkgId === pkg.id;
+                    return (
+                      <div
+                        key={pkg.id}
+                        onClick={() => {
+                          setAssignPkgId(pkg.id);
+                          if (hasDual) {
+                            setAssignCycle('monthly');
+                            setAssignDays('');
+                          } else {
+                            const cycle = pkg.features?.billing_cycle || 'days';
+                            if (cycle === 'days' && pkg.duration_days > 0) setAssignDays(String(pkg.duration_days));
+                            else setAssignDays('');
+                          }
+                        }}
+                        className={`p-3.5 rounded-xl border cursor-pointer transition-all flex items-center gap-2.5 ${isSelected ? 'border-gold-primary bg-gold-primary/10' : 'border-white/10 bg-white/5 hover:border-white/20'}`}
+                      >
+                        <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${pkg.slug === 'free' ? 'bg-gray-500/20 text-gray-400' : pkg.slug === 'yearly' ? 'bg-gold-primary/20 text-gold-primary' : 'bg-blue-500/20 text-blue-400'}`}>
+                          {pkg.slug === 'yearly' ? <Icons.Crown size={18} /> : pkg.slug === 'monthly' ? <Icons.Zap size={18} /> : <Icons.Package size={18} />}
                         </div>
-                      )}
-                    </div>
-                  ))}
+                        <div className="flex-1 min-w-0">
+                          <div className="text-sm font-black text-white truncate">{pkg.name}</div>
+                          <div className="text-xs text-gray-500 font-bold truncate">
+                            {hasDual
+                              ? (isSelected && assignCycle === 'yearly' && pkg.features?.yearly_description
+                                  ? pkg.features.yearly_description
+                                  : (pkg.description || `฿${Number(pkg.price).toLocaleString()} / ฿${Number(pkg.features.yearly_price).toLocaleString()}`))
+                              : (pkg.description || (pkg.price === 0 ? 'ฟรี' : formatCurrency(pkg.price)))}
+                          </div>
+                        </div>
+                        {hasDual && (
+                          <div
+                            onClick={(e) => e.stopPropagation()}
+                            className="flex items-center gap-1 bg-white/5 border border-white/10 p-0.5 rounded-lg shrink-0"
+                          >
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setAssignPkgId(pkg.id);
+                                setAssignCycle('monthly');
+                                setAssignDays('');
+                              }}
+                              className={`px-2.5 py-1 rounded-md text-xs font-black transition-all ${
+                                isSelected && assignCycle === 'monthly'
+                                  ? 'gold-bg text-black'
+                                  : 'text-gray-400 hover:text-white'
+                              }`}
+                            >
+                              เดือน
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setAssignPkgId(pkg.id);
+                                setAssignCycle('yearly');
+                                setAssignDays('');
+                              }}
+                              className={`px-2.5 py-1 rounded-md text-xs font-black transition-all ${
+                                isSelected && assignCycle === 'yearly'
+                                  ? 'gold-bg text-black'
+                                  : 'text-gray-400 hover:text-white'
+                              }`}
+                            >
+                              ปี
+                            </button>
+                          </div>
+                        )}
+                        {isSelected && (
+                          <div className="w-5 h-5 rounded-full gold-bg flex items-center justify-center shrink-0">
+                            <Icons.Check size={12} className="text-black" />
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
-              {assignPkgId && allPackages.find(p => p.id === assignPkgId)?.slug !== 'free' && (
-                <div>
-                  <label className="text-[0.6875rem] font-black text-gray-500 uppercase tracking-widest mb-1 block">ระยะเวลา (วัน) - เว้นว่างใช้ค่าเริ่มต้นของแพ็คเกจ (0 = ไม่หมดอายุ)</label>
-                  <input
-                    type="number"
-                    value={assignDays}
-                    onChange={e => setAssignDays(e.target.value)}
-                    className="w-full p-3.5 bg-white/5 border border-white/10 rounded-xl outline-none font-black text-white focus:border-gold-primary/30 transition-all"
-                    placeholder={String(allPackages.find(p => p.id === assignPkgId)?.duration_days || 0)}
-                  />
-                </div>
-              )}
+              {assignPkgId && allPackages.find(p => p.id === assignPkgId)?.slug !== 'free' && (() => {
+                const selPkg = allPackages.find(p => p.id === assignPkgId);
+                const selHasDual = Boolean(selPkg?.features?.enable_yearly_option && Number(selPkg?.features?.yearly_price) > 0 && Number(selPkg?.price) > 0);
+                return (
+                  <div>
+                    <label className="text-[0.6875rem] font-black text-gray-500 uppercase tracking-widest mb-1 block">ระยะเวลา (วัน) - เว้นว่างใช้ค่าเริ่มต้นของแพ็คเกจ (0 = ไม่หมดอายุ)</label>
+                    <input
+                      type="number"
+                      value={assignDays}
+                      onChange={e => setAssignDays(e.target.value)}
+                      className="w-full p-3.5 bg-white/5 border border-white/10 rounded-xl outline-none font-black text-white focus:border-gold-primary/30 transition-all"
+                      placeholder={
+                        selHasDual
+                          ? (assignCycle === 'yearly' ? 'รายปี (หมดวันที่เดิมปีหน้า)' : 'รายเดือน (หมดวันที่เดิมเดือนหน้า)')
+                          : String(selPkg?.duration_days || 0)
+                      }
+                    />
+                  </div>
+                );
+              })()}
             </div>
 
             <div className="px-4 py-3.5 border-t border-white/10 space-y-2 shrink-0">
@@ -2591,8 +2711,19 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
                     .eq('status', 'active');
 
                   const now = new Date();
+                  const hasDual = Boolean(pkg.features?.enable_yearly_option && Number(pkg.features?.yearly_price) > 0 && Number(pkg.price) > 0);
+                  const effectivePkg = hasDual
+                    ? {
+                        ...pkg,
+                        duration_days: assignCycle === 'yearly' ? 365 : 30,
+                        features: {
+                          ...(pkg.features || {}),
+                          billing_cycle: assignCycle === 'yearly' ? 'yearly' : 'monthly'
+                        }
+                      }
+                    : pkg;
                   const overrideDays = assignDays !== '' ? (parseInt(assignDays, 10) || 0) : null;
-                  const expiresAt = computePackageExpiryIso(now, pkg, overrideDays);
+                  const expiresAt = computePackageExpiryIso(now, effectivePkg, overrideDays);
 
                   await supabase.from('user_subscriptions').insert({
                     user_id: assigningUser,
@@ -2604,7 +2735,10 @@ const ScreenAdmin = ({ onBack, showNotification }) => {
                     payment_method: 'admin_assigned'
                   });
 
-                  showNotification?.(`กำหนดแพ็คเกจ "${pkg.name}" เรียบร้อยแล้ว`, 'success');
+                  showNotification?.(
+                    `กำหนดแพ็คเกจ "${pkg.name}"${hasDual && overrideDays === null ? ` (${assignCycle === 'yearly' ? 'รายปี' : 'รายเดือน'})` : ''} เรียบร้อยแล้ว`,
+                    'success'
+                  );
                   setAssigningUser(null);
                   fetchAdminData();
                 }}
