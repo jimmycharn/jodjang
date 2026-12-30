@@ -424,6 +424,19 @@ const ScreenPackages = ({ onClose, showNotification }) => {
               className="hidden"
             />
           </div>
+
+          {/* 15-Minute Rule & Support Notice */}
+          <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/25 space-y-1.5 text-xs font-bold leading-relaxed">
+            <div className="text-amber-400 font-black flex items-center gap-1.5">
+              <Icons.Clock size={14} className="shrink-0" />
+              กรุณายืนยันสลิปภายใน 15 นาทีหลังโอนเงิน
+            </div>
+            <p className="text-gray-400">
+              • โอนยอดตรงตามแพ็คเกจและแนบสลิปภายใน 15 นาที ระบบจะเปิดใช้งานให้อัตโนมัติทันที<br />
+              • หากสลิปเกิน 15 นาที ยอดไม่ตรง หรือมีปัญหา ระบบจะส่งให้ Admin ตรวจสอบและอนุมัติแทน<br />
+              • หากพบปัญหาเพิ่มเติม สามารถแจ้งทีมงานได้ที่แท็บ <span className="text-white">"ฉัน" → "แจ้งปัญหา / เสนอฟีเจอร์"</span>
+            </p>
+          </div>
         </div>
 
         <div className="p-4 border-t border-white/10">

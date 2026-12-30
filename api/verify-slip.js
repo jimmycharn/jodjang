@@ -180,12 +180,28 @@ export default async function handler(req, res) {
       }
     }
 
-    // 2. Verify transferred amount meets package price
+    // 2. Verify transferred amount meets package price -> if mismatch, route to Admin manual review
     if (isNaN(verifiedAmount) || verifiedAmount < expectedAmount) {
-      return res.status(400).json({
-        success: false,
-        error: `ยอดโอนในสลิป (฿${isNaN(verifiedAmount) ? 0 : verifiedAmount.toLocaleString()}) น้อยกว่าราคาแพ็คเกจ (฿${expectedAmount.toLocaleString()})`
-      });
+      const reason = `ยอดโอนในสลิป (฿${isNaN(verifiedAmount) ? 0 : verifiedAmount.toLocaleString()}) น้อยกว่าราคาแพ็คเกจ (฿${expectedAmount.toLocaleString()})`;
+      return createPendingRequest(reason, slipData);
+    }
+
+    // 2.2 Verify slip age is within 15 minutes of transfer -> if older, route to Admin manual review
+    const SLIP_MAX_AGE_MS = 15 * 60 * 1000;
+    let slipTimeMs = NaN;
+    if (slipData.transTimestamp) {
+      slipTimeMs = new Date(slipData.transTimestamp).getTime();
+    } else if (slipData.transDate && slipData.transTime) {
+      const d = String(slipData.transDate).replace(/\D/g, '');
+      const t = String(slipData.transTime).trim();
+      if (d.length === 8 && /^\d{2}:\d{2}/.test(t)) {
+        const timeFull = t.length === 5 ? `${t}:00` : t.slice(0, 8);
+        slipTimeMs = new Date(`${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}T${timeFull}+07:00`).getTime();
+      }
+    }
+    if (!isNaN(slipTimeMs) && (Date.now() - slipTimeMs) > SLIP_MAX_AGE_MS) {
+      const ageMin = Math.floor((Date.now() - slipTimeMs) / 60000);
+      return createPendingRequest(`สลิปโอนเกิน 15 นาทีแล้ว (${ageMin} นาทีที่ผ่านมา) รอ Admin ตรวจสอบ`, slipData);
     }
 
     // 2.5 Verify receiver matches one of SuperAdmin's active bank/PromptPay accounts
@@ -241,10 +257,7 @@ export default async function handler(req, res) {
       });
 
       if (!matchesAdminBank) {
-        return res.status(400).json({
-          success: false,
-          error: 'บัญชีผู้รับเงินในสลิปไม่ตรงกับบัญชีรับเงินของระบบ กรุณาโอนเข้าบัญชีที่กำหนดเท่านั้น'
-        });
+        return createPendingRequest('บัญชีผู้รับเงินในสลิปไม่ตรงกับบัญชีรับเงินของระบบ รอ Admin ตรวจสอบ', slipData);
       }
     }
 
