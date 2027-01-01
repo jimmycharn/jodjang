@@ -152,7 +152,7 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
   const handleOpenAddCategory = () => {
     setNewCatName('');
     setNewCatColor(type === 'income' ? '#22C55E' : '#D4AF37');
-    setNewCatScope('shared');
+    setNewCatScope('wallet');
     setShowAddCategory(true);
   };
 
@@ -1155,9 +1155,12 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <h3 className="text-base font-black text-white">เพิ่มหมวดหมู่ใหม่</h3>
-                <span className={`px-2 py-0.5 rounded-lg text-[0.6875rem] font-black ${
-                  isIncome ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'
-                }`}>
+                <span
+                  className={`px-2.5 py-0.5 rounded-lg text-[0.6875rem] font-black shadow-sm ${
+                    isIncome ? 'bg-green-600' : 'bg-red-500'
+                  }`}
+                  style={{ color: '#FFFFFF' }}
+                >
                   {isIncome ? 'รายรับ' : 'รายจ่าย'}
                 </span>
               </div>
@@ -1189,21 +1192,21 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
                 <div className="grid grid-cols-2 gap-1.5 bg-white/5 p-1 rounded-xl border border-white/10">
                   <button
                     type="button"
-                    onClick={() => setNewCatScope('shared')}
-                    className={`py-2 rounded-lg text-xs font-black transition-all cursor-pointer ${
-                      newCatScope === 'shared' ? 'gold-bg text-black' : 'text-gray-400 hover:text-white'
-                    }`}
-                  >
-                    ใช้ได้ทุกกระเป๋า
-                  </button>
-                  <button
-                    type="button"
                     onClick={() => setNewCatScope('wallet')}
                     className={`py-2 rounded-lg text-xs font-black transition-all truncate px-2 cursor-pointer ${
                       newCatScope === 'wallet' ? 'gold-bg text-black' : 'text-gray-400 hover:text-white'
                     }`}
                   >
                     เฉพาะ {currentWallet?.name || 'กระเป๋านี้'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setNewCatScope('shared')}
+                    className={`py-2 rounded-lg text-xs font-black transition-all cursor-pointer ${
+                      newCatScope === 'shared' ? 'gold-bg text-black' : 'text-gray-400 hover:text-white'
+                    }`}
+                  >
+                    ใช้ได้ทุกกระเป๋า
                   </button>
                 </div>
               </div>
