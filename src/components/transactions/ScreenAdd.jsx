@@ -781,18 +781,13 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
 
             {/* Big Tabular Amount Input */}
             <div className="relative flex items-center justify-center py-1">
-              <span className={`text-3xl sm:text-4xl font-black mr-1.5 select-none ${
-                amount ? (isIncome ? 'text-green-500' : 'text-red-500') : 'text-gray-500'
-              }`}>
-                {isIncome ? '+฿' : '-฿'}
-              </span>
               <input
                 type="number"
                 inputMode="decimal"
                 step="any"
                 value={amount}
                 onChange={e => setAmount(e.target.value)}
-                className={`amount-input text-5xl sm:text-6xl font-black bg-transparent text-center outline-none tracking-tight tabular-nums w-48 sm:w-56 ${
+                className={`amount-input text-5xl sm:text-6xl font-black bg-transparent text-center outline-none tracking-tight tabular-nums w-56 sm:w-64 ${
                   amount ? (isIncome ? 'text-green-500' : 'text-red-500') : 'text-white'
                 }`}
                 placeholder="0"
@@ -857,52 +852,48 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
 
           {/* Details & Categories Card */}
           <div className="glass-dark rounded-2xl p-3.5 sm:p-4 border border-white/10 shadow-xl space-y-4">
-            {/* Ultra-Compact Single-Row Scrollable Category Pills */}
+            {/* Category Dropdown */}
             <div>
-              <div className="flex items-center justify-between mb-2 ml-0.5">
+              <div className="flex items-center justify-between mb-1.5 ml-0.5">
                 <label className="text-xs font-black text-gray-500 uppercase tracking-wider">หมวดหมู่</label>
                 <span className="text-[0.6875rem] font-bold text-gray-500">{availableCategories.length} หมวด</span>
               </div>
-              <div className="flex items-center gap-1.5 overflow-x-auto hide-scroll pb-0.5">
-                {availableCategories.map(cat => {
-                  const selected = categoryId === cat.id;
-                  const catColor = cat.color || '#D4AF37';
-                  return (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      onClick={() => setCategoryId(cat.id)}
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-black shrink-0 transition-all border cursor-pointer active:scale-95 ${
-                        selected
-                          ? 'gold-bg text-black border-gold-primary shadow-sm'
-                          : 'bg-white/5 text-gray-400 border-white/10 hover:text-white hover:border-white/25'
-                      }`}
+              {(() => {
+                const selectedCat = availableCategories.find(c => c.id === categoryId) || availableCategories[0];
+                const catColor = selectedCat?.color || '#D4AF37';
+                return (
+                  <div className="relative flex items-center">
+                    <span
+                      className="w-2.5 h-2.5 rounded-full absolute left-3.5 pointer-events-none"
+                      style={{ backgroundColor: catColor }}
+                    />
+                    <select
+                      value={categoryId}
+                      onChange={e => setCategoryId(e.target.value)}
+                      className="w-full pl-8 pr-3 py-3 bg-white/5 border border-white/10 rounded-xl outline-none text-sm font-bold text-white focus:border-gold-primary/40 transition-all cursor-pointer"
                     >
-                      <span
-                        className="w-2.5 h-2.5 rounded-full shrink-0"
-                        style={{
-                          backgroundColor: catColor,
-                          boxShadow: selected ? '0 0 0 1.5px rgba(0,0,0,0.25)' : 'none'
-                        }}
-                      />
-                      <span className="whitespace-nowrap">{cat.name}</span>
-                    </button>
-                  );
-                })}
-              </div>
+                      {availableCategories.map(cat => (
+                        <option key={cat.id} value={cat.id} className="bg-[#1a1a1a] text-white">
+                          {cat.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                );
+              })()}
             </div>
 
             {/* Note & Quick #Tags */}
             <div className="space-y-2">
               <label className="text-xs font-black text-gray-500 uppercase tracking-wider block ml-0.5">
-                รายละเอียด (ใส่ #แท็ก ได้)
+                รายละเอียด
               </label>
               <input
                 type="text"
                 value={note}
                 onChange={e => setNote(e.target.value)}
                 className="w-full p-3 bg-white/5 border border-white/10 rounded-xl outline-none text-sm font-bold text-white focus:border-gold-primary/40 transition-all placeholder:text-gray-500"
-                placeholder="บันทึกเพิ่มเติม เช่น กาแฟ #งาน #ทริปญี่ปุ่น..."
+                placeholder="เช่น กาแฟ #งาน #ทริปญี่ปุ่น..."
               />
               {(() => {
                 const userTags = collectAllTags(transactions).slice(0, 6).map(x => x.tag);
@@ -938,6 +929,12 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
 
             {/* Action Buttons */}
             <div className={`grid gap-2 pt-1 ${!editTx ? 'grid-cols-3' : 'grid-cols-1'}`}>
+              <button
+                type="submit"
+                className={`${!editTx ? 'col-span-2' : 'col-span-1'} py-3.5 gold-bg text-black rounded-xl font-black text-sm shadow-xl shadow-gold-900/25 active:scale-[0.98] transition-all cursor-pointer`}
+              >
+                {editTx ? 'บันทึกการแก้ไข' : 'บันทึกรายการ'}
+              </button>
               {!editTx && (
                 <button
                   type="button"
@@ -947,12 +944,6 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
                   + เพิ่มต่อ
                 </button>
               )}
-              <button
-                type="submit"
-                className={`${!editTx ? 'col-span-2' : 'col-span-1'} py-3.5 gold-bg text-black rounded-xl font-black text-sm shadow-xl shadow-gold-900/25 active:scale-[0.98] transition-all cursor-pointer`}
-              >
-                {editTx ? 'บันทึกการแก้ไข' : 'บันทึกรายการ'}
-              </button>
             </div>
           </div>
         </form>
