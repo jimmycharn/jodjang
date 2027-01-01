@@ -79,7 +79,7 @@ function App() {
     filterType: 'all',
     filterCatId: 'all',
     startDate: toLocalDateString(new Date(new Date().getFullYear(), new Date().getMonth(), 1)),
-    endDate: toLocalDateString(new Date()),
+    endDate: toLocalDateString(new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0)),
     searchQuery: '',
     showSearch: false,
     showFilters: false

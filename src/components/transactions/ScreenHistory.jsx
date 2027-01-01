@@ -27,7 +27,7 @@ const ScreenHistory = ({
   const { transactions, categories, wallets, deleteTransactions, setTransactions } = useData();
   const [highlightedTxId, setHighlightedTxId] = useState(null);
   const defaultStartDate = toLocalDateString(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
-  const defaultEndDate = toLocalDateString(new Date());
+  const defaultEndDate = toLocalDateString(new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0));
 
   const filterType = filters?.filterType ?? 'all';
   const filterCatId = filters?.filterCatId ?? 'all';
