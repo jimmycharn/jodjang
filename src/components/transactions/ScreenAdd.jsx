@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useData } from '../../context/DataContext';
 import { useAuth } from '../../context/AuthContext';
 import { usePackage } from '../../context/PackageContext';
+import { useBackHandler } from '../../hooks/useBackHandler';
 import { Icons } from '../ui/Icons';
 import ThaiDateInput from '../ui/ThaiDateInput';
 import SlipProgressOverlay from '../ui/SlipProgressOverlay';
@@ -50,7 +51,7 @@ const saveLastPrefs = (prefs) => {
 
 const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, showNotification, requestConfirm, setActiveWalletId }) => {
   const { user } = useAuth();
-  const { categories, wallets, transactions, setTransactions, saveTransaction, deleteTransaction, settings } = useData();
+  const { categories, setCategories, updateCategories, wallets, setWallets, updateWallets, transactions, setTransactions, saveTransaction, deleteTransaction, settings } = useData();
   const { features: pkgFeatures } = usePackage();
   const hasAnyAi = Boolean(pkgFeatures.voice || pkgFeatures.slip_reader);
   const primaryWalletId = getPrimaryWalletId(wallets) || wallets[0]?.id || '';
@@ -90,6 +91,104 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
   const [slipLoading, setSlipLoading] = useState(false);
   const [slipProgress, setSlipProgress] = useState(null);
   const [isListening, setIsListening] = useState(false);
+  // Quick-add Wallet modal state
+  const [showAddWallet, setShowAddWallet] = useState(false);
+  const [newWalletName, setNewWalletName] = useState('');
+  const [newWalletBalance, setNewWalletBalance] = useState('');
+  const [newWalletColor, setNewWalletColor] = useState('#D4AF37');
+  const [savingWallet, setSavingWallet] = useState(false);
+  // Quick-add Category modal state
+  const [showAddCategory, setShowAddCategory] = useState(false);
+  const [newCatName, setNewCatName] = useState('');
+  const [newCatColor, setNewCatColor] = useState('#D4AF37');
+  const [newCatScope, setNewCatScope] = useState('wallet'); // 'wallet' | 'shared'
+  const [savingCat, setSavingCat] = useState(false);
+
+  useBackHandler(showAddWallet, () => setShowAddWallet(false));
+  useBackHandler(showAddCategory, () => setShowAddCategory(false));
+
+  const QUICK_COLORS = ['#D4AF37', '#EF4444', '#F97316', '#EAB308', '#22C55E', '#14B8A6', '#3B82F6', '#A855F7', '#EC4899'];
+
+  const handleOpenAddWallet = () => {
+    if (!pkgFeatures.wallet_edit) {
+      showNotification('ฟีเจอร์เพิ่มกระเป๋าเงินต้องอัปเกรดแพ็คเกจ', 'warning');
+      return;
+    }
+    setNewWalletName('');
+    setNewWalletBalance('');
+    setNewWalletColor('#D4AF37');
+    setShowAddWallet(true);
+  };
+
+  const handleQuickSaveWallet = async (e) => {
+    e.preventDefault();
+    const trimmed = newWalletName.trim();
+    if (!trimmed || savingWallet) return;
+    setSavingWallet(true);
+    try {
+      const newWallet = {
+        id: generateId(),
+        name: trimmed,
+        type: 'other',
+        initialbalance: parseFloat(newWalletBalance) || 0,
+        color: newWalletColor
+      };
+      const nextWallets = [...wallets, newWallet];
+      const savedOrder = JSON.parse(localStorage.getItem('wallet_order') || '[]');
+      if (savedOrder.length > 0) {
+        savedOrder.push(newWallet.id);
+        localStorage.setItem('wallet_order', JSON.stringify(savedOrder));
+      }
+      setWallets(nextWallets);
+      await updateWallets(nextWallets);
+      setWalletId(newWallet.id);
+      setShowAddWallet(false);
+      showNotification(`เพิ่มกระเป๋า "${trimmed}" เรียบร้อย`, 'success');
+    } finally {
+      setSavingWallet(false);
+    }
+  };
+
+  const handleOpenAddCategory = () => {
+    setNewCatName('');
+    setNewCatColor(type === 'income' ? '#22C55E' : '#D4AF37');
+    setNewCatScope('shared');
+    setShowAddCategory(true);
+  };
+
+  const handleQuickSaveCategory = async (e) => {
+    e.preventDefault();
+    const trimmed = newCatName.trim();
+    if (!trimmed || savingCat) return;
+    setSavingCat(true);
+    try {
+      const newCat = {
+        id: generateId(),
+        name: trimmed,
+        type,
+        color: newCatColor,
+        budget: 0,
+        walletId: newCatScope === 'wallet' && walletId ? walletId : null
+      };
+      const nextCats = [...categories, newCat];
+      const res = await updateCategories(nextCats);
+      if (!res?.success) {
+        showNotification('บันทึกหมวดหมู่ไม่สำเร็จ: ' + (res?.error || 'เกิดข้อผิดพลาด'), 'error');
+        return;
+      }
+      const savedOrder = JSON.parse(localStorage.getItem('category_order') || '[]');
+      if (savedOrder.length > 0) {
+        savedOrder.push(newCat.id);
+        localStorage.setItem('category_order', JSON.stringify(savedOrder));
+      }
+      setCategories(nextCats);
+      setCategoryId(newCat.id);
+      setShowAddCategory(false);
+      showNotification(`เพิ่มหมวดหมู่ "${trimmed}" เรียบร้อย`, 'success');
+    } finally {
+      setSavingCat(false);
+    }
+  };
   const [useAiMode, setUseAiMode] = useState(() => {
     if (editTx || prefillTx || !hasAnyAi) return false;
     if (savedDraft?.useAiMode !== undefined) return savedDraft.useAiMode;
@@ -269,14 +368,17 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
 
   const availableCategories = filterCategoriesForWallet(categories, walletId, type);
 
-  // Reset categoryId if switching wallet/type makes the current category invalid for that wallet
+  // Keep categoryId synced with dropdown options when wallet/type/categories change
   useEffect(() => {
-    if (!categoryId) return;
+    if (availableCategories.length === 0) {
+      if (categoryId) setCategoryId('');
+      return;
+    }
     const stillValid = availableCategories.some(c => c.id === categoryId);
     if (!stillValid) {
-      setCategoryId('');
+      setCategoryId(availableCategories[0].id);
     }
-  }, [walletId, type]);
+  }, [walletId, type, availableCategories.length]);
 
   const handleWalletSelect = (newWalletId) => {
     if (newWalletId === walletId) return;
@@ -574,13 +676,7 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
   const todayStr = toLocalDateString(new Date());
   const yesterdayStr = toLocalDateString(new Date(Date.now() - 86400000));
   const isIncome = type === 'income';
-  const quickAmounts = [50, 100, 500, 1000];
-
-  const handleQuickAddAmount = (delta) => {
-    const cur = parseFloat(amount) || 0;
-    const next = Math.round((cur + delta) * 100) / 100;
-    setAmount(String(next));
-  };
+  const currentWallet = wallets.find(w => w.id === walletId) || wallets[0];
 
   return (
     <div className="min-h-screen bg-[#0a0a0a] flex flex-col max-w-md mx-auto w-full">
@@ -635,31 +731,41 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
         </button>
       </div>
 
-      {/* Wallet Selector */}
-      <div className="px-2.5 sm:px-4 mb-3 w-full overflow-x-auto hide-scroll">
-        <div className="flex gap-1.5 w-max mx-auto py-0.5">
-          {wallets.map(w => {
-            const locked = !canUseWallet(w.id);
-            const active = walletId === w.id;
-            return (
-              <button
-                key={w.id}
-                type="button"
-                onClick={() => handleWalletSelect(w.id)}
-                className={`px-3.5 py-2 rounded-xl text-xs font-black whitespace-nowrap shrink-0 transition-all border flex items-center gap-1.5 cursor-pointer active:scale-95 ${
-                  active
-                    ? 'gold-bg text-black border-gold-primary shadow-md shadow-gold-900/20'
-                    : locked
-                    ? 'bg-white/[0.02] text-gray-500 border-white/5 opacity-55'
-                    : 'bg-white/5 text-gray-400 border-white/10 hover:text-white'
-                }`}
-                title={locked ? 'อัปเกรดแพ็คเกจเพื่อบันทึกรายการในกระเป๋านี้' : w.name}
-              >
-                {locked ? <Icons.Lock size={11} className="shrink-0" /> : <Icons.Wallet size={12} className="shrink-0 opacity-75" />}
-                <span>{w.name}</span>
-              </button>
-            );
-          })}
+      {/* Wallet Selector Dropdown + Add Wallet Button */}
+      <div className="px-2.5 sm:px-4 mb-3 w-full">
+        <div className="flex items-center gap-2">
+          <div className="relative flex-1 min-w-0 flex items-center">
+            <span
+              className="w-2.5 h-2.5 rounded-full absolute left-3.5 pointer-events-none"
+              style={{ backgroundColor: currentWallet?.color || '#D4AF37' }}
+            />
+            <select
+              value={walletId}
+              onChange={e => handleWalletSelect(e.target.value)}
+              className="w-full pl-8 pr-3 py-2.5 glass-dark border border-white/10 rounded-xl outline-none text-sm font-black text-white focus:border-gold-primary/40 transition-all cursor-pointer"
+            >
+              {wallets.map(w => {
+                const locked = !canUseWallet(w.id);
+                return (
+                  <option key={w.id} value={w.id} disabled={locked} className="bg-[#1a1a1a] text-white">
+                    {locked ? `🔒 ${w.name} (อัปเกรดเพื่อปลดล็อก)` : w.name}
+                  </option>
+                );
+              })}
+            </select>
+          </div>
+          <button
+            type="button"
+            onClick={handleOpenAddWallet}
+            title={pkgFeatures.wallet_edit ? 'เพิ่มกระเป๋าเงินใหม่' : 'อัปเกรดแพ็คเกจเพื่อเพิ่มกระเป๋าเงิน'}
+            className={`w-11 h-11 shrink-0 rounded-xl glass-dark border flex items-center justify-center active:scale-95 transition-all cursor-pointer ${
+              pkgFeatures.wallet_edit
+                ? 'border-white/10 gold-text hover:border-gold-primary/50'
+                : 'border-white/5 text-gray-500 opacity-60'
+            }`}
+          >
+            <Icons.Plus size={18} />
+          </button>
         </div>
       </div>
 
@@ -804,20 +910,6 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
               )}
             </div>
 
-            {/* 1-Tap Quick Additive Amount Chips */}
-            <div className="flex items-center justify-center gap-1.5 flex-wrap">
-              {quickAmounts.map(v => (
-                <button
-                  key={v}
-                  type="button"
-                  onClick={() => handleQuickAddAmount(v)}
-                  className="px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-[0.6875rem] font-black text-gray-400 hover:text-white hover:border-gold-primary/40 active:scale-95 transition-all tabular-nums cursor-pointer"
-                >
-                  +{v.toLocaleString()}
-                </button>
-              ))}
-            </div>
-
             {/* Date Picker + Quick Today/Yesterday */}
             <div className="flex items-center gap-1.5 pt-2 border-t border-white/10">
               <ThaiDateInput
@@ -852,7 +944,7 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
 
           {/* Details & Categories Card */}
           <div className="glass-dark rounded-2xl p-3.5 sm:p-4 border border-white/10 shadow-xl space-y-4">
-            {/* Category Dropdown */}
+            {/* Category Dropdown + Add Category Button */}
             <div>
               <div className="flex items-center justify-between mb-1.5 ml-0.5">
                 <label className="text-xs font-black text-gray-500 uppercase tracking-wider">หมวดหมู่</label>
@@ -862,22 +954,36 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
                 const selectedCat = availableCategories.find(c => c.id === categoryId) || availableCategories[0];
                 const catColor = selectedCat?.color || '#D4AF37';
                 return (
-                  <div className="relative flex items-center">
-                    <span
-                      className="w-2.5 h-2.5 rounded-full absolute left-3.5 pointer-events-none"
-                      style={{ backgroundColor: catColor }}
-                    />
-                    <select
-                      value={categoryId}
-                      onChange={e => setCategoryId(e.target.value)}
-                      className="w-full pl-8 pr-3 py-3 bg-white/5 border border-white/10 rounded-xl outline-none text-sm font-bold text-white focus:border-gold-primary/40 transition-all cursor-pointer"
+                  <div className="flex items-center gap-2">
+                    <div className="relative flex-1 min-w-0 flex items-center">
+                      <span
+                        className="w-2.5 h-2.5 rounded-full absolute left-3.5 pointer-events-none"
+                        style={{ backgroundColor: catColor }}
+                      />
+                      <select
+                        value={categoryId}
+                        onChange={e => setCategoryId(e.target.value)}
+                        className="w-full pl-8 pr-3 py-3 bg-white/5 border border-white/10 rounded-xl outline-none text-sm font-bold text-white focus:border-gold-primary/40 transition-all cursor-pointer"
+                      >
+                        {availableCategories.length === 0 ? (
+                          <option value="" className="bg-[#1a1a1a] text-white">ยังไม่มีหมวดหมู่</option>
+                        ) : (
+                          availableCategories.map(cat => (
+                            <option key={cat.id} value={cat.id} className="bg-[#1a1a1a] text-white">
+                              {cat.name}
+                            </option>
+                          ))
+                        )}
+                      </select>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleOpenAddCategory}
+                      title="เพิ่มหมวดหมู่ใหม่"
+                      className="w-11 h-11 shrink-0 rounded-xl bg-white/5 border border-white/10 hover:border-gold-primary/50 gold-text flex items-center justify-center active:scale-95 transition-all cursor-pointer"
                     >
-                      {availableCategories.map(cat => (
-                        <option key={cat.id} value={cat.id} className="bg-[#1a1a1a] text-white">
-                          {cat.name}
-                        </option>
-                      ))}
-                    </select>
+                      <Icons.Plus size={18} />
+                    </button>
                   </div>
                 );
               })()}
@@ -892,7 +998,7 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
                 type="text"
                 value={note}
                 onChange={e => setNote(e.target.value)}
-                className="w-full p-3 bg-white/5 border border-white/10 rounded-xl outline-none text-sm font-bold text-white focus:border-gold-primary/40 transition-all placeholder:text-gray-500"
+                className="w-full p-3 bg-white/5 border border-white/10 rounded-xl outline-none text-sm font-bold text-white focus:border-gold-primary/40 transition-all placeholder:text-gray-400/50 placeholder:font-normal"
                 placeholder="เช่น กาแฟ #งาน #ทริปญี่ปุ่น..."
               />
               {(() => {
@@ -948,6 +1054,198 @@ const ScreenAdd = ({ editTx, setEditTx, prefillTx, setPrefillTx, setActiveTab, s
           </div>
         </form>
       )}
+      {/* Quick-Add Wallet Modal */}
+      {showAddWallet && (
+        <div
+          className="fixed inset-0 z-[70] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setShowAddWallet(false)}
+        >
+          <form
+            onSubmit={handleQuickSaveWallet}
+            onClick={e => e.stopPropagation()}
+            className="w-full max-w-sm glass-dark border border-white/10 rounded-2xl p-4 sm:p-5 space-y-4 shadow-2xl"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-black text-white">เพิ่มกระเป๋าเงินใหม่</h3>
+              <button
+                type="button"
+                onClick={() => setShowAddWallet(false)}
+                className="p-1.5 rounded-lg text-gray-400 hover:text-white"
+              >
+                <Icons.X size={18} />
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <label className="text-xs font-black text-gray-500 uppercase tracking-wider block mb-1">ชื่อกระเป๋าเงิน</label>
+                <input
+                  type="text"
+                  autoFocus
+                  required
+                  value={newWalletName}
+                  onChange={e => setNewWalletName(e.target.value)}
+                  placeholder="เช่น เงินสด, กสิกร, ออมทรัพย์..."
+                  className="w-full p-3 bg-white/5 border border-white/10 rounded-xl outline-none text-sm font-bold text-white focus:border-gold-primary/40 placeholder:text-gray-400/50 placeholder:font-normal"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-black text-gray-500 uppercase tracking-wider block mb-1">ยอดเงินตั้งต้น (฿)</label>
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  step="any"
+                  value={newWalletBalance}
+                  onChange={e => setNewWalletBalance(e.target.value)}
+                  placeholder="0"
+                  className="w-full p-3 bg-white/5 border border-white/10 rounded-xl outline-none text-sm font-bold text-white focus:border-gold-primary/40 placeholder:text-gray-400/50 placeholder:font-normal"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-black text-gray-500 uppercase tracking-wider block mb-1.5">สีกระเป๋า</label>
+                <div className="flex items-center gap-2 flex-wrap">
+                  {QUICK_COLORS.map(c => (
+                    <button
+                      key={c}
+                      type="button"
+                      onClick={() => setNewWalletColor(c)}
+                      className={`w-7 h-7 rounded-full transition-transform cursor-pointer ${
+                        newWalletColor === c ? 'scale-110 ring-2 ring-white ring-offset-2 ring-offset-[#1a1a1a]' : 'opacity-75 hover:opacity-100'
+                      }`}
+                      style={{ backgroundColor: c }}
+                    />
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex gap-2 pt-1">
+              <button
+                type="submit"
+                disabled={!newWalletName.trim() || savingWallet}
+                className="flex-1 py-3 gold-bg text-black rounded-xl font-black text-sm disabled:opacity-45 cursor-pointer"
+              >
+                {savingWallet ? 'กำลังบันทึก...' : 'เพิ่มกระเป๋า'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowAddWallet(false)}
+                className="px-4 py-3 bg-white/5 border border-white/10 text-gray-400 rounded-xl font-black text-sm cursor-pointer"
+              >
+                ยกเลิก
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Quick-Add Category Modal */}
+      {showAddCategory && (
+        <div
+          className="fixed inset-0 z-[70] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setShowAddCategory(false)}
+        >
+          <form
+            onSubmit={handleQuickSaveCategory}
+            onClick={e => e.stopPropagation()}
+            className="w-full max-w-sm glass-dark border border-white/10 rounded-2xl p-4 sm:p-5 space-y-4 shadow-2xl"
+          >
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <h3 className="text-base font-black text-white">เพิ่มหมวดหมู่ใหม่</h3>
+                <span className={`px-2 py-0.5 rounded-lg text-[0.6875rem] font-black ${
+                  isIncome ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'
+                }`}>
+                  {isIncome ? 'รายรับ' : 'รายจ่าย'}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAddCategory(false)}
+                className="p-1.5 rounded-lg text-gray-400 hover:text-white"
+              >
+                <Icons.X size={18} />
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <label className="text-xs font-black text-gray-500 uppercase tracking-wider block mb-1">ชื่อหมวดหมู่</label>
+                <input
+                  type="text"
+                  autoFocus
+                  required
+                  value={newCatName}
+                  onChange={e => setNewCatName(e.target.value)}
+                  placeholder={isIncome ? 'เช่น เงินเดือน, ขายของ, โบนัส...' : 'เช่น ค่ากาแฟ, ค่าทางด่วน, ของใช้...'}
+                  className="w-full p-3 bg-white/5 border border-white/10 rounded-xl outline-none text-sm font-bold text-white focus:border-gold-primary/40 placeholder:text-gray-400/50 placeholder:font-normal"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-black text-gray-500 uppercase tracking-wider block mb-1.5">ขอบเขตการใช้งาน</label>
+                <div className="grid grid-cols-2 gap-1.5 bg-white/5 p-1 rounded-xl border border-white/10">
+                  <button
+                    type="button"
+                    onClick={() => setNewCatScope('shared')}
+                    className={`py-2 rounded-lg text-xs font-black transition-all cursor-pointer ${
+                      newCatScope === 'shared' ? 'gold-bg text-black' : 'text-gray-400 hover:text-white'
+                    }`}
+                  >
+                    ใช้ได้ทุกกระเป๋า
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setNewCatScope('wallet')}
+                    className={`py-2 rounded-lg text-xs font-black transition-all truncate px-2 cursor-pointer ${
+                      newCatScope === 'wallet' ? 'gold-bg text-black' : 'text-gray-400 hover:text-white'
+                    }`}
+                  >
+                    เฉพาะ {currentWallet?.name || 'กระเป๋านี้'}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-black text-gray-500 uppercase tracking-wider block mb-1.5">สีหมวดหมู่</label>
+                <div className="flex items-center gap-2 flex-wrap">
+                  {QUICK_COLORS.map(c => (
+                    <button
+                      key={c}
+                      type="button"
+                      onClick={() => setNewCatColor(c)}
+                      className={`w-7 h-7 rounded-full transition-transform cursor-pointer ${
+                        newCatColor === c ? 'scale-110 ring-2 ring-white ring-offset-2 ring-offset-[#1a1a1a]' : 'opacity-75 hover:opacity-100'
+                      }`}
+                      style={{ backgroundColor: c }}
+                    />
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex gap-2 pt-1">
+              <button
+                type="submit"
+                disabled={!newCatName.trim() || savingCat}
+                className="flex-1 py-3 gold-bg text-black rounded-xl font-black text-sm disabled:opacity-45 cursor-pointer"
+              >
+                {savingCat ? 'กำลังบันทึก...' : 'เพิ่มหมวดหมู่'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowAddCategory(false)}
+                className="px-4 py-3 bg-white/5 border border-white/10 text-gray-400 rounded-xl font-black text-sm cursor-pointer"
+              >
+                ยกเลิก
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
       <SlipProgressOverlay progress={slipProgress} />
     </div>
   );
